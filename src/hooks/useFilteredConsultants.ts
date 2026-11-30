@@ -27,7 +27,7 @@ export const useFilteredConsultants = (filialId?: string | null) => {
     queryFn: async () => {
       let query = supabase
         .from('profiles')
-        .select('user_id, name, filial_id')
+        .select('user_id, name, filial_id, role')
         .eq('approval_status', 'approved')
         .order('name');
 
@@ -42,6 +42,7 @@ export const useFilteredConsultants = (filialId?: string | null) => {
         id: p.user_id,
         name: p.name,
         filial_id: p.filial_id,
+        role: (p as { role?: string | null }).role ?? null,
       }));
     },
     enabled: !!(profile || isAdmin || isManager),

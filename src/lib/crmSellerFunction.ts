@@ -1,0 +1,28 @@
+/**
+ * Função comercial do colaborador nos filtros do CRM (não é cargo de permissão).
+ * Base: profiles.role (cadastro operacional) + filial Tele Vendas => "Televendas".
+ */
+export type SellerFunction = 'televendas' | 'consultor' | 'consultor_tecnico' | 'rac' | 'cpa' | 'csa' | 'supervisor' | 'gerente' | 'outra';
+
+export const SELLER_FUNCTION_LABELS: Record<SellerFunction, string> = {
+  consultor: 'Consultor', rac: 'RAC', televendas: 'Televendas', cpa: 'CPA', csa: 'CSA',
+  consultor_tecnico: 'Consultor Técnico', supervisor: 'Supervisor', gerente: 'Gerente', outra: 'Outras',
+};
+export const SELLER_FUNCTION_ORDER = Object.keys(SELLER_FUNCTION_LABELS) as SellerFunction[];
+
+const isTeleVendas = (nome?: string | null) =>
+  !!nome && /tele\s*vendas/.test(nome.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase());
+
+export const sellerFunctionOf = (role: string | null | undefined, filialNome?: string | null): SellerFunction => {
+  if (isTeleVendas(filialNome)) return 'televendas';
+  switch ((role ?? '').toLowerCase().trim()) {
+    case 'consultant': case 'sales_consultant': return 'consultor';
+    case 'technical_consultant': return 'consultor_tecnico';
+    case 'rac': return 'rac';
+    case 'cpa': return 'cpa';
+    case 'csa': return 'csa';
+    case 'supervisor': return 'supervisor';
+    case 'manager': case 'admin': return 'gerente';
+    default: return 'outra';
+  }
+};

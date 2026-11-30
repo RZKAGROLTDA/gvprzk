@@ -23,6 +23,8 @@ import { useAuth } from '@/hooks/useAuth';
 import { cn } from '@/lib/utils';
 import { CRM_DIVISIONAIS, divisionalOfFilial } from '@/lib/crmDivisional';
 import { summarize, type SummaryActivity, type SummaryRow } from '@/lib/agendaFilialSummary';
+import { MultiCheckFilter } from '@/components/crm/MultiCheckFilter';
+import { SELLER_FUNCTION_LABELS, SELLER_FUNCTION_ORDER, sellerFunctionOf, type SellerFunction } from '@/lib/crmSellerFunction';
 import { ArrowDownWideNarrow, ArrowUpNarrowWide, ChevronDown } from 'lucide-react';
 
 const WEEK_DAYS_SHORT = ['Dom', 'Seg', 'Ter', 'Qua', 'Qui', 'Sex', 'Sáb'];
@@ -65,6 +67,9 @@ export const WeeklyAgenda: React.FC = () => {
   const [client, setClient] = useState<SelectedClient | null>(null);
   // Alternância entre as duas visualizações: sempre começa em "Dia a Dia" (não vai para a URL).
   const [view, setView] = useState<AgendaView>('day');
+  // Seleções múltiplas: null = todas as opções disponíveis (padrão ao abrir).
+  const [pickedFiliais, setPickedFiliais] = useState<string[] | null>(null);
+  const [pickedFuncs, setPickedFuncs] = useState<SellerFunction[] | null>(null);
 
   const setParams = (patch: Record<string, string | null>) => {
     const next = new URLSearchParams(sp);
@@ -94,7 +99,7 @@ export const WeeklyAgenda: React.FC = () => {
   const rangeDays = Math.round((endDate.getTime() - startDate.getTime()) / 86_400_000) + 1;
 
   // Escopo de filial (servidor é a autoridade; aqui só restringimos)
-  const { filial, setFilial, filialId: scopedFilialId, allowedFiliais, isGlobal, isScopeReady } = useActiveFilialFilter();
+  const { setFilial, filialId: scopedFilialId, allowedFiliais, isGlobal, isScopeReady } = useActiveFilialFilter();
   const { data: allFiliais = [] } = useQuery({
     queryKey: ['filiais-options'],
     staleTime: 15 * 60 * 1000,
@@ -108,25 +113,39 @@ export const WeeklyAgenda: React.FC = () => {
   const visibleFiliais = (isGlobal ? allFiliais : allowedFiliais.map((f) => ({ id: f.id, nome: f.nome })))
     .map((f) => ({ ...f, div: divisionalOfFilial(f.nome) }));
   const availableDivs = CRM_DIVISIONAIS.filter((d) => visibleFiliais.some((f) => f.div === d));
-  const filialOptions = divisional === 'all' ? visibleFiliais : visibleFiliais.filter((f) => f.div === divisional);
+  // Usuário não global fica na filial resolvida pelo escopo (CRM não é multi-filial para ele).
+  const divFiliais = divisional === 'all' ? visibleFiliais : visibleFiliais.filter((f) => f.div === divisional);
+  const filialOptions = !isGlobal && scopedFilialId ? divFiliais.filter((f) => f.id === scopedFilialId) : divFiliais;
+  const selectedFiliais = pickedFiliais === null ? filialOptions : filialOptions.filter((f) => pickedFiliais.includes(f.id));
+  const allFiliaisPicked = selectedFiliais.length === filialOptions.length;
 
-  // IDs efetivos: filial escolhida, ou filiais da divisional, ou null (todo o escopo)
-  const filialIds: string[] | null = scopedFilialId
-    ? [scopedFilialId]
-    : divisional !== 'all' ? filialOptions.map((f) => f.id) : null;
+  // IDs efetivos: null só quando o global mantém todo o escopo sem divisional
+  const filialIds: string[] | null = isGlobal && divisional === 'all' && allFiliaisPicked && pickedFiliais === null
+    ? null : selectedFiliais.map((f) => f.id);
+  const singleFilialId = selectedFiliais.length === 1 ? selectedFiliais[0].id : (!isGlobal ? scopedFilialId : null);
 
-  const { consultants } = useFilteredConsultants(scopedFilialId);
-  const sellerOptions = filialIds ? consultants.filter((c) => !c.filial_id || filialIds.includes(c.filial_id)) : consultants;
+  const { consultants } = useFilteredConsultants(isGlobal ? null : scopedFilialId);
+  const filialNameById = useMemo(() => new Map(visibleFiliais.map((f) => [f.id, f.nome])), [visibleFiliais]);
+  const inFiliais = filialIds ? consultants.filter((c) => !c.filial_id || filialIds.includes(c.filial_id)) : consultants;
+  const withFunc = inFiliais.map((c) => ({ ...c, func: sellerFunctionOf(c.role, c.filial_id ? filialNameById.get(c.filial_id) : null) }));
+  const funcOptions = SELLER_FUNCTION_ORDER.filter((k) => withFunc.some((c) => c.func === k));
+  const selectedFuncs = pickedFuncs === null ? funcOptions : funcOptions.filter((k) => pickedFuncs.includes(k));
+  const allFuncsPicked = pickedFuncs === null || selectedFuncs.length === funcOptions.length;
+  const sellerOptions = allFuncsPicked ? withFunc : withFunc.filter((c) => selectedFuncs.includes(c.func));
   const consultantNameById = useMemo(() => new Map(consultants.map((c) => [c.id, c.name])), [consultants]);
 
+  // Responsáveis: vendedor escolhido, ou os vendedores das funções escolhidas, ou sem filtro
   const responsible = seller !== 'all' ? seller : null;
+  const responsibleIds: string[] | null = responsible ? [responsible] : allFuncsPicked ? null : sellerOptions.map((c) => c.id);
+  const byFunction = !responsible && responsibleIds !== null;
+  const hasScope = (filialIds === null || filialIds.length > 0) && (responsibleIds === null || responsibleIds.length > 0);
   const startStr = toISO(startDate);
   const endStr = toISO(endDate);
 
   // Agenda por dia (soma por filial quando a divisional tem várias)
-  const { data: days = [], isLoading } = useQuery({
+  const { data: rpcDays = [], isLoading: loadingRpc } = useQuery({
     queryKey: ['weekly_followups_agenda', user?.id, startStr, endStr, responsible, filialIds, client ?? null],
-    enabled: !!user?.id && isScopeReady && (filialIds === null || filialIds.length > 0),
+    enabled: !!user?.id && isScopeReady && hasScope && !byFunction,
     staleTime: 60_000,
     queryFn: async (): Promise<WeeklyAgendaDay[]> => {
       const targets = filialIds ?? [null];
@@ -152,18 +171,11 @@ export const WeeklyAgenda: React.FC = () => {
     },
   });
 
-  const totals = useMemo(() => ({
-    total: days.reduce((s, d) => s + d.total_activities, 0),
-    visitas: days.reduce((s, d) => s + d.visitas, 0),
-    ligacoes: days.reduce((s, d) => s + d.ligacoes, 0),
-    clientes: days.reduce((s, d) => s + d.unique_clients, 0),
-  }), [days]);
-  const maxActivities = days.reduce((m, d) => Math.max(m, d.total_activities), 0);
 
   // Detalhe do dia
   const { data: dayItems = [], isLoading: loadingDay } = useQuery({
-    queryKey: ['agenda-day-details', user?.id, selectedDayISO, responsible, filialIds, client],
-    enabled: !!user?.id && !!selectedDayISO && isScopeReady && (filialIds === null || filialIds.length > 0),
+    queryKey: ['agenda-day-details', user?.id, selectedDayISO, responsibleIds, filialIds, client],
+    enabled: !!user?.id && !!selectedDayISO && isScopeReady && hasScope,
     staleTime: 5 * 60_000,
     queryFn: async (): Promise<FollowupRow[]> => {
       const [y, m, d] = selectedDayISO!.split('-').map(Number);
@@ -172,7 +184,7 @@ export const WeeklyAgenda: React.FC = () => {
       let q = supabase.from('task_followups').select(FOLLOWUP_COLS)
         .gte('activity_date', startUtc.toISOString()).lt('activity_date', endUtc.toISOString())
         .order('activity_date', { ascending: true }).limit(1000);
-      if (responsible) q = q.eq('responsible_user_id', responsible);
+      if (responsibleIds) q = q.in('responsible_user_id', responsibleIds);
       if (filialIds) q = q.in('filial_id', filialIds);
       const { data, error } = await q;
       if (error) throw error;
@@ -183,8 +195,8 @@ export const WeeklyAgenda: React.FC = () => {
   // Resumo por filial: mesmas atividades e filtros, paginadas por id sob RLS
   type RangeAct = SummaryActivity & { task_id: string | null; activity_date: string };
   const { data: rangeActs = [], isLoading: loadingRange } = useQuery({
-    queryKey: ['agenda-range-acts', user?.id, startStr, endStr, responsible, filialIds, client ?? null],
-    enabled: !selectedDayISO && !!user?.id && isScopeReady && (filialIds === null || filialIds.length > 0),
+    queryKey: ['agenda-range-acts', user?.id, startStr, endStr, responsibleIds, filialIds, client ?? null],
+    enabled: !selectedDayISO && !!user?.id && isScopeReady && hasScope,
     staleTime: 5 * 60_000,
     queryFn: async (): Promise<RangeAct[]> => {
       const startUtc = new Date(Date.UTC(startDate.getFullYear(), startDate.getMonth(), startDate.getDate()));
@@ -197,7 +209,7 @@ export const WeeklyAgenda: React.FC = () => {
           .gte('activity_date', startUtc.toISOString()).lt('activity_date', endUtc.toISOString())
           .order('id', { ascending: true }).limit(1000);
         if (last) q = q.gt('id', last);
-        if (responsible) q = q.eq('responsible_user_id', responsible);
+        if (responsibleIds) q = q.in('responsible_user_id', responsibleIds);
         if (filialIds) q = q.in('filial_id', filialIds);
         const { data, error } = await q;
         if (error) throw error;
@@ -209,18 +221,50 @@ export const WeeklyAgenda: React.FC = () => {
       return out;
     },
   });
-  const summaryFiliais = (scopedFilialId ? filialOptions.filter((f) => f.id === scopedFilialId) : filialOptions)
-    .map((f) => ({ key: f.id, label: f.nome }));
+  const summaryFiliais = selectedFiliais.map((f) => ({ key: f.id, label: f.nome }));
+
+  // Com filtro de função, o dia a dia usa a mesma regra da função do servidor
+  // (contagens por tipo e clientes distintos por dia) sobre as atividades já carregadas.
+  const daysFromActs = useMemo((): WeeklyAgendaDay[] => {
+    if (!byFunction) return [];
+    const map = new Map<string, WeeklyAgendaDay & { set: Set<string> }>();
+    for (let d = new Date(startDate); d <= endDate; d = addDays(d, 1)) {
+      const k = toISO(d);
+      map.set(k, { day: k, total_activities: 0, visitas: 0, ligacoes: 0, checklists: 0, unique_clients: 0, set: new Set() });
+    }
+    rangeActs.forEach((a) => {
+      const cur = map.get(new Date(a.activity_date).toISOString().slice(0, 10));
+      if (!cur) return;
+      cur.total_activities++;
+      if (a.activity_type === 'visita') cur.visitas++;
+      if (a.activity_type === 'ligacao') cur.ligacoes++;
+      if (a.activity_type === 'checklist') cur.checklists++;
+      cur.set.add(clientKey(a));
+    });
+    return [...map.values()].map(({ set, ...d }) => ({ ...d, unique_clients: set.size }));
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [byFunction, rangeActs, startStr, endStr]);
+  const isLoading = byFunction ? loadingRange : loadingRpc;
+  const days = byFunction ? daysFromActs : rpcDays;
+  const totals = useMemo(() => ({
+    total: days.reduce((s, d) => s + d.total_activities, 0),
+    visitas: days.reduce((s, d) => s + d.visitas, 0),
+    ligacoes: days.reduce((s, d) => s + d.ligacoes, 0),
+    clientes: days.reduce((s, d) => s + d.unique_clients, 0),
+  }), [days]);
+  const maxActivities = days.reduce((m, d) => Math.max(m, d.total_activities), 0);
 
   // Ações de filtro
   const goWeek = (d: Date) => setParams({ periodo: null, semana: toISO(startOfWeekMon(d)), de: null, ate: null, dia: null });
   const openDay = (iso: string) => setParams({ dia: iso });
   const clearFilters = () => {
     setFilial('all');
+    setPickedFiliais(null);
+    setPickedFuncs(null);
     setClient(null);
     setParams({ periodo: null, semana: null, de: null, ate: null, dia: null, div: null, vend: null });
   };
-  const hasFilters = divisional !== 'all' || filial !== 'all' || seller !== 'all' || !!client || mode !== 'week'
+  const hasFilters = divisional !== 'all' || pickedFiliais !== null || pickedFuncs !== null || seller !== 'all' || !!client || mode !== 'week'
     || !!selectedDayISO || toISO(anchor) !== toISO(startOfWeekMon(new Date()));
 
   const todayISO = toISO(new Date());
@@ -243,21 +287,29 @@ export const WeeklyAgenda: React.FC = () => {
               </Button>
             )}
           </div>
-          <div className="grid grid-cols-1 gap-2 sm:grid-cols-2 lg:grid-cols-4">
-            <Select value={divisional} onValueChange={(v) => { setFilial('all'); setParams({ div: v === 'all' ? null : v, vend: null }); }}>
+          <div className="grid grid-cols-1 gap-2 sm:grid-cols-2 lg:grid-cols-5">
+            <Select value={divisional} onValueChange={(v) => { setPickedFiliais(null); setPickedFuncs(null); setParams({ div: v === 'all' ? null : v, vend: null }); }}>
               <SelectTrigger><SelectValue placeholder="Divisional" /></SelectTrigger>
               <SelectContent>
                 <SelectItem value="all">Todas as divisionais</SelectItem>
                 {availableDivs.map((d) => <SelectItem key={d} value={d}>{d}</SelectItem>)}
               </SelectContent>
             </Select>
-            <Select value={filial} onValueChange={(v) => { setFilial(v); setParams({ vend: null }); }}>
-              <SelectTrigger><SelectValue placeholder="Filial" /></SelectTrigger>
-              <SelectContent>
-                <SelectItem value="all">{divisional === 'all' ? 'Todas as filiais' : `Todas de ${divisional}`}</SelectItem>
-                {filialOptions.map((f) => <SelectItem key={f.id} value={f.id}>{f.nome}</SelectItem>)}
-              </SelectContent>
-            </Select>
+            <MultiCheckFilter
+              label="Filiais"
+              allLabel={divisional === 'all' ? 'Todas as filiais' : `Todas de ${divisional}`}
+              options={filialOptions.map((f) => ({ value: f.id, label: f.nome }))}
+              selected={selectedFiliais.map((f) => f.id)}
+              onChange={(next) => { setPickedFiliais(next); setPickedFuncs(null); setParams({ vend: null }); }}
+              searchable
+            />
+            <MultiCheckFilter
+              label="Funções"
+              allLabel="Todas as funções"
+              options={funcOptions.map((k) => ({ value: k, label: SELLER_FUNCTION_LABELS[k] }))}
+              selected={selectedFuncs}
+              onChange={(next) => { setPickedFuncs(next as SellerFunction[]); setParams({ vend: null }); }}
+            />
             <Select value={seller} onValueChange={(v) => setParams({ vend: v === 'all' ? null : v })}>
               <SelectTrigger><SelectValue placeholder="Vendedor" /></SelectTrigger>
               <SelectContent>
@@ -265,7 +317,7 @@ export const WeeklyAgenda: React.FC = () => {
                 {sellerOptions.map((c) => <SelectItem key={c.id} value={c.id}>{c.name}</SelectItem>)}
               </SelectContent>
             </Select>
-            <ClientFilter value={client} onChange={setClient} filialId={scopedFilialId} className="w-full" />
+            <ClientFilter value={client} onChange={setClient} filialId={singleFilialId} className="w-full" />
           </div>
         </CardContent>
       </Card>
