@@ -19,6 +19,8 @@ import { PhotoUpload } from '@/components/PhotoUpload';
 import { PRODUCT_PHOTOS_BUCKET } from '@/lib/mediaStorage';
 import { CheckInLocation } from '@/components/CheckInLocation';
 import { useOffline } from '@/hooks/useOffline';
+import { logTaskSaveError, TaskSaveStageError } from '@/lib/taskSaveErrors';
+import { findTaskBySubmissionId } from '@/lib/taskSubmission';
 import { useTasksOptimized, useFiliais } from '@/hooks/useTasksOptimized';
 import { OfflineIndicator } from '@/components/OfflineIndicator';
 import { toast } from '@/components/ui/use-toast';
@@ -1011,6 +1013,7 @@ ${taskData.observations ? `📝 *Observações:* ${taskData.observations}` : ''}
           await syncTaskEquipment(createdTask.id, selectedEquipmentIds);
         } catch (linkErr) {
           console.warn('Falha ao vincular equipamentos à task:', linkErr);
+          void logTaskSaveError({ stage: 'equipamentos', error: linkErr, submissionId: finalTaskData.submissionId, taskId: createdTask.id, taskType: finalTaskData.taskType });
           postFailures.push('vínculo de equipamentos');
         }
       }
@@ -1021,6 +1024,7 @@ ${taskData.observations ? `📝 *Observações:* ${taskData.observations}` : ''}
           await sendToWhatsApp(finalTaskData);
         } catch (waErr) {
           console.warn('Falha no envio para WhatsApp:', waErr);
+          void logTaskSaveError({ stage: 'whatsapp', error: waErr, submissionId: finalTaskData.submissionId, taskId: createdTask?.id, taskType: finalTaskData.taskType });
           postFailures.push('envio para WhatsApp');
         }
       }
@@ -1052,13 +1056,31 @@ ${taskData.observations ? `📝 *Observações:* ${taskData.observations}` : ''}
       });
     } catch (error) {
       console.error('Erro ao criar tarefa:', error);
-      // O submission_id é MANTIDO: um novo clique em Salvar continua
-      // exatamente a mesma tarefa, sem nunca criar outra.
-      toast({
-        title: "Erro",
-        description: "Não foi possível concluir o salvamento. Clique em Salvar novamente para continuar a mesma tarefa.",
-        variant: "destructive"
-      });
+      // O submission_id é MANTIDO e o formulário NÃO é limpo: um novo clique
+      // em Salvar continua exatamente a mesma tarefa, sem nunca criar outra.
+      const stageErr = error instanceof TaskSaveStageError ? error : null;
+      if (!stageErr) {
+        void logTaskSaveError({ stage: 'desconhecida', error, submissionId: submissionIdRef.current, taskType: getTaskTypeFromCategory(taskCategory) });
+      }
+      let savedTaskId = stageErr?.taskId ?? null;
+      if (!savedTaskId && isOnline) {
+        const existing = await findTaskBySubmissionId(submissionIdRef.current).catch(() => null);
+        savedTaskId = existing?.id ?? null;
+      }
+      const stageLabel: Record<string, string> = {
+        produtos: 'itens/produtos', lembretes: 'lembretes', fotos: 'fotos', oportunidade: 'oportunidade',
+      };
+      toast(savedTaskId
+        ? {
+            title: "⚠️ Tarefa gravada com etapa pendente",
+            description: `A tarefa já foi gravada, mas a etapa "${stageLabel[stageErr?.stage ?? ''] ?? 'complementar'}" não foi concluída. Clique em Salvar novamente para concluir a mesma tarefa — nenhuma tarefa nova será criada.`,
+            variant: "destructive"
+          }
+        : {
+            title: "Tarefa não gravada",
+            description: "A tarefa ainda não foi gravada. Seus dados foram mantidos no formulário — clique em Salvar novamente.",
+            variant: "destructive"
+          });
     } finally {
       submissionLockRef.current = false;
       setIsSubmitting(false);

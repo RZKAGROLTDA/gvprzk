@@ -1,3 +1,4 @@
+import { logTaskSaveError, TaskSaveStageError, type TaskSaveStage } from '@/lib/taskSaveErrors';
 import { currentActiveFilialId } from '@/lib/activeFilial';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { supabase } from '@/integrations/supabase/client';
@@ -263,6 +264,9 @@ export const useTasksOptimized = (includeDetails = false) => {
 
       // Identificador único da operação de criação (gerado no formulário).
       const submissionId: string | undefined = (taskData as any).submissionId;
+      // Etapa atual e tarefa já gravada: usados no registro de falhas
+      const ctx: { stage: TaskSaveStage; taskId: string | null } = { stage: 'preparacao', taskId: null };
+      try {
 
       const standardizedTaskData = await createTaskWithFilialSnapshot(taskData);
 
@@ -340,6 +344,7 @@ export const useTasksOptimized = (includeDetails = false) => {
           };
 
       // Criar task no Supabase (idempotente via submission_id)
+      ctx.stage = 'tarefa';
       const { task, reused } = await insertTaskIdempotent(
         {
           name: taskData.name || getDefaultTaskName(taskData.taskType || 'prospection'),
@@ -397,6 +402,8 @@ export const useTasksOptimized = (includeDetails = false) => {
       );
 
       console.log(reused ? '♻️ Continuando tarefa existente:' : '✅ Task criada com sucesso:', task.id);
+      ctx.taskId = task.id;
+      ctx.stage = 'fotos';
 
       // ---- Upload das fotos da tarefa para o Storage (path {task_id}/{arquivo}) ----
       const pendingTaskPhotos = (standardizedTaskData.photos || []).filter(Boolean);
@@ -414,6 +421,7 @@ export const useTasksOptimized = (includeDetails = false) => {
             .eq('id', task.id);
           if (photoUpdateError) {
             console.error('❌ Erro ao vincular fotos à tarefa:', photoUpdateError);
+            void logTaskSaveError({ stage: 'fotos', error: photoUpdateError, submissionId, taskId: task.id, taskType: taskData.taskType });
           }
         }
         if (failed > 0) {
@@ -454,10 +462,12 @@ export const useTasksOptimized = (includeDetails = false) => {
           console.log('✅ Opportunity criada automaticamente para task:', task.id);
         } catch (opportunityError) {
           console.error('❌ Erro ao criar opportunity automaticamente:', opportunityError);
+          void logTaskSaveError({ stage: 'oportunidade', error: opportunityError, submissionId, taskId: task.id, taskType: taskData.taskType });
           // Não falhar a criação da task por causa disso
         }
       }
 
+      ctx.stage = 'produtos';
       // Em retomada (mesmo submission_id), não duplicar filhos já persistidos.
       const alreadyHasChild = async (table: 'products' | 'reminders') => {
         if (!reused) return false;
@@ -591,6 +601,7 @@ export const useTasksOptimized = (includeDetails = false) => {
       }
 
 
+      ctx.stage = 'lembretes';
       if (taskData.reminders?.length && !(await alreadyHasChild('reminders'))) {
         const reminders = taskData.reminders.map(reminder => ({
           task_id: task.id,
@@ -609,6 +620,10 @@ export const useTasksOptimized = (includeDetails = false) => {
       }
 
       return task;
+      } catch (err: any) {
+        void logTaskSaveError({ stage: ctx.stage, error: err, submissionId, taskId: ctx.taskId, taskType: taskData.taskType });
+        throw new TaskSaveStageError(ctx.stage, err, ctx.taskId);
+      }
     },
     onSuccess: () => {
       // Invalidar cache para refetch otimizado
@@ -619,12 +634,8 @@ export const useTasksOptimized = (includeDetails = false) => {
       });
     },
     onError: (error: any) => {
+      // Mensagem detalhada (tarefa gravada x pendente) é exibida pelo formulário.
       console.error('❌ Error creating task:', error);
-      toast({
-        title: "❌ Erro",
-        description: "Erro ao criar tarefa. Tente novamente.",
-        variant: "destructive",
-      });
     }
   });
 

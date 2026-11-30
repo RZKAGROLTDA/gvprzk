@@ -2544,6 +2544,51 @@ export type Database = {
           },
         ]
       }
+      task_save_errors: {
+        Row: {
+          app_build: string | null
+          created_at: string
+          error_code: string | null
+          error_message: string | null
+          id: string
+          occurred_at: string
+          online: boolean | null
+          stage: string
+          submission_id: string | null
+          task_id: string | null
+          task_type: string | null
+          user_id: string
+        }
+        Insert: {
+          app_build?: string | null
+          created_at?: string
+          error_code?: string | null
+          error_message?: string | null
+          id?: string
+          occurred_at?: string
+          online?: boolean | null
+          stage: string
+          submission_id?: string | null
+          task_id?: string | null
+          task_type?: string | null
+          user_id: string
+        }
+        Update: {
+          app_build?: string | null
+          created_at?: string
+          error_code?: string | null
+          error_message?: string | null
+          id?: string
+          occurred_at?: string
+          online?: boolean | null
+          stage?: string
+          submission_id?: string | null
+          task_id?: string | null
+          task_type?: string | null
+          user_id?: string
+        }
+        Relationships: []
+      }
       tasks: {
         Row: {
           check_in_location: Json | null
