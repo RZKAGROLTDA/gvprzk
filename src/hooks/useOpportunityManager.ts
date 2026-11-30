@@ -19,6 +19,311 @@ interface CreateOpportunityParams {
 }
 
 /**
+ * Versão sem hooks: pode ser chamada fora de componentes React
+ * (ex.: dentro de mutations). É a mesma regra usada pelo hook.
+ */
+export async function ensureOpportunityForTask(params: CreateOpportunityParams) {
+  const { taskId, clientName, filial, salesValue, salesType, partialSalesValue = 0, salesConfirmed = false, items } = params;
+  
+  console.log('🔧 ensureOpportunity chamado com:', { 
+    taskId, 
+    salesType, 
+    salesValue, 
+    partialSalesValue,
+    itemsCount: items?.length || 0,
+    items: items?.map(i => ({ id: i.id, qtd_vendida: i.qtd_vendida, qtd_ofertada: i.qtd_ofertada }))
+  });
+  
+  try {
+    console.log('🔍 Buscando oportunidade existente para task:', taskId);
+    
+    // Verificar se já existe uma oportunidade para esta task
+    const { data: allOpportunities, error: checkError } = await supabase
+      .from('opportunities')
+      .select('id, task_id, status, valor_total_oportunidade, valor_venda_fechada, created_at')
+      .eq('task_id', taskId)
+      .order('created_at', { ascending: false })
+      .limit(50);
+    
+    if (checkError) {
+      console.error('❌ Erro ao verificar oportunidade existente:', checkError);
+      throw checkError;
+    }
+    
+    console.log('🔍 Resultado da busca:', { 
+      taskId, 
+      totalEncontradas: allOpportunities?.length || 0,
+      oportunidades: allOpportunities?.map(o => ({ id: o.id, status: o.status, created_at: o.created_at }))
+    });
+
+    // Se existem múltiplas oportunidades (duplicatas), manter apenas a mais recente
+    let existingOpportunity = null;
+    if (allOpportunities && allOpportunities.length > 0) {
+      existingOpportunity = allOpportunities[0]; // Mais recente devido ao order by
+      
+      // Remover duplicatas se existirem
+      if (allOpportunities.length > 1) {
+        console.log('🧹 Removendo duplicatas antigas...');
+        const duplicateIds = allOpportunities.slice(1).map(o => o.id);
+        
+        const { error: deleteError } = await supabase
+          .from('opportunities')
+          .delete()
+          .in('id', duplicateIds);
+          
+        if (deleteError) {
+          console.error('❌ Erro ao remover duplicatas:', deleteError);
+        } else {
+          console.log('✅ Duplicatas removidas:', duplicateIds);
+        }
+      }
+    }
+
+    // CRÍTICO: Determinar status correto baseado no salesType
+    const isVendaPerdida = salesType === 'perdido';
+    const isPartialSale = salesType === 'parcial';
+    const isVendaTotal = salesType === 'ganho';
+    const isProspect = salesType === 'prospect';
+    
+    console.log('🔥 ENSURE OPPORTUNITY - Status Logic:', {
+      salesType,
+      isVendaPerdida,
+      isPartialSale,
+      isVendaTotal,
+      isProspect
+    });
+    
+    let correctStatus = 'Prospect';
+    if (isVendaPerdida) {
+      correctStatus = 'Venda Perdida';
+    } else if (isPartialSale) {
+      correctStatus = 'Venda Parcial';
+    } else if (isVendaTotal) {
+      correctStatus = 'Venda Total';
+    } else if (isProspect) {
+      correctStatus = 'Prospect';
+    }
+
+    console.log('🔧 ensureOpportunity: Determinando status correto:', {
+      taskId,
+      clientName,
+      salesValue,
+      partialSalesValue,
+      salesType,
+      isPartialSale,
+      isVendaTotal,
+      isVendaPerdida,
+      correctStatus,
+      valorVendaFechadaCalculado: isVendaTotal ? salesValue : (isPartialSale ? partialSalesValue : 0)
+    });
+
+    // valor_total_oportunidade = soma de TODOS os itens ofertados (qtd_ofertada × preco_unit).
+    // Esta é a única fonte de verdade: não depende de nenhum valor previamente salvo
+    // e nunca se confunde com o valor da venda parcial (que usa qtd_vendida).
+    const valorTotalFromItems = (items && items.length > 0)
+      ? items.reduce((sum, i) => sum + (i.preco_unit || 0) * (i.qtd_ofertada || 0), 0)
+      : 0;
+
+    // Para venda total, valor_venda_fechada = total de itens vendidos (qtd_vendida × preco_unit)
+    // Para venda parcial, valor_venda_fechada = partialSalesValue (soma dos itens selecionados)
+    const valorVendaFechadaFromItems = (items && items.length > 0)
+      ? items.reduce((sum, i) => sum + (i.preco_unit || 0) * (i.qtd_vendida || 0), 0)
+      : 0;
+
+    // Fallback em cascata: items > salesValue (total ofertado fornecido pelo caller)
+    const valorTotalDefinitivo = valorTotalFromItems > 0 ? valorTotalFromItems : salesValue;
+
+    const opportunityData = {
+      task_id: taskId,
+      cliente_nome: clientName,
+      filial: filial,
+      status: correctStatus,
+      valor_total_oportunidade: valorTotalDefinitivo,
+      valor_venda_fechada: isVendaTotal
+        ? (valorVendaFechadaFromItems > 0 ? valorVendaFechadaFromItems : salesValue)
+        : isPartialSale
+          ? (partialSalesValue > 0 ? partialSalesValue : valorVendaFechadaFromItems)
+          : 0,
+      data_criacao: new Date().toISOString(),
+      data_fechamento: (isVendaTotal || isPartialSale) ? new Date().toISOString() : null
+    };
+
+    console.log('🔧 opportunityData preparado:', {
+      ...opportunityData,
+      calculatedValues: {
+        isVendaTotal,
+        isPartialSale,
+        valorVendaFechada: opportunityData.valor_venda_fechada
+      }
+    });
+
+    if (existingOpportunity) {
+      // Atualizar oportunidade existente - NUNCA alterar valor_total_oportunidade
+      // CRÍTICO: Usar a mesma lógica de status correto para update
+      const isVendaPerdidaUpdate = salesType === 'perdido';
+      const isPartialSaleUpdate = salesType === 'parcial';
+      const isVendaTotalUpdate = salesType === 'ganho';
+      const isProspectUpdate = salesType === 'prospect';
+      
+      console.log('🔥 UPDATE OPPORTUNITY - Status Logic:', {
+        salesType,
+        isVendaPerdidaUpdate,
+        isPartialSaleUpdate,
+        isVendaTotalUpdate,
+        isProspectUpdate
+      });
+      
+      let correctStatusUpdate = 'Prospect';
+      if (isVendaPerdidaUpdate) {
+        correctStatusUpdate = 'Venda Perdida';
+      } else if (isPartialSaleUpdate) {
+        correctStatusUpdate = 'Venda Parcial';
+      } else if (isVendaTotalUpdate) {
+        correctStatusUpdate = 'Venda Total';
+      } else if (isProspectUpdate) {
+        correctStatusUpdate = 'Prospect';
+      }
+
+      // CRÍTICO: Zerar valor para Prospect e Venda Perdida
+      const valorVendaFechada = (correctStatusUpdate === 'Venda Total') ? salesValue : 
+                                (correctStatusUpdate === 'Venda Parcial') ? partialSalesValue : 0;
+      
+      console.log('🔥 CALCULANDO VALOR VENDA FECHADA:', {
+        correctStatusUpdate,
+        salesValue,
+        partialSalesValue,
+        isPartialSaleUpdate,
+        isVendaTotalUpdate,
+        valorVendaFechada
+      });
+      
+      console.log('🔥 ANTES DA ATUALIZAÇÃO - Dados que serão salvos:', {
+        opportunityId: existingOpportunity.id,
+        status: correctStatusUpdate,
+        valor_venda_fechada: valorVendaFechada,
+        salesValue,
+        partialSalesValue,
+        correctStatusUpdate,
+        isVendaTotalUpdate,
+        isPartialSaleUpdate
+      });
+
+      // Para UPDATE: prioridade é sempre items (fonte de verdade imutável).
+      // Isso corrige automaticamente valores corrompidos em saves anteriores.
+      // Cascata: items > salesValue (total ofertado do caller) > valor existente no banco.
+      const valorTotalUpdateFromItems = (items && items.length > 0)
+        ? items.reduce((sum, i) => sum + (i.preco_unit || 0) * (i.qtd_ofertada || 0), 0)
+        : 0;
+
+      const valorTotalUpdate = valorTotalUpdateFromItems > 0
+        ? valorTotalUpdateFromItems
+        : salesValue > 0
+          ? salesValue
+          : (existingOpportunity.valor_total_oportunidade ?? 0);
+
+      const updateData = {
+        task_id: taskId,
+        cliente_nome: clientName,
+        filial: filial,
+        status: correctStatusUpdate,
+        valor_total_oportunidade: valorTotalUpdate,
+        valor_venda_fechada: valorVendaFechada,
+        data_fechamento: (isVendaTotalUpdate || isPartialSaleUpdate) ? new Date().toISOString() : null,
+        updated_at: new Date().toISOString()
+      };
+      
+      console.log('🔧 Atualizando oportunidade no banco:', updateData);
+      const { data: updatedOpportunity, error } = await supabase
+        .from('opportunities')
+        .update(updateData)
+        .eq('id', existingOpportunity.id)
+        .select()
+        .single();
+      
+      if (error) {
+        console.error('❌ Erro ao atualizar oportunidade:', error);
+        throw error;
+      }
+
+      // opportunity_items é gerenciado exclusivamente por useTaskEditData.updateTaskData.
+      // ensureOpportunity atualiza apenas a tabela opportunities (valores e status).
+      // Remover loops de items daqui evita conflitos com a lógica de INSERT/UPDATE do updateTaskData.
+
+      console.log('🎯 APÓS A ATUALIZAÇÃO - Dados salvos no banco:', {
+        id: updatedOpportunity.id,
+        status: updatedOpportunity.status,
+        valor_venda_fechada: updatedOpportunity.valor_venda_fechada,
+        valor_total_oportunidade: updatedOpportunity.valor_total_oportunidade,
+        data_fechamento: updatedOpportunity.data_fechamento,
+        updated_at: updatedOpportunity.updated_at
+      });
+
+      // Verificação crítica para confirmar que o valor foi salvo corretamente
+      if (correctStatusUpdate === 'Venda Total' && updatedOpportunity.valor_venda_fechada !== salesValue) {
+        console.error('🚨 ERRO CRÍTICO: valor_venda_fechada não foi salvo corretamente!', {
+          esperado: salesValue,
+          salvo: updatedOpportunity.valor_venda_fechada,
+          diferenca: salesValue - updatedOpportunity.valor_venda_fechada
+        });
+      }
+
+      // Verificar o valor final após todas as atualizações
+      console.log('🔍 VERIFICANDO VALOR FINAL após atualizações...');
+      const { data: finalOpportunity, error: finalError } = await supabase
+        .from('opportunities')
+        .select('*')
+        .eq('id', existingOpportunity.id)
+        .single();
+        
+      if (finalError) {
+        console.error('❌ Erro ao buscar oportunidade final:', finalError);
+      } else {
+        console.log('🎯 ESTADO FINAL DA OPORTUNIDADE:', {
+          id: finalOpportunity.id,
+          status: finalOpportunity.status,
+          valor_venda_fechada: finalOpportunity.valor_venda_fechada,
+          valor_total_oportunidade: finalOpportunity.valor_total_oportunidade,
+          updated_at: finalOpportunity.updated_at
+        });
+      }
+
+      // Verificar também o estado final dos items
+      const { data: finalItems } = await supabase
+        .from('opportunity_items')
+        .select('id, qtd_vendida, qtd_ofertada, subtotal_vendido, subtotal_ofertado')
+        .eq('opportunity_id', existingOpportunity.id);
+        
+      console.log('🎯 ESTADO FINAL DOS ITEMS:', finalItems?.map(item => ({
+        id: item.id,
+        qtd_vendida: item.qtd_vendida,
+        qtd_ofertada: item.qtd_ofertada,
+        subtotal_vendido: item.subtotal_vendido,
+        subtotal_ofertado: item.subtotal_ofertado
+      })));
+
+      return existingOpportunity.id;
+    } else {
+      // Criar nova oportunidade
+      console.log('🔧 Inserindo nova oportunidade no banco:', opportunityData);
+      const { data, error } = await supabase
+        .from('opportunities')
+        .insert(opportunityData)
+        .select()
+        .single();
+      
+      if (error) throw error;
+      console.log('✅ Nova oportunidade criada:', opportunityData);
+      
+      // opportunity_items é gerenciado exclusivamente por useTaskEditData.updateTaskData.
+      return data.id;
+    }
+  } catch (error) {
+    console.error('❌ Erro ao gerenciar oportunidade:', error);
+    throw error;
+  }
+}
+
+/**
  * Hook para gerenciar oportunidades de forma padronizada
  * Garante que toda task com valor de venda tenha uma opportunity correspondente
  */
@@ -27,306 +332,7 @@ export const useOpportunityManager = () => {
   /**
    * Cria ou atualiza uma oportunidade baseada nos dados da task
    */
-  const ensureOpportunity = useCallback(async (params: CreateOpportunityParams) => {
-    const { taskId, clientName, filial, salesValue, salesType, partialSalesValue = 0, salesConfirmed = false, items } = params;
-    
-    console.log('🔧 ensureOpportunity chamado com:', { 
-      taskId, 
-      salesType, 
-      salesValue, 
-      partialSalesValue,
-      itemsCount: items?.length || 0,
-      items: items?.map(i => ({ id: i.id, qtd_vendida: i.qtd_vendida, qtd_ofertada: i.qtd_ofertada }))
-    });
-    
-    try {
-      console.log('🔍 Buscando oportunidade existente para task:', taskId);
-      
-      // Verificar se já existe uma oportunidade para esta task
-      const { data: allOpportunities, error: checkError } = await supabase
-        .from('opportunities')
-        .select('id, task_id, status, valor_total_oportunidade, valor_venda_fechada, created_at')
-        .eq('task_id', taskId)
-        .order('created_at', { ascending: false })
-        .limit(50);
-      
-      if (checkError) {
-        console.error('❌ Erro ao verificar oportunidade existente:', checkError);
-        throw checkError;
-      }
-      
-      console.log('🔍 Resultado da busca:', { 
-        taskId, 
-        totalEncontradas: allOpportunities?.length || 0,
-        oportunidades: allOpportunities?.map(o => ({ id: o.id, status: o.status, created_at: o.created_at }))
-      });
-
-      // Se existem múltiplas oportunidades (duplicatas), manter apenas a mais recente
-      let existingOpportunity = null;
-      if (allOpportunities && allOpportunities.length > 0) {
-        existingOpportunity = allOpportunities[0]; // Mais recente devido ao order by
-        
-        // Remover duplicatas se existirem
-        if (allOpportunities.length > 1) {
-          console.log('🧹 Removendo duplicatas antigas...');
-          const duplicateIds = allOpportunities.slice(1).map(o => o.id);
-          
-          const { error: deleteError } = await supabase
-            .from('opportunities')
-            .delete()
-            .in('id', duplicateIds);
-            
-          if (deleteError) {
-            console.error('❌ Erro ao remover duplicatas:', deleteError);
-          } else {
-            console.log('✅ Duplicatas removidas:', duplicateIds);
-          }
-        }
-      }
-
-      // CRÍTICO: Determinar status correto baseado no salesType
-      const isVendaPerdida = salesType === 'perdido';
-      const isPartialSale = salesType === 'parcial';
-      const isVendaTotal = salesType === 'ganho';
-      const isProspect = salesType === 'prospect';
-      
-      console.log('🔥 ENSURE OPPORTUNITY - Status Logic:', {
-        salesType,
-        isVendaPerdida,
-        isPartialSale,
-        isVendaTotal,
-        isProspect
-      });
-      
-      let correctStatus = 'Prospect';
-      if (isVendaPerdida) {
-        correctStatus = 'Venda Perdida';
-      } else if (isPartialSale) {
-        correctStatus = 'Venda Parcial';
-      } else if (isVendaTotal) {
-        correctStatus = 'Venda Total';
-      } else if (isProspect) {
-        correctStatus = 'Prospect';
-      }
-
-      console.log('🔧 ensureOpportunity: Determinando status correto:', {
-        taskId,
-        clientName,
-        salesValue,
-        partialSalesValue,
-        salesType,
-        isPartialSale,
-        isVendaTotal,
-        isVendaPerdida,
-        correctStatus,
-        valorVendaFechadaCalculado: isVendaTotal ? salesValue : (isPartialSale ? partialSalesValue : 0)
-      });
-
-      // valor_total_oportunidade = soma de TODOS os itens ofertados (qtd_ofertada × preco_unit).
-      // Esta é a única fonte de verdade: não depende de nenhum valor previamente salvo
-      // e nunca se confunde com o valor da venda parcial (que usa qtd_vendida).
-      const valorTotalFromItems = (items && items.length > 0)
-        ? items.reduce((sum, i) => sum + (i.preco_unit || 0) * (i.qtd_ofertada || 0), 0)
-        : 0;
-
-      // Para venda total, valor_venda_fechada = total de itens vendidos (qtd_vendida × preco_unit)
-      // Para venda parcial, valor_venda_fechada = partialSalesValue (soma dos itens selecionados)
-      const valorVendaFechadaFromItems = (items && items.length > 0)
-        ? items.reduce((sum, i) => sum + (i.preco_unit || 0) * (i.qtd_vendida || 0), 0)
-        : 0;
-
-      // Fallback em cascata: items > salesValue (total ofertado fornecido pelo caller)
-      const valorTotalDefinitivo = valorTotalFromItems > 0 ? valorTotalFromItems : salesValue;
-
-      const opportunityData = {
-        task_id: taskId,
-        cliente_nome: clientName,
-        filial: filial,
-        status: correctStatus,
-        valor_total_oportunidade: valorTotalDefinitivo,
-        valor_venda_fechada: isVendaTotal
-          ? (valorVendaFechadaFromItems > 0 ? valorVendaFechadaFromItems : salesValue)
-          : isPartialSale
-            ? (partialSalesValue > 0 ? partialSalesValue : valorVendaFechadaFromItems)
-            : 0,
-        data_criacao: new Date().toISOString(),
-        data_fechamento: (isVendaTotal || isPartialSale) ? new Date().toISOString() : null
-      };
-
-      console.log('🔧 opportunityData preparado:', {
-        ...opportunityData,
-        calculatedValues: {
-          isVendaTotal,
-          isPartialSale,
-          valorVendaFechada: opportunityData.valor_venda_fechada
-        }
-      });
-
-      if (existingOpportunity) {
-        // Atualizar oportunidade existente - NUNCA alterar valor_total_oportunidade
-        // CRÍTICO: Usar a mesma lógica de status correto para update
-        const isVendaPerdidaUpdate = salesType === 'perdido';
-        const isPartialSaleUpdate = salesType === 'parcial';
-        const isVendaTotalUpdate = salesType === 'ganho';
-        const isProspectUpdate = salesType === 'prospect';
-        
-        console.log('🔥 UPDATE OPPORTUNITY - Status Logic:', {
-          salesType,
-          isVendaPerdidaUpdate,
-          isPartialSaleUpdate,
-          isVendaTotalUpdate,
-          isProspectUpdate
-        });
-        
-        let correctStatusUpdate = 'Prospect';
-        if (isVendaPerdidaUpdate) {
-          correctStatusUpdate = 'Venda Perdida';
-        } else if (isPartialSaleUpdate) {
-          correctStatusUpdate = 'Venda Parcial';
-        } else if (isVendaTotalUpdate) {
-          correctStatusUpdate = 'Venda Total';
-        } else if (isProspectUpdate) {
-          correctStatusUpdate = 'Prospect';
-        }
-
-        // CRÍTICO: Zerar valor para Prospect e Venda Perdida
-        const valorVendaFechada = (correctStatusUpdate === 'Venda Total') ? salesValue : 
-                                  (correctStatusUpdate === 'Venda Parcial') ? partialSalesValue : 0;
-        
-        console.log('🔥 CALCULANDO VALOR VENDA FECHADA:', {
-          correctStatusUpdate,
-          salesValue,
-          partialSalesValue,
-          isPartialSaleUpdate,
-          isVendaTotalUpdate,
-          valorVendaFechada
-        });
-        
-        console.log('🔥 ANTES DA ATUALIZAÇÃO - Dados que serão salvos:', {
-          opportunityId: existingOpportunity.id,
-          status: correctStatusUpdate,
-          valor_venda_fechada: valorVendaFechada,
-          salesValue,
-          partialSalesValue,
-          correctStatusUpdate,
-          isVendaTotalUpdate,
-          isPartialSaleUpdate
-        });
-
-        // Para UPDATE: prioridade é sempre items (fonte de verdade imutável).
-        // Isso corrige automaticamente valores corrompidos em saves anteriores.
-        // Cascata: items > salesValue (total ofertado do caller) > valor existente no banco.
-        const valorTotalUpdateFromItems = (items && items.length > 0)
-          ? items.reduce((sum, i) => sum + (i.preco_unit || 0) * (i.qtd_ofertada || 0), 0)
-          : 0;
-
-        const valorTotalUpdate = valorTotalUpdateFromItems > 0
-          ? valorTotalUpdateFromItems
-          : salesValue > 0
-            ? salesValue
-            : (existingOpportunity.valor_total_oportunidade ?? 0);
-
-        const updateData = {
-          task_id: taskId,
-          cliente_nome: clientName,
-          filial: filial,
-          status: correctStatusUpdate,
-          valor_total_oportunidade: valorTotalUpdate,
-          valor_venda_fechada: valorVendaFechada,
-          data_fechamento: (isVendaTotalUpdate || isPartialSaleUpdate) ? new Date().toISOString() : null,
-          updated_at: new Date().toISOString()
-        };
-        
-        console.log('🔧 Atualizando oportunidade no banco:', updateData);
-        const { data: updatedOpportunity, error } = await supabase
-          .from('opportunities')
-          .update(updateData)
-          .eq('id', existingOpportunity.id)
-          .select()
-          .single();
-        
-        if (error) {
-          console.error('❌ Erro ao atualizar oportunidade:', error);
-          throw error;
-        }
-
-        // opportunity_items é gerenciado exclusivamente por useTaskEditData.updateTaskData.
-        // ensureOpportunity atualiza apenas a tabela opportunities (valores e status).
-        // Remover loops de items daqui evita conflitos com a lógica de INSERT/UPDATE do updateTaskData.
-
-        console.log('🎯 APÓS A ATUALIZAÇÃO - Dados salvos no banco:', {
-          id: updatedOpportunity.id,
-          status: updatedOpportunity.status,
-          valor_venda_fechada: updatedOpportunity.valor_venda_fechada,
-          valor_total_oportunidade: updatedOpportunity.valor_total_oportunidade,
-          data_fechamento: updatedOpportunity.data_fechamento,
-          updated_at: updatedOpportunity.updated_at
-        });
-
-        // Verificação crítica para confirmar que o valor foi salvo corretamente
-        if (correctStatusUpdate === 'Venda Total' && updatedOpportunity.valor_venda_fechada !== salesValue) {
-          console.error('🚨 ERRO CRÍTICO: valor_venda_fechada não foi salvo corretamente!', {
-            esperado: salesValue,
-            salvo: updatedOpportunity.valor_venda_fechada,
-            diferenca: salesValue - updatedOpportunity.valor_venda_fechada
-          });
-        }
-
-        // Verificar o valor final após todas as atualizações
-        console.log('🔍 VERIFICANDO VALOR FINAL após atualizações...');
-        const { data: finalOpportunity, error: finalError } = await supabase
-          .from('opportunities')
-          .select('*')
-          .eq('id', existingOpportunity.id)
-          .single();
-          
-        if (finalError) {
-          console.error('❌ Erro ao buscar oportunidade final:', finalError);
-        } else {
-          console.log('🎯 ESTADO FINAL DA OPORTUNIDADE:', {
-            id: finalOpportunity.id,
-            status: finalOpportunity.status,
-            valor_venda_fechada: finalOpportunity.valor_venda_fechada,
-            valor_total_oportunidade: finalOpportunity.valor_total_oportunidade,
-            updated_at: finalOpportunity.updated_at
-          });
-        }
-
-        // Verificar também o estado final dos items
-        const { data: finalItems } = await supabase
-          .from('opportunity_items')
-          .select('id, qtd_vendida, qtd_ofertada, subtotal_vendido, subtotal_ofertado')
-          .eq('opportunity_id', existingOpportunity.id);
-          
-        console.log('🎯 ESTADO FINAL DOS ITEMS:', finalItems?.map(item => ({
-          id: item.id,
-          qtd_vendida: item.qtd_vendida,
-          qtd_ofertada: item.qtd_ofertada,
-          subtotal_vendido: item.subtotal_vendido,
-          subtotal_ofertado: item.subtotal_ofertado
-        })));
-
-        return existingOpportunity.id;
-      } else {
-        // Criar nova oportunidade
-        console.log('🔧 Inserindo nova oportunidade no banco:', opportunityData);
-        const { data, error } = await supabase
-          .from('opportunities')
-          .insert(opportunityData)
-          .select()
-          .single();
-        
-        if (error) throw error;
-        console.log('✅ Nova oportunidade criada:', opportunityData);
-        
-        // opportunity_items é gerenciado exclusivamente por useTaskEditData.updateTaskData.
-        return data.id;
-      }
-    } catch (error) {
-      console.error('❌ Erro ao gerenciar oportunidade:', error);
-      throw error;
-    }
-  }, []);
+  const ensureOpportunity = useCallback(ensureOpportunityForTask, []);
 
   /**
    * Remove uma oportunidade se não há mais valor de venda

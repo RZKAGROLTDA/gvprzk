@@ -1,3 +1,4 @@
+import { opportunitySalesType } from '@/lib/salesStatus';
 
 import { useState, useEffect, useRef, useCallback } from 'react';
 import { supabase } from '@/integrations/supabase/client';
@@ -302,15 +303,14 @@ export const useTasks = () => {
       if (standardizedTaskData.salesValue && standardizedTaskData.salesValue > 0) {
         try {
           // Importar dinamicamente para evitar circular dependency
-          const { useOpportunityManager } = await import('./useOpportunityManager');
-          const { ensureOpportunity } = useOpportunityManager();
-          
-          await ensureOpportunity({
+          const { ensureOpportunityForTask } = await import('./useOpportunityManager');
+
+          await ensureOpportunityForTask({
             taskId: task.id,
             clientName: standardizedTaskData.client || '',
             filial: standardizedTaskData.filial || '',
             salesValue: standardizedTaskData.salesValue,
-            salesType: taskData.salesType || 'ganho',
+            salesType: opportunitySalesType(standardizedTaskData.salesConfirmed, taskData.salesType),
             partialSalesValue: taskData.partialSalesValue || 0,
             salesConfirmed: standardizedTaskData.salesConfirmed || false
           });

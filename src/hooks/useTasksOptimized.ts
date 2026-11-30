@@ -1,3 +1,4 @@
+import { opportunitySalesType } from '@/lib/salesStatus';
 import { logTaskSaveError, TaskSaveStageError, type TaskSaveStage } from '@/lib/taskSaveErrors';
 import { currentActiveFilialId } from '@/lib/activeFilial';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
@@ -446,15 +447,14 @@ export const useTasksOptimized = (includeDetails = false) => {
       ) {
         try {
           // Importar dinamicamente para evitar circular dependency
-          const { useOpportunityManager } = await import('./useOpportunityManager');
-          const { ensureOpportunity } = useOpportunityManager();
-          
-          await ensureOpportunity({
+          const { ensureOpportunityForTask } = await import('./useOpportunityManager');
+
+          await ensureOpportunityForTask({
             taskId: task.id,
             clientName: taskData.client || '',
             filial: standardizedTaskData.filial || '',
             salesValue: standardizedTaskData.salesValue,
-            salesType: taskData.salesType || 'ganho',
+            salesType: opportunitySalesType(standardizedTaskData.salesConfirmed, taskData.salesType),
             partialSalesValue: taskData.partialSalesValue || 0,
             salesConfirmed: standardizedTaskData.salesConfirmed || false
           });

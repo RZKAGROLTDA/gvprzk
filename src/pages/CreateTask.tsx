@@ -19,6 +19,7 @@ import { PhotoUpload } from '@/components/PhotoUpload';
 import { PRODUCT_PHOTOS_BUCKET } from '@/lib/mediaStorage';
 import { CheckInLocation } from '@/components/CheckInLocation';
 import { useOffline } from '@/hooks/useOffline';
+import { salesStatusFields } from '@/lib/salesStatus';
 import { logTaskSaveError, TaskSaveStageError } from '@/lib/taskSaveErrors';
 import { findTaskBySubmissionId } from '@/lib/taskSubmission';
 import { useTasksOptimized, useFiliais } from '@/hooks/useTasksOptimized';
@@ -1640,8 +1641,7 @@ ${taskData.observations ? `📝 *Observações:* ${taskData.observations}` : ''}
                     {/* PROSPECT */}
                     <button type="button" className={`p-3 rounded-lg border text-left transition-colors ${task.isProspect && task.salesConfirmed === undefined ? 'border-primary bg-primary/5 text-primary' : 'border-border bg-background hover:border-primary/50'}`} onClick={() => setTask(prev => ({
                     ...prev,
-                    isProspect: true,
-                    salesConfirmed: undefined
+                    ...salesStatusFields('prospect')
                   }))}>
                       <div className="flex items-center gap-3">
                         <Search className="h-4 w-4" />
@@ -1655,9 +1655,7 @@ ${taskData.observations ? `📝 *Observações:* ${taskData.observations}` : ''}
                     {/* VENDAS TOTAL */}
                     <button type="button" className={`p-3 rounded-lg border text-left transition-colors ${task.salesConfirmed === true && task.salesType === 'ganho' ? 'border-success bg-success/5 text-success' : 'border-border bg-background hover:border-success/50'}`} onClick={() => setTask(prev => ({
                     ...prev,
-                    salesConfirmed: true,
-                    salesType: 'ganho',
-                    isProspect: true
+                    ...salesStatusFields('ganho')
                   }))}>
                       <div className="flex items-center gap-3">
                         <CheckCircle className="h-4 w-4" />
@@ -1689,9 +1687,7 @@ ${taskData.observations ? `📝 *Observações:* ${taskData.observations}` : ''}
                       
                       setTask(prev => ({
                         ...prev,
-                        salesConfirmed: true,
-                        salesType: 'parcial',
-                        isProspect: true,
+                        ...salesStatusFields('parcial'),
                         prospectItems: selectedProducts.length > 0 ? selectedProducts : prev.prospectItems
                       }));
                     }}>
@@ -1707,8 +1703,7 @@ ${taskData.observations ? `📝 *Observações:* ${taskData.observations}` : ''}
                     {/* VENDA PERDIDA */}
                     <button type="button" className={`p-3 rounded-lg border text-left transition-colors ${task.salesConfirmed === false ? 'border-destructive bg-destructive/5 text-destructive' : 'border-border bg-background hover:border-destructive/50'}`} onClick={() => setTask(prev => ({
                     ...prev,
-                    salesConfirmed: false,
-                    isProspect: true
+                    ...salesStatusFields('perdido')
                   }))}>
                       <div className="flex items-center gap-3">
                         <XCircle className="h-4 w-4" />

@@ -1,4 +1,3 @@
 # Roadmap
-- [ ] Venda Total não confirmada (Prospect após Venda Total deixa tipo "ganho") — aguardando aprovação da correção
-- [ ] Oportunidades não criadas automaticamente (hook chamado fora do React) — aguardando aprovação
-- [ ] Cargo do Gabriel (Gerente desde 07/10/2026) — aguardando decisão do usuário
+- [ ] Correção histórica de status inconsistentes e oportunidades ausentes — aguardando decisão
+- [ ] Cargo do Gabriel — regularizar pelo painel administrativo após confirmar função
