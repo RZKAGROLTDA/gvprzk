@@ -29,6 +29,7 @@ export type Database = {
           updated_by: string | null
           weekdays_only: boolean
         }
+        ComputedFields: never
         Insert: {
           active?: boolean
           activity_type: Database["public"]["Enums"]["goal_activity_type"]
@@ -68,6 +69,7 @@ export type Database = {
           is_active: boolean
           user_id: string | null
         }
+        ComputedFields: never
         Insert: {
           created_at?: string
           created_by?: string | null
@@ -96,6 +98,7 @@ export type Database = {
           table_name: string
           user_id: string | null
         }
+        ComputedFields: never
         Insert: {
           created_at?: string | null
           id?: string
@@ -134,6 +137,7 @@ export type Database = {
           sold_trigger: string | null
           updated_at: string
         }
+        ComputedFields: never
         Insert: {
           campaign_rule_id?: string | null
           campaign_trigger_value?: number
@@ -195,6 +199,7 @@ export type Database = {
           source: string
           updated_at: string
         }
+        ComputedFields: never
         Insert: {
           client_code: string
           client_name: string
@@ -222,7 +227,7 @@ export type Database = {
           commitment_value: number
           created_at: string
           created_by: string | null
-          discount_periods: Json
+          discount_periods: NonNullable<Json>
           end_date: string | null
           gained_april: number
           gained_june: number
@@ -233,13 +238,14 @@ export type Database = {
           trigger_min: number
           updated_at: string
         }
+        ComputedFields: never
         Insert: {
           active?: boolean
           campaign_name: string
           commitment_value?: number
           created_at?: string
           created_by?: string | null
-          discount_periods?: Json
+          discount_periods?: NonNullable<Json>
           end_date?: string | null
           gained_april?: number
           gained_june?: number
@@ -256,7 +262,7 @@ export type Database = {
           commitment_value?: number
           created_at?: string
           created_by?: string | null
-          discount_periods?: Json
+          discount_periods?: NonNullable<Json>
           end_date?: string | null
           gained_april?: number
           gained_june?: number
@@ -305,6 +311,7 @@ export type Database = {
           validation_source: string | null
           year: number | null
         }
+        ComputedFields: never
         Insert: {
           client_code?: string | null
           client_name: string
@@ -412,6 +419,7 @@ export type Database = {
           pending: boolean
           validation_marked: boolean
         }
+        ComputedFields: never
         Insert: {
           actor_application?: string | null
           actor_db_role: string
@@ -476,6 +484,7 @@ export type Database = {
           voucher_date: string | null
           workflow_status: string | null
         }
+        ComputedFields: never
         Insert: {
           archive_reason?: string | null
           archived?: boolean
@@ -537,10 +546,11 @@ export type Database = {
           id: string
           import_batch_id: string | null
           name_conflict: boolean
-          name_variants: Json
+          name_variants: NonNullable<Json>
           source: string
           updated_at: string
         }
+        ComputedFields: never
         Insert: {
           active?: boolean
           client_code: string
@@ -553,7 +563,7 @@ export type Database = {
           id?: string
           import_batch_id?: string | null
           name_conflict?: boolean
-          name_variants?: Json
+          name_variants?: NonNullable<Json>
           source?: string
           updated_at?: string
         }
@@ -569,7 +579,7 @@ export type Database = {
           id?: string
           import_batch_id?: string | null
           name_conflict?: boolean
-          name_variants?: Json
+          name_variants?: NonNullable<Json>
           source?: string
           updated_at?: string
         }
@@ -586,6 +596,7 @@ export type Database = {
           rows_inserted: number
           source: string | null
         }
+        ComputedFields: never
         Insert: {
           batch_id: string
           created_at?: string
@@ -623,7 +634,7 @@ export type Database = {
           generated_at: string
           header_city: string
           header_state: string
-          history: Json
+          history: NonNullable<Json>
           id: string
           notes: string | null
           pdf_generated_at: string | null
@@ -645,6 +656,7 @@ export type Database = {
           validation_started_at: string | null
           validation_started_by: string | null
         }
+        ComputedFields: never
         Insert: {
           applied_at?: string | null
           applied_by?: string | null
@@ -659,7 +671,7 @@ export type Database = {
           generated_at?: string
           header_city: string
           header_state: string
-          history?: Json
+          history?: NonNullable<Json>
           id?: string
           notes?: string | null
           pdf_generated_at?: string | null
@@ -695,7 +707,7 @@ export type Database = {
           generated_at?: string
           header_city?: string
           header_state?: string
-          history?: Json
+          history?: NonNullable<Json>
           id?: string
           notes?: string | null
           pdf_generated_at?: string | null
@@ -749,6 +761,7 @@ export type Database = {
           updated_at: string
           year: number | null
         }
+        ComputedFields: never
         Insert: {
           batch_id: string
           city?: string | null
@@ -838,6 +851,7 @@ export type Database = {
           nome: string
           updated_at: string
         }
+        ComputedFields: never
         Insert: {
           created_at?: string
           id?: string
@@ -864,6 +878,7 @@ export type Database = {
           updated_at: string
           user_id: string
         }
+        ComputedFields: never
         Insert: {
           created_at?: string
           deleted_at?: string | null
@@ -911,6 +926,7 @@ export type Database = {
           status: string
           total_linhas: number
         }
+        ComputedFields: never
         Insert: {
           concluded_at?: string | null
           created_at?: string
@@ -952,6 +968,7 @@ export type Database = {
           status: string | null
           task_id: string
         }
+        ComputedFields: never
         Insert: {
           chassi_normalizado?: string
           chassi_original?: string
@@ -990,6 +1007,7 @@ export type Database = {
           created_at: string
           id: string
         }
+        ComputedFields: never
         Insert: {
           batch_id: string
           chassi_normalizado: string
@@ -1028,6 +1046,7 @@ export type Database = {
           status: string
           total_linhas: number
         }
+        ComputedFields: never
         Insert: {
           concluded_at?: string | null
           created_at?: string
@@ -1070,6 +1089,7 @@ export type Database = {
           valor_total_oportunidade: number
           valor_venda_fechada: number
         }
+        ComputedFields: never
         Insert: {
           cliente_nome: string
           created_at?: string
@@ -1120,6 +1140,7 @@ export type Database = {
           valor_total_oportunidade: number | null
           valor_venda_fechada: number | null
         }
+        ComputedFields: never
         Insert: {
           cliente_nome?: string | null
           created_at?: string | null
@@ -1162,6 +1183,7 @@ export type Database = {
           subtotal_vendido: number | null
           updated_at: string
         }
+        ComputedFields: never
         Insert: {
           created_at?: string
           id?: string
@@ -1171,8 +1193,8 @@ export type Database = {
           qtd_ofertada: number
           qtd_vendida?: number
           sku?: string | null
-          subtotal_ofertado?: number | null
-          subtotal_vendido?: number | null
+          subtotal_ofertado?: never
+          subtotal_vendido?: never
           updated_at?: string
         }
         Update: {
@@ -1184,8 +1206,8 @@ export type Database = {
           qtd_ofertada?: number
           qtd_vendida?: number
           sku?: string | null
-          subtotal_ofertado?: number | null
-          subtotal_vendido?: number | null
+          subtotal_ofertado?: never
+          subtotal_vendido?: never
           updated_at?: string
         }
         Relationships: [
@@ -1212,6 +1234,7 @@ export type Database = {
           subtotal_vendido: number | null
           updated_at: string | null
         }
+        ComputedFields: never
         Insert: {
           created_at?: string | null
           id?: string | null
@@ -1246,6 +1269,7 @@ export type Database = {
           id: boolean
           updated_at: string
         }
+        ComputedFields: never
         Insert: {
           enforce_required?: boolean
           id?: boolean
@@ -1271,6 +1295,7 @@ export type Database = {
           rac_user_id: string
           updated_at: string
         }
+        ComputedFields: never
         Insert: {
           assigned_by?: string | null
           client_name?: string | null
@@ -1307,10 +1332,10 @@ export type Database = {
       }
       pops_import_batches: {
         Row: {
-          column_map: Json
+          column_map: NonNullable<Json>
           confirmed_at: string | null
           confirmed_by: string | null
-          counts: Json
+          counts: NonNullable<Json>
           created_at: string
           created_by: string | null
           file_name: string
@@ -1321,11 +1346,12 @@ export type Database = {
           total_rows: number
           updated_at: string
         }
+        ComputedFields: never
         Insert: {
-          column_map?: Json
+          column_map?: NonNullable<Json>
           confirmed_at?: string | null
           confirmed_by?: string | null
-          counts?: Json
+          counts?: NonNullable<Json>
           created_at?: string
           created_by?: string | null
           file_name: string
@@ -1337,10 +1363,10 @@ export type Database = {
           updated_at?: string
         }
         Update: {
-          column_map?: Json
+          column_map?: NonNullable<Json>
           confirmed_at?: string | null
           confirmed_by?: string | null
-          counts?: Json
+          counts?: NonNullable<Json>
           created_at?: string
           created_by?: string | null
           file_name?: string
@@ -1364,7 +1390,7 @@ export type Database = {
       pops_import_rows: {
         Row: {
           batch_id: string
-          candidates: Json
+          candidates: NonNullable<Json>
           client_code_divergence: boolean
           client_name: string | null
           confirmed_machine_id: string | null
@@ -1386,7 +1412,7 @@ export type Database = {
           pops_client_code: string | null
           pops_client_code_norm: string | null
           product_series: string | null
-          raw: Json
+          raw: NonNullable<Json>
           resolution: Database["public"]["Enums"]["pops_row_resolution"]
           resolved_at: string | null
           resolved_by: string | null
@@ -1396,9 +1422,10 @@ export type Database = {
           serial_number: string | null
           updated_at: string
         }
+        ComputedFields: never
         Insert: {
           batch_id: string
-          candidates?: Json
+          candidates?: NonNullable<Json>
           client_code_divergence?: boolean
           client_name?: string | null
           confirmed_machine_id?: string | null
@@ -1418,21 +1445,21 @@ export type Database = {
           park_serial?: string | null
           platform?: string | null
           pops_client_code?: string | null
-          pops_client_code_norm?: string | null
+          pops_client_code_norm?: never
           product_series?: string | null
-          raw?: Json
+          raw?: NonNullable<Json>
           resolution?: Database["public"]["Enums"]["pops_row_resolution"]
           resolved_at?: string | null
           resolved_by?: string | null
           review_notes?: string | null
           row_number: number
-          serial_norm?: string | null
+          serial_norm?: never
           serial_number?: string | null
           updated_at?: string
         }
         Update: {
           batch_id?: string
-          candidates?: Json
+          candidates?: NonNullable<Json>
           client_code_divergence?: boolean
           client_name?: string | null
           confirmed_machine_id?: string | null
@@ -1452,15 +1479,15 @@ export type Database = {
           park_serial?: string | null
           platform?: string | null
           pops_client_code?: string | null
-          pops_client_code_norm?: string | null
+          pops_client_code_norm?: never
           product_series?: string | null
-          raw?: Json
+          raw?: NonNullable<Json>
           resolution?: Database["public"]["Enums"]["pops_row_resolution"]
           resolved_at?: string | null
           resolved_by?: string | null
           review_notes?: string | null
           row_number?: number
-          serial_norm?: string | null
+          serial_norm?: never
           serial_number?: string | null
           updated_at?: string
         }
@@ -1505,6 +1532,7 @@ export type Database = {
           id: string
           updated_at: string
         }
+        ComputedFields: never
         Insert: {
           active?: boolean
           created_at?: string
@@ -1574,6 +1602,7 @@ export type Database = {
           transfer_divergence_at: string | null
           updated_at: string
         }
+        ComputedFields: never
         Insert: {
           active?: boolean
           client_key?: string | null
@@ -1705,6 +1734,7 @@ export type Database = {
           start_date: string
           updated_at: string
         }
+        ComputedFields: never
         Insert: {
           active?: boolean
           created_at?: string
@@ -1742,6 +1772,7 @@ export type Database = {
           sort_order: number
           updated_at: string
         }
+        ComputedFields: never
         Insert: {
           active?: boolean
           code: string
@@ -1780,6 +1811,7 @@ export type Database = {
           task_id: string
           updated_at: string
         }
+        ComputedFields: never
         Insert: {
           category: string
           created_at?: string
@@ -1834,6 +1866,7 @@ export type Database = {
           task_id: string | null
           updated_at: string | null
         }
+        ComputedFields: never
         Insert: {
           category?: string | null
           created_at?: string | null
@@ -1880,6 +1913,7 @@ export type Database = {
           updated_at: string
           user_id: string
         }
+        ComputedFields: never
         Insert: {
           approval_status?: string
           avatar?: string | null
@@ -1943,6 +1977,7 @@ export type Database = {
           updated_by: string | null
           version: number
         }
+        ComputedFields: never
         Insert: {
           ano: number
           com_risco: number
@@ -2006,6 +2041,7 @@ export type Database = {
           sem_risco: number
           semana: number
         }
+        ComputedFields: never
         Insert: {
           acao: string
           ano: number
@@ -2057,6 +2093,7 @@ export type Database = {
           updated_at: string
           updated_by: string | null
         }
+        ComputedFields: never
         Insert: {
           created_at?: string
           divisional?: string | null
@@ -2096,6 +2133,7 @@ export type Database = {
           meta_nova: number
           origem: string
         }
+        ComputedFields: never
         Insert: {
           ano: number
           changed_at?: string
@@ -2142,6 +2180,7 @@ export type Database = {
           updated_at: string
           updated_by: string | null
         }
+        ComputedFields: never
         Insert: {
           ano: number
           created_at?: string
@@ -2186,6 +2225,7 @@ export type Database = {
           title: string
           updated_at: string
         }
+        ComputedFields: never
         Insert: {
           completed?: boolean | null
           created_at?: string
@@ -2232,6 +2272,7 @@ export type Database = {
           user_agent: string | null
           user_id: string | null
         }
+        ComputedFields: never
         Insert: {
           blocked?: boolean | null
           created_at?: string
@@ -2291,6 +2332,7 @@ export type Database = {
           total_discount_value: number | null
           updated_at: string
         }
+        ComputedFields: never
         Insert: {
           approved_at?: string | null
           approved_by?: string | null
@@ -2310,7 +2352,7 @@ export type Database = {
           nf_date?: string | null
           observation?: string | null
           payment_condition?: string | null
-          payment_condition_days?: number | null
+          payment_condition_days?: never
           payment_date?: string | null
           payment_type?: string | null
           sale_date?: string | null
@@ -2318,7 +2360,7 @@ export type Database = {
           seller_id?: string
           seller_name?: string | null
           status?: string
-          total_discount_value?: number | null
+          total_discount_value?: never
           updated_at?: string
         }
         Update: {
@@ -2340,7 +2382,7 @@ export type Database = {
           nf_date?: string | null
           observation?: string | null
           payment_condition?: string | null
-          payment_condition_days?: number | null
+          payment_condition_days?: never
           payment_date?: string | null
           payment_type?: string | null
           sale_date?: string | null
@@ -2348,7 +2390,7 @@ export type Database = {
           seller_id?: string
           seller_name?: string | null
           status?: string
-          total_discount_value?: number | null
+          total_discount_value?: never
           updated_at?: string
         }
         Relationships: []
@@ -2362,6 +2404,7 @@ export type Database = {
           task_id: string
           updated_at: string | null
         }
+        ComputedFields: never
         Insert: {
           created_at?: string | null
           created_by: string
@@ -2407,6 +2450,7 @@ export type Database = {
           start_date: string | null
           task_id: string
         }
+        ComputedFields: never
         Insert: {
           client?: string | null
           created_at?: string | null
@@ -2447,6 +2491,7 @@ export type Database = {
           id: string
           task_id: string
         }
+        ComputedFields: never
         Insert: {
           created_at?: string
           created_by?: string
@@ -2485,6 +2530,7 @@ export type Database = {
           task_id: string | null
           updated_at: string
         }
+        ComputedFields: never
         Insert: {
           activity_date?: string
           activity_type: Database["public"]["Enums"]["followup_activity_type"]
@@ -2559,6 +2605,7 @@ export type Database = {
           task_type: string | null
           user_id: string
         }
+        ComputedFields: never
         Insert: {
           app_build?: string | null
           created_at?: string
@@ -2643,6 +2690,7 @@ export type Database = {
           technical_visit_data: Json | null
           updated_at: string
         }
+        ComputedFields: never
         Insert: {
           check_in_location?: Json | null
           checklist_machine?: Json | null
@@ -2790,6 +2838,7 @@ export type Database = {
           task_type: string | null
           updated_at: string | null
         }
+        ComputedFields: never
         Insert: {
           check_in_location?: Json | null
           client?: string | null
@@ -2908,6 +2957,7 @@ export type Database = {
           task_type: string | null
           updated_at: string | null
         }
+        ComputedFields: never
         Insert: {
           check_in_location?: Json | null
           client?: string | null
@@ -3004,6 +3054,7 @@ export type Database = {
           total_days: number | null
           updated_at: string
         }
+        ComputedFields: never
         Insert: {
           created_at?: string
           created_by?: string
@@ -3016,7 +3067,7 @@ export type Database = {
           is_cancelled?: boolean
           observation?: string | null
           start_date: string
-          total_days?: number | null
+          total_days?: never
           updated_at?: string
         }
         Update: {
@@ -3031,7 +3082,7 @@ export type Database = {
           is_cancelled?: boolean
           observation?: string | null
           start_date?: string
-          total_days?: number | null
+          total_days?: never
           updated_at?: string
         }
         Relationships: [
@@ -3061,6 +3112,7 @@ export type Database = {
           name: string
           updated_at: string
         }
+        ComputedFields: never
         Insert: {
           active?: boolean
           counts_for_goal?: boolean
@@ -3088,6 +3140,7 @@ export type Database = {
           id: boolean
           updated_at: string
         }
+        ComputedFields: never
         Insert: {
           created_at?: string
           goal_deadline: string
@@ -3118,6 +3171,7 @@ export type Database = {
           user_id: string
           user_name: string
         }
+        ComputedFields: never
         Insert: {
           created_at?: string
           created_by: string
@@ -3168,6 +3222,7 @@ export type Database = {
           reason: string | null
           updated_at: string
         }
+        ComputedFields: never
         Insert: {
           alias_user_id: string
           created_at?: string
@@ -3202,6 +3257,7 @@ export type Database = {
           user_agent: string | null
           user_id: string
         }
+        ComputedFields: never
         Insert: {
           app_version?: string | null
           build_hash: string
@@ -3243,6 +3299,7 @@ export type Database = {
           role: string
           user_id: string
         }
+        ComputedFields: never
         Insert: {
           approval_status: string
           email?: string | null
@@ -3282,6 +3339,7 @@ export type Database = {
           updated_at: string
           user_id: string
         }
+        ComputedFields: never
         Insert: {
           active?: boolean
           created_at?: string
@@ -3328,6 +3386,7 @@ export type Database = {
           used_at: string | null
           used_by: string | null
         }
+        ComputedFields: never
         Insert: {
           created_at?: string
           created_by: string
@@ -3361,6 +3420,7 @@ export type Database = {
           updated_at: string
           user_id: string
         }
+        ComputedFields: never
         Insert: {
           created_at?: string
           created_by?: string | null
@@ -3401,6 +3461,7 @@ export type Database = {
           status: string
           updated_at: string
         }
+        ComputedFields: never
         Insert: {
           client_code: string
           client_email?: string | null
@@ -3473,6 +3534,7 @@ export type Database = {
           total_days: number | null
           updated_at: string | null
         }
+        ComputedFields: never
         Relationships: [
           {
             foreignKeyName: "team_vacations_employee_user_id_fkey"
@@ -3510,14 +3572,26 @@ export type Database = {
         Returns: boolean
       }
       can_insert_vacation: { Args: { p_filial_id: string }; Returns: boolean }
-      can_manage_equipment_regularization: { Args: never; Returns: boolean }
+      can_manage_equipment_regularization: {
+        Args: Record<PropertyKey, never>
+        Returns: boolean
+      }
       can_modify_user_role: {
         Args: { new_role: string; target_user_id: string }
         Returns: boolean
       }
-      can_operate_equipment_regularization: { Args: never; Returns: boolean }
-      can_perform_admin_action: { Args: never; Returns: boolean }
-      can_view_equipment_park: { Args: never; Returns: boolean }
+      can_operate_equipment_regularization: {
+        Args: Record<PropertyKey, never>
+        Returns: boolean
+      }
+      can_perform_admin_action: {
+        Args: Record<PropertyKey, never>
+        Returns: boolean
+      }
+      can_view_equipment_park: {
+        Args: Record<PropertyKey, never>
+        Returns: boolean
+      }
       can_view_opportunity: {
         Args: { p_opportunity_id: string }
         Returns: boolean
@@ -3531,7 +3605,7 @@ export type Database = {
         Returns: boolean
       }
       check_bi_security_alerts: {
-        Args: never
+        Args: Record<PropertyKey, never>
         Returns: {
           alert_type: string
           count: number
@@ -3541,7 +3615,7 @@ export type Database = {
         }[]
       }
       check_client_data_access_patterns: {
-        Args: never
+        Args: Record<PropertyKey, never>
         Returns: {
           access_count: number
           alert_type: string
@@ -3556,7 +3630,7 @@ export type Database = {
         Returns: boolean
       }
       check_customer_data_access_alerts: {
-        Args: never
+        Args: Record<PropertyKey, never>
         Returns: {
           alert_type: string
           count: number
@@ -3565,9 +3639,12 @@ export type Database = {
           severity: string
         }[]
       }
-      check_data_access_rate_limit: { Args: never; Returns: boolean }
+      check_data_access_rate_limit: {
+        Args: Record<PropertyKey, never>
+        Returns: boolean
+      }
       check_data_integrity: {
-        Args: never
+        Args: Record<PropertyKey, never>
         Returns: {
           issue_count: number
           issue_type: string
@@ -3576,7 +3653,7 @@ export type Database = {
         }[]
       }
       check_function_security_status: {
-        Args: never
+        Args: Record<PropertyKey, never>
         Returns: {
           function_name: string
           has_search_path: boolean
@@ -3586,7 +3663,7 @@ export type Database = {
       }
       check_login_rate_limit: { Args: { user_email: string }; Returns: boolean }
       check_security_threats: {
-        Args: never
+        Args: Record<PropertyKey, never>
         Returns: {
           event_count: number
           recommendation: string
@@ -3594,13 +3671,16 @@ export type Database = {
           threat_type: string
         }[]
       }
-      check_sensitive_data_rate_limit: { Args: never; Returns: boolean }
+      check_sensitive_data_rate_limit: {
+        Args: Record<PropertyKey, never>
+        Returns: boolean
+      }
       check_suspicious_login_pattern: {
         Args: { ip_address?: unknown; user_email: string }
         Returns: boolean
       }
       clean_duplicate_tasks: {
-        Args: never
+        Args: Record<PropertyKey, never>
         Returns: {
           action: string
           client: string
@@ -3609,9 +3689,12 @@ export type Database = {
           task_id: string
         }[]
       }
-      cleanup_old_security_logs: { Args: never; Returns: number }
+      cleanup_old_security_logs: {
+        Args: Record<PropertyKey, never>
+        Returns: number
+      }
       cleanup_orphaned_data: {
-        Args: never
+        Args: Record<PropertyKey, never>
         Returns: {
           action: string
           count: number
@@ -3718,7 +3801,7 @@ export type Database = {
         Returns: string
       }
       debug_user_security_info: {
-        Args: never
+        Args: Record<PropertyKey, never>
         Returns: {
           current_user_id: string
           filial_id: string
@@ -3730,7 +3813,7 @@ export type Database = {
         }[]
       }
       detect_customer_data_theft_attempts: {
-        Args: never
+        Args: Record<PropertyKey, never>
         Returns: {
           alert_level: string
           event_count: number
@@ -3796,7 +3879,7 @@ export type Database = {
           generated_at: string
           header_city: string
           header_state: string
-          history: Json
+          history: NonNullable<Json>
           id: string
           notes: string | null
           pdf_generated_at: string | null
@@ -3845,7 +3928,7 @@ export type Database = {
           generated_at: string
           header_city: string
           header_state: string
-          history: Json
+          history: NonNullable<Json>
           id: string
           notes: string | null
           pdf_generated_at: string | null
@@ -3947,7 +4030,7 @@ export type Database = {
           generated_at: string
           header_city: string
           header_state: string
-          history: Json
+          history: NonNullable<Json>
           id: string
           notes: string | null
           pdf_generated_at: string | null
@@ -3989,7 +4072,10 @@ export type Database = {
         }
         Returns: undefined
       }
-      equipment_regularization_open_statuses: { Args: never; Returns: string[] }
+      equipment_regularization_open_statuses: {
+        Args: Record<PropertyKey, never>
+        Returns: string[]
+      }
       equipment_regularization_pending_clients: {
         Args: {
           p_chassis?: string
@@ -4075,7 +4161,7 @@ export type Database = {
         Returns: Json
       }
       get_completely_secure_tasks: {
-        Args: never
+        Args: Record<PropertyKey, never>
         Returns: {
           access_level: string
           check_in_location: Json
@@ -4278,14 +4364,14 @@ export type Database = {
         }[]
       }
       get_filiais_for_registration: {
-        Args: never
+        Args: Record<PropertyKey, never>
         Returns: {
           id: string
           nome: string
         }[]
       }
       get_filial_user_counts: {
-        Args: never
+        Args: Record<PropertyKey, never>
         Returns: {
           created_at: string
           id: string
@@ -4317,7 +4403,7 @@ export type Database = {
         Returns: Json
       }
       get_incomplete_duplicate_task_ids: {
-        Args: never
+        Args: Record<PropertyKey, never>
         Returns: {
           duplicate_of: string
           task_id: string
@@ -4465,7 +4551,10 @@ export type Database = {
           visitas: number
         }[]
       }
-      get_media_migration_report: { Args: never; Returns: Json }
+      get_media_migration_report: {
+        Args: Record<PropertyKey, never>
+        Returns: Json
+      }
       get_my_day_activity_detail: {
         Args: {
           p_block: string
@@ -4484,7 +4573,7 @@ export type Database = {
         }
         Returns: Json
       }
-      get_my_day_summary: { Args: never; Returns: Json }
+      get_my_day_summary: { Args: Record<PropertyKey, never>; Returns: Json }
       get_my_day_team_summary: {
         Args: { p_filial_id?: string; p_role?: string; p_user_id?: string }
         Returns: Json
@@ -4614,7 +4703,7 @@ export type Database = {
         }[]
       }
       get_projection_filiais: {
-        Args: never
+        Args: Record<PropertyKey, never>
         Returns: {
           divisional: string
           filial_id: string
@@ -4703,7 +4792,7 @@ export type Database = {
         }[]
       }
       get_sales_funnel_counts: {
-        Args: never
+        Args: Record<PropertyKey, never>
         Returns: {
           contatos: number
           prospects: number
@@ -4713,7 +4802,7 @@ export type Database = {
         }[]
       }
       get_secure_client_data: {
-        Args: never
+        Args: Record<PropertyKey, never>
         Returns: {
           access_level: string
           created_at: string
@@ -4728,7 +4817,7 @@ export type Database = {
         }[]
       }
       get_secure_clients: {
-        Args: never
+        Args: Record<PropertyKey, never>
         Returns: {
           access_level: string
           created_at: string
@@ -4744,7 +4833,7 @@ export type Database = {
         }[]
       }
       get_secure_clients_enhanced: {
-        Args: never
+        Args: Record<PropertyKey, never>
         Returns: {
           access_level: string
           archive_reason: string
@@ -4772,7 +4861,7 @@ export type Database = {
         }[]
       }
       get_secure_clients_with_masking: {
-        Args: never
+        Args: Record<PropertyKey, never>
         Returns: {
           access_level: string
           archive_reason: string
@@ -4800,7 +4889,7 @@ export type Database = {
         }[]
       }
       get_secure_customer_data_enhanced: {
-        Args: never
+        Args: Record<PropertyKey, never>
         Returns: {
           access_level: string
           check_in_location: Json
@@ -4842,7 +4931,7 @@ export type Database = {
         }[]
       }
       get_secure_customer_data_view: {
-        Args: never
+        Args: Record<PropertyKey, never>
         Returns: {
           client: string
           created_at: string
@@ -4863,7 +4952,7 @@ export type Database = {
         }[]
       }
       get_secure_customer_data_with_rls: {
-        Args: never
+        Args: Record<PropertyKey, never>
         Returns: {
           access_level: string
           check_in_location: Json
@@ -5030,7 +5119,7 @@ export type Database = {
         }[]
       }
       get_secure_tasks_new_with_customer_protection: {
-        Args: never
+        Args: Record<PropertyKey, never>
         Returns: {
           access_level: string
           cliente_email: string
@@ -5121,7 +5210,7 @@ export type Database = {
         }[]
       }
       get_secure_user_directory: {
-        Args: never
+        Args: Record<PropertyKey, never>
         Returns: {
           approval_status: string
           created_at: string
@@ -5145,7 +5234,7 @@ export type Database = {
         }[]
       }
       get_security_dashboard_data: {
-        Args: never
+        Args: Record<PropertyKey, never>
         Returns: {
           alert_level: string
           description: string
@@ -5154,7 +5243,7 @@ export type Database = {
         }[]
       }
       get_security_metrics_24h: {
-        Args: never
+        Args: Record<PropertyKey, never>
         Returns: {
           bulk_export_events: number
           customer_access_events: number
@@ -5216,7 +5305,7 @@ export type Database = {
       }
       get_supervisor_filial_id: { Args: { p_user_id: string }; Returns: string }
       get_supervisor_filial_tasks: {
-        Args: never
+        Args: Record<PropertyKey, never>
         Returns: {
           access_level: string
           check_in_location: Json
@@ -5293,7 +5382,7 @@ export type Database = {
         Returns: Json
       }
       get_tasks_optimized: {
-        Args: never
+        Args: Record<PropertyKey, never>
         Returns: {
           access_level: string
           client: string
@@ -5313,7 +5402,7 @@ export type Database = {
         }[]
       }
       get_training_goal: {
-        Args: never
+        Args: Record<PropertyKey, never>
         Returns: {
           deadline: string
           execution_percent: number
@@ -5333,7 +5422,7 @@ export type Database = {
         Returns: Json
       }
       get_user_directory_with_fallback: {
-        Args: never
+        Args: Record<PropertyKey, never>
         Returns: {
           approval_status: string
           created_at: string
@@ -5348,14 +5437,17 @@ export type Database = {
           user_id: string
         }[]
       }
-      get_user_filial_id: { Args: never; Returns: string }
+      get_user_filial_id: { Args: Record<PropertyKey, never>; Returns: string }
       get_user_filial_ids: { Args: { p_user_id?: string }; Returns: string[] }
       get_user_filial_ids_internal: {
         Args: { p_user_id: string }
         Returns: string[]
       }
-      get_user_role: { Args: never; Returns: string }
-      get_user_security_level: { Args: never; Returns: string }
+      get_user_role: { Args: Record<PropertyKey, never>; Returns: string }
+      get_user_security_level: {
+        Args: Record<PropertyKey, never>
+        Returns: string
+      }
       get_weekly_followups_agenda: {
         Args: {
           p_client_code?: string
@@ -5374,12 +5466,15 @@ export type Database = {
           visitas: number
         }[]
       }
-      gvps_actor_level: { Args: never; Returns: string }
+      gvps_actor_level: { Args: Record<PropertyKey, never>; Returns: string }
       gvps_has_role_change_grant: {
         Args: { p_role: string; p_target: string }
         Returns: boolean
       }
-      gvps_is_internal_process: { Args: never; Returns: boolean }
+      gvps_is_internal_process: {
+        Args: Record<PropertyKey, never>
+        Returns: boolean
+      }
       has_role: {
         Args: {
           _role: Database["public"]["Enums"]["app_role"]
@@ -5387,8 +5482,14 @@ export type Database = {
         }
         Returns: boolean
       }
-      internal_cleanup_security_logs_cron: { Args: never; Returns: number }
-      is_active_approved_user: { Args: never; Returns: boolean }
+      internal_cleanup_security_logs_cron: {
+        Args: Record<PropertyKey, never>
+        Returns: number
+      }
+      is_active_approved_user: {
+        Args: Record<PropertyKey, never>
+        Returns: boolean
+      }
       is_admin_by_email: { Args: { check_email: string }; Returns: boolean }
       is_high_value_task: { Args: { sales_value: number }; Returns: boolean }
       is_manager: { Args: { _user_id: string }; Returns: boolean }
@@ -5579,7 +5680,7 @@ export type Database = {
         Returns: string
       }
       migrate_tasks_to_new_structure: {
-        Args: never
+        Args: Record<PropertyKey, never>
         Returns: {
           action: string
           client_name: string
@@ -5588,11 +5689,20 @@ export type Database = {
           status: string
         }[]
       }
-      monitor_bulk_client_access: { Args: never; Returns: undefined }
-      monitor_customer_data_access: { Args: never; Returns: undefined }
-      monitor_high_risk_customer_access: { Args: never; Returns: undefined }
+      monitor_bulk_client_access: {
+        Args: Record<PropertyKey, never>
+        Returns: undefined
+      }
+      monitor_customer_data_access: {
+        Args: Record<PropertyKey, never>
+        Returns: undefined
+      }
+      monitor_high_risk_customer_access: {
+        Args: Record<PropertyKey, never>
+        Returns: undefined
+      }
       monitor_high_value_access: {
-        Args: never
+        Args: Record<PropertyKey, never>
         Returns: {
           event_type: string
           last_24h: number
@@ -5600,10 +5710,22 @@ export type Database = {
           user_count: number
         }[]
       }
-      monitor_high_value_sales_access: { Args: never; Returns: undefined }
-      monitor_session_security: { Args: never; Returns: undefined }
-      monitor_tasks_new_unauthorized_access: { Args: never; Returns: undefined }
-      monitor_unauthorized_customer_access: { Args: never; Returns: undefined }
+      monitor_high_value_sales_access: {
+        Args: Record<PropertyKey, never>
+        Returns: undefined
+      }
+      monitor_session_security: {
+        Args: Record<PropertyKey, never>
+        Returns: undefined
+      }
+      monitor_tasks_new_unauthorized_access: {
+        Args: Record<PropertyKey, never>
+        Returns: undefined
+      }
+      monitor_unauthorized_customer_access: {
+        Args: Record<PropertyKey, never>
+        Returns: undefined
+      }
       my_day_assert_target: {
         Args: { p_filial_id?: string; p_user_id: string }
         Returns: {
@@ -5614,7 +5736,7 @@ export type Database = {
         }[]
       }
       my_day_context: {
-        Args: never
+        Args: Record<PropertyKey, never>
         Returns: {
           is_weekend: boolean
           role: string
@@ -5636,7 +5758,7 @@ export type Database = {
       }
       my_day_role_of: { Args: { p_user_id: string }; Returns: string }
       my_day_scope: {
-        Args: never
+        Args: Record<PropertyKey, never>
         Returns: {
           filial_id: string
           role: string
@@ -5645,7 +5767,7 @@ export type Database = {
         }[]
       }
       my_day_scope_v2: {
-        Args: never
+        Args: Record<PropertyKey, never>
         Returns: {
           filial_id: string
           filial_ids: string[]
@@ -5725,7 +5847,7 @@ export type Database = {
         Returns: Json
       }
       pops_import_summary: { Args: { p_batch_id: string }; Returns: Json }
-      pops_is_manager: { Args: never; Returns: boolean }
+      pops_is_manager: { Args: Record<PropertyKey, never>; Returns: boolean }
       pops_match_import_batch: { Args: { p_batch_id: string }; Returns: Json }
       pops_norm_code: { Args: { p_text: string }; Returns: string }
       pops_norm_place: { Args: { p: string }; Returns: string }
@@ -5761,8 +5883,8 @@ export type Database = {
         }
         Returns: Json
       }
-      pops_scope: { Args: never; Returns: Json }
-      pops_user_enabled: { Args: never; Returns: boolean }
+      pops_scope: { Args: Record<PropertyKey, never>; Returns: Json }
+      pops_user_enabled: { Args: Record<PropertyKey, never>; Returns: boolean }
       projection_delete_entry: {
         Args: {
           p_active_filial: string
@@ -5773,8 +5895,11 @@ export type Database = {
         Returns: string
       }
       projection_filial_in: { Args: { p_filial: string }; Returns: boolean }
-      projection_is_admin: { Args: never; Returns: boolean }
-      projection_role_ok: { Args: never; Returns: boolean }
+      projection_is_admin: {
+        Args: Record<PropertyKey, never>
+        Returns: boolean
+      }
+      projection_role_ok: { Args: Record<PropertyKey, never>; Returns: boolean }
       projection_save_entry: {
         Args: {
           p_active_filial: string
@@ -5812,7 +5937,7 @@ export type Database = {
           id: string
           import_batch_id: string | null
           name_conflict: boolean
-          name_variants: Json
+          name_variants: NonNullable<Json>
           source: string
           updated_at: string
         }
@@ -5899,11 +6024,11 @@ export type Database = {
         Args: { filial_ids: string[]; target_user_id: string }
         Returns: Json
       }
-      show_limit: { Args: never; Returns: number }
+      show_limit: { Args: Record<PropertyKey, never>; Returns: number }
       show_trgm: { Args: { "": string }; Returns: string[] }
-      simple_is_admin: { Args: never; Returns: boolean }
-      simple_is_manager: { Args: never; Returns: boolean }
-      simple_user_role: { Args: never; Returns: string }
+      simple_is_admin: { Args: Record<PropertyKey, never>; Returns: boolean }
+      simple_is_manager: { Args: Record<PropertyKey, never>; Returns: boolean }
+      simple_user_role: { Args: Record<PropertyKey, never>; Returns: string }
       supervisor_task_filial_ok: {
         Args: { p_filial: string; p_filial_id?: string }
         Returns: boolean
@@ -6008,7 +6133,7 @@ export type Database = {
       }
       validate_client_input: { Args: { input_data: Json }; Returns: boolean }
       validate_data_integrity: {
-        Args: never
+        Args: Record<PropertyKey, never>
         Returns: {
           check_name: string
           count: number
@@ -6018,7 +6143,7 @@ export type Database = {
       }
       validate_task_input: { Args: { input_data: Json }; Returns: boolean }
       verify_customer_data_security: {
-        Args: never
+        Args: Record<PropertyKey, never>
         Returns: {
           has_rls: boolean
           is_secure: boolean
