@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { recordsForStage, sumConsolidatedMetrics } from './salesFunnelView';
+import { metricsFromTasks, recordsForStage, sumConsolidatedMetrics } from './salesFunnelView';
 
 const z = { count: 0, value: 0 };
 const mk = (v: number, vendas: number, lig = 0) => ({
@@ -16,6 +16,26 @@ describe('salesFunnelView', () => {
     expect(s.funnel.vendasTotal).toEqual({ count: 3, value: 300 });
     expect(s.funnel.taxaConversao).toBeCloseTo(15);
   });
+  it('calcula indicadores somente sobre os registros que passaram pelos filtros', () => {
+    const rows = [
+      { taskType: 'prospection', isProspect: true, salesConfirmed: false, salesValue: 100 },
+      { taskType: 'ligacao', isProspect: true, salesConfirmed: true, salesType: 'ganho', salesValue: 500 },
+      { taskType: 'checklist', isProspect: true, salesConfirmed: true, salesType: 'parcial', salesValue: 900, partialSalesValue: 250 },
+      { taskType: 'prospection', isProspect: true, salesConfirmed: false, salesType: 'perdido', salesValue: 300 },
+    ];
+    const onlyVisits = metricsFromTasks(rows.filter(r => r.taskType === 'prospection'));
+    expect(onlyVisits.funnel.visitas.count).toBe(2);
+    expect(onlyVisits.funnel.ligacoes.count).toBe(0);
+    expect(onlyVisits.funnel.checklists.count).toBe(0);
+    expect(onlyVisits.overview.partialSales.count).toBe(0);
+    const all = metricsFromTasks(rows);
+    expect(all.overview.contacts.count).toBe(4);
+    expect(all.overview.sales).toEqual({ count: 1, value: 500 });
+    expect(all.overview.partialSales).toEqual({ count: 1, value: 250 });
+    expect(all.overview.lostSales).toEqual({ count: 1, value: 300 });
+    expect(all.funnel.taxaConversao).toBe(50);
+  });
+
   it('separa registros por etapa e por tipo de atividade', () => {
     const rows = [
       { taskType: 'prospection', isProspect: true, salesConfirmed: false, salesType: null },

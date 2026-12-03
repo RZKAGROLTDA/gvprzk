@@ -37,6 +37,59 @@ const add = (a: { count: number; value: number }, b: { count: number; value: num
  * uma única filial, então quantidades e valores somam sem duplicar; a taxa
  * é recalculada com a mesma fórmula do servidor.
  */
+export interface MetricTask {
+  taskType?: string | null;
+  isProspect?: boolean | null;
+  salesConfirmed?: boolean | null;
+  salesType?: string | null;
+  salesValue?: number | null;
+  partialSalesValue?: number | null;
+}
+
+const money = (rows: MetricTask[], field: 'salesValue' | 'partialSalesValue') =>
+  rows.reduce((sum, row) => sum + (Number(row[field]) || 0), 0);
+
+/**
+ * Aplica aos registros já filtrados exatamente as classificações e fórmulas de
+ * get_activity_metrics_v2. Assim Visão Geral e Funil não consultam um escopo
+ * diferente das tabelas quando um filtro não é aceito pela RPC antiga.
+ */
+export function metricsFromTasks(rows: MetricTask[]): ConsolidatedMetrics {
+  const normalized = rows.map(r => ({ ...r, taskType: r.taskType === 'visita' ? 'prospection' : r.taskType }));
+  const visitasRows = normalized.filter(r => r.taskType === 'prospection');
+  const ligacoesRows = normalized.filter(r => r.taskType === 'ligacao');
+  const checklistsRows = normalized.filter(r => r.taskType === 'checklist');
+  const totalRows = normalized.filter(r => r.salesConfirmed === true && r.salesType === 'ganho');
+  const partialRows = normalized.filter(r => r.salesConfirmed === true && r.salesType === 'parcial');
+  const lostRows = normalized.filter(r => r.salesType === 'perdido');
+  const prospectRows = normalized.filter(r => r.isProspect === true && r.salesConfirmed !== true);
+  const totalContatos = visitasRows.length + ligacoesRows.length + checklistsRows.length;
+  const totalVendas = totalRows.length + partialRows.length;
+  const prospects = { count: prospectRows.length, value: money(prospectRows, 'salesValue') };
+  const sales = { count: totalRows.length, value: money(totalRows, 'salesValue') };
+  const partialSales = { count: partialRows.length, value: money(partialRows, 'partialSalesValue') };
+  const lostSales = { count: lostRows.length, value: money(lostRows, 'salesValue') };
+  return {
+    overview: {
+      contacts: { count: totalContatos, value: 0 }, prospects, sales, partialSales, lostSales,
+    },
+    funnel: {
+      visitas: { count: visitasRows.length, value: 0 },
+      ligacoes: { count: ligacoesRows.length, value: 0 },
+      checklists: { count: checklistsRows.length, value: 0 },
+      totalContatos,
+      prospeccoesAbertas: prospects,
+      prospeccoesFechadas: { count: totalVendas, value: sales.value + partialSales.value },
+      prospeccoesPerdidas: lostSales,
+      totalProspeccoes: prospects.count,
+      vendasTotal: sales,
+      vendasParcial: partialSales,
+      totalVendas,
+      taxaConversao: totalContatos > 0 ? totalVendas / totalContatos * 100 : 0,
+    },
+  };
+}
+
 export function sumConsolidatedMetrics(list: ConsolidatedMetrics[]): ConsolidatedMetrics | null {
   if (list.length === 0) return null;
   const [first, ...rest] = list;

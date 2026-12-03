@@ -13,7 +13,7 @@ import { toast } from 'sonner';
 import { Task } from '@/types/task';
 
 import { supabase } from '@/integrations/supabase/client';
-import { useQuery, useQueryClient, useInfiniteQuery, useQueries } from '@tanstack/react-query';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { OpportunityDetailsModal } from '@/components/OpportunityDetailsModal';
 import { TaskFormVisualization } from '@/components/TaskFormVisualization';
 import { OpportunityReport } from '@/components/OpportunityReport';
@@ -23,9 +23,11 @@ import { formatSalesValue, getSalesValueAsNumber } from '@/lib/securityUtils';
 import { getFilialNameRobust, loadFiliaisCache } from '@/lib/taskStandardization';
 import { useInfiniteSalesData } from '@/hooks/useInfiniteSalesData';
 import { ClientFilter, matchesClient, type SelectedClient } from '@/components/ClientFilter';
-import { useConsolidatedSalesMetrics, fetchConsolidatedMetrics } from '@/hooks/useConsolidatedSalesMetrics';
 import { CRM_DIVISIONAIS, divisionalOfFilial, type CrmDivisional } from '@/lib/crmDivisional';
-import { recordsForStage, sumConsolidatedMetrics, type ActivityKind, type FunnelStage } from '@/lib/salesFunnelView';
+import { metricsFromTasks, recordsForStage, type ActivityKind, type FunnelStage } from '@/lib/salesFunnelView';
+import { MultiCheckFilter } from '@/components/crm/MultiCheckFilter';
+import { SELLER_FUNCTION_LABELS, SELLER_FUNCTION_ORDER, sellerFunctionOf, type SellerFunction } from '@/lib/crmSellerFunction';
+import { useActiveFilialFilter } from '@/hooks/useActiveFilialFilter';
 import { SalesFunnelChart, ActivityBreakdown, FunnelRecords, STAGE_LABEL, type FunnelRow } from '@/components/funnel/SalesFunnelChart';
 import { DataMigrationPanel } from '@/components/DataMigrationPanel';
 import { parseLocalDate, formatDateDisplay } from '@/lib/utils';
@@ -115,8 +117,10 @@ export const SalesFunnel: React.FC = () => {
   const navigate = useNavigate();
   const [selectedPeriod, setSelectedPeriod] = useState<string>('7');
   const [selectedConsultant, setSelectedConsultant] = useState<string>('all');
-  const [selectedFilial, setSelectedFilial] = useState<string>('all');
-  const [selectedFilialAtendida, setSelectedFilialAtendida] = useState<string>('all');
+  // null = todas as opções compatíveis; arrays vazios = nenhum registro.
+  const [selectedFiliais, setSelectedFiliais] = useState<string[] | null>(null);
+  const [selectedFiliaisAtendidas, setSelectedFiliaisAtendidas] = useState<string[] | null>(null);
+  const [selectedFunctions, setSelectedFunctions] = useState<SellerFunction[] | null>(null);
   const [selectedActivity, setSelectedActivity] = useState<string>('all');
   const [selectedDivisional, setSelectedDivisional] = useState<'all' | CrmDivisional>('all');
   const [funnelStage, setFunnelStage] = useState<FunnelStage>('contacts');
@@ -145,6 +149,7 @@ export const SalesFunnel: React.FC = () => {
   const [selectedClient, setSelectedClient] = useState<SelectedClient | null>(null);
   const queryClient = useQueryClient();
   const { isAdmin, isSupervisor, isLoading: isLoadingRole } = useUserRole();
+  const { filialId: scopedFilialId, allowedFiliais, isGlobal, isScopeReady } = useActiveFilialFilter();
 
   if (import.meta.env.DEV) {
     // eslint-disable-next-line no-console
@@ -182,25 +187,28 @@ export const SalesFunnel: React.FC = () => {
     consultantExplicitRef.current = false;
     setSelectedPeriod('7');
     setSelectedConsultant('all');
-    setSelectedFilial('all');
+    setSelectedFiliais(null);
+    setSelectedFiliaisAtendidas(null);
+    setSelectedFunctions(null);
     setSelectedDivisional('all');
-    setSelectedFilialAtendida('all');
     setSelectedActivity('all');
     setSelectedClient(null);
+    setJdFilter('all');
     queryClient.invalidateQueries({ queryKey: ['consolidated-sales-metrics-v2'] });
     queryClient.invalidateQueries({ queryKey: ['client-details'] });
     queryClient.invalidateQueries({ queryKey: ['infinite-sales-data'] });
     toast.success('Filtros limpos');
   }, [queryClient]);
 
-  // Fetch users filtrados por filial para supervisores
-  const { consultants } = useFilteredConsultants();
+  // Usuários apenas do escopo já autorizado; a função comercial não é role de acesso.
+  const { consultants } = useFilteredConsultants(isGlobal ? null : scopedFilialId);
 
   // Fetch filiais
   const {
     data: filiais = []
   } = useQuery({
     queryKey: ['filiais'],
+    enabled: isGlobal,
     queryFn: async () => {
       const {
         data,
@@ -219,215 +227,126 @@ export const SalesFunnel: React.FC = () => {
     loadFiliaisCache().catch(() => {});
   }, []);
 
-  // Removed useTasksOptimized() - using useInfiniteSalesData instead
+  // Escopo e opções encadeadas. Não-global permanece na Filial Ativa; global
+  // pode combinar filiais, sempre dentro da lista autorizada pelo servidor.
+  const visibleFiliais = useMemo(
+    () => (isGlobal ? filiais : allowedFiliais).map(f => ({ id: f.id, nome: f.nome })),
+    [isGlobal, filiais, allowedFiliais],
+  );
+  const scopedFiliais = useMemo(
+    () => !isGlobal && scopedFilialId ? visibleFiliais.filter(f => f.id === scopedFilialId) : visibleFiliais,
+    [isGlobal, scopedFilialId, visibleFiliais],
+  );
+  const divisionalFiliais = useMemo(
+    () => selectedDivisional === 'all' ? scopedFiliais : scopedFiliais.filter(f => divisionalOfFilial(f.nome) === selectedDivisional),
+    [scopedFiliais, selectedDivisional],
+  );
+  const effectiveFilialIds = useMemo(
+    () => selectedFiliais === null ? divisionalFiliais.map(f => f.id) : divisionalFiliais.filter(f => selectedFiliais.includes(f.id)).map(f => f.id),
+    [selectedFiliais, divisionalFiliais],
+  );
+  const selectedFilialNames = useMemo(
+    () => divisionalFiliais.filter(f => effectiveFilialIds.includes(f.id)).map(f => f.nome),
+    [divisionalFiliais, effectiveFilialIds],
+  );
+  const filialFilter: string | string[] = isGlobal && selectedDivisional === 'all' && selectedFiliais === null ? 'all' : selectedFilialNames;
+  const attendedNames = useMemo(
+    () => selectedFiliaisAtendidas === null ? 'all' : visibleFiliais.filter(f => selectedFiliaisAtendidas.includes(f.id)).map(f => f.nome),
+    [selectedFiliaisAtendidas, visibleFiliais],
+  );
 
-  // Criar objeto de filtros para passar aos hooks.
-  // Proteção: se o usuário é supervisor e NÃO escolheu explicitamente um
-  // consultor nesta sessão, jamais enviar consultantId — evita que um id
-  // residual zere os cards da Análise Gerencial.
-  const effectiveConsultant =
-    isSupervisor && !consultantExplicitRef.current ? 'all' : selectedConsultant;
+  const filialNameById = useMemo(() => new Map(visibleFiliais.map(f => [f.id, f.nome])), [visibleFiliais]);
+  const consultantsInFiliais = useMemo(
+    () => consultants.filter(c => !c.filial_id || effectiveFilialIds.includes(c.filial_id)),
+    [consultants, effectiveFilialIds],
+  );
+  const consultantsWithFunction = useMemo(
+    () => consultantsInFiliais.map(c => ({ ...c, commercialFunction: sellerFunctionOf(c.role, c.filial_id ? filialNameById.get(c.filial_id) : null) })),
+    [consultantsInFiliais, filialNameById],
+  );
+  const functionOptions = useMemo(
+    () => SELLER_FUNCTION_ORDER.filter(fn => consultantsWithFunction.some(c => c.commercialFunction === fn)),
+    [consultantsWithFunction],
+  );
+  const effectiveFunctions = selectedFunctions === null ? functionOptions : functionOptions.filter(fn => selectedFunctions.includes(fn));
+  const allFunctionsSelected = selectedFunctions === null || effectiveFunctions.length === functionOptions.length;
+  const sellerOptions = useMemo(
+    () => allFunctionsSelected ? consultantsWithFunction : consultantsWithFunction.filter(c => effectiveFunctions.includes(c.commercialFunction)),
+    [allFunctionsSelected, consultantsWithFunction, effectiveFunctions],
+  );
+  const effectiveConsultant = isSupervisor && !consultantExplicitRef.current ? 'all' : selectedConsultant;
+  const responsibleIds = effectiveConsultant !== 'all' || allFunctionsSelected ? null : sellerOptions.map(c => c.id);
+
+  useEffect(() => {
+    if (selectedConsultant !== 'all' && consultants.length > 0 && !sellerOptions.some(c => c.id === selectedConsultant)) {
+      consultantExplicitRef.current = false;
+      setSelectedConsultant('all');
+    }
+  }, [selectedConsultant, consultants.length, sellerOptions]);
 
   const filters = useMemo(() => ({
     period: selectedPeriod,
     consultantId: effectiveConsultant,
-    filial: selectedFilial,
-    filialAtendida: selectedFilialAtendida,
+    filial: filialFilter,
+    filialAtendida: attendedNames,
+    responsibleIds,
     activity: selectedActivity,
     client: selectedClient,
-  }), [selectedPeriod, effectiveConsultant, selectedFilial, selectedFilialAtendida, selectedActivity, selectedClient]);
+    enabled: isScopeReady,
+  }), [selectedPeriod, effectiveConsultant, filialFilter, attendedNames, responsibleIds, selectedActivity, selectedClient, isScopeReady]);
 
-  // Hook CONSOLIDADO para métricas (substitui useAllSalesData + useSalesFunnelMetrics)
+  // Uma única fonte alimenta as quatro visões. Todas as páginas são carregadas
+  // antes dos cálculos; "Exibir" só limita as linhas renderizadas.
   const {
-    metrics: consolidatedMetricsRaw,
-    isLoading: isLoadingMetricsRaw,
-    error: metricsError,
-    refetch: refetchMetrics
-  } = useConsolidatedSalesMetrics(filters);
-  let consolidatedMetrics = consolidatedMetricsRaw;
-
-  // Divisional: agrupa apenas filiais que o usuário já enxerga; quando nenhuma
-  // filial específica é escolhida, soma as métricas oficiais de cada filial.
-  const divisionalFiliais = useMemo(
-    () => selectedDivisional === 'all' ? [] : filiais.filter(f => divisionalOfFilial(f.nome) === selectedDivisional),
-    [filiais, selectedDivisional],
-  );
-  const useDivisionalSum = selectedDivisional !== 'all' && selectedFilial === 'all';
-  const divisionalQueries = useQueries({
-    queries: (useDivisionalSum ? divisionalFiliais : []).map(f => ({
-      queryKey: ['consolidated-sales-metrics-v2', 'divisional', f.nome, filters],
-      queryFn: () => fetchConsolidatedMetrics({ ...filters, filial: f.nome }),
-      staleTime: 5 * 60 * 1000,
-      refetchOnWindowFocus: false,
-    })),
-  });
-  const divisionalMetrics = useMemo(() => {
-    if (!useDivisionalSum) return null;
-    if (divisionalQueries.some(q => !q.data)) return undefined;
-    return sumConsolidatedMetrics(divisionalQueries.map(q => q.data!)) ?? sumConsolidatedMetrics([consolidatedMetrics]);
-  }, [useDivisionalSum, divisionalQueries, consolidatedMetrics]);
-  if (divisionalMetrics) consolidatedMetrics = divisionalMetrics;
-  const isLoadingDivisional = useDivisionalSum && divisionalMetrics === undefined;
-
-  // Extrair métricas para compatibilidade
-  const overviewMetrics = consolidatedMetrics.overview;
-  const funnelMetrics = consolidatedMetrics.funnel;
-  const isLoadingMetrics = isLoadingMetricsRaw || isLoadingDivisional;
-  const isLoadingOverview = isLoadingMetrics;
-  const isLoadingFunnel = isLoadingMetrics;
-
-  if (import.meta.env.DEV) {
-    // eslint-disable-next-line no-console
-    console.log('[SalesFunnel] metrics', {
-      isLoadingMetrics,
-      metricsError,
-      overviewMetrics,
-      funnelMetrics,
-    });
-  }
-
-
-  // Usar hook com scroll infinito (usado na aba Relatório)
-  const { 
-    data: infiniteSalesData, 
-    metrics, 
-    isLoading: isLoadingInfiniteData, 
-    error: salesError, 
+    data: infiniteSalesData,
+    isLoading: isLoadingInfiniteData,
+    error: salesError,
     refetch: refetchSales,
     fetchNextPage,
     hasNextPage,
     isFetchingNextPage,
-    totalCount: infiniteDataCount
   } = useInfiniteSalesData(filters);
 
-  // Query com infinite scroll para a aba Detalhes dos Clientes
-  // USA FUNÇÃO SEGURA para respeitar permissões do usuário
-  const {
-    data: clientDetailsPages,
-    isLoading: isLoadingClientDetails,
-    refetch: refetchClientDetails,
-    fetchNextPage: fetchNextClientDetailsPage,
-    hasNextPage: hasNextClientDetailsPage,
-    isFetchingNextPage: isFetchingNextClientDetailsPage,
-  } = useInfiniteQuery({
-    queryKey: ['client-details', filters],
-    queryFn: async ({ pageParam = 0 }) => {
-      const PAGE_SIZE = 50;
-      const offset = pageParam * PAGE_SIZE;
-
-      // Calcular datas de corte para filtro de período (igual ao Relatório)
-      let startDate: string | null = null;
-      if (filters?.period && filters.period !== 'all') {
-        const daysAgo = parseInt(filters.period);
-        const cutoffDate = new Date();
-        cutoffDate.setDate(cutoffDate.getDate() - daysAgo);
-        startDate = cutoffDate.toISOString();
-      }
-
-      // Mapear activity para array de task_types (igual ao Relatório)
-      let taskTypes: string[] | null = null;
-      if (filters?.activity && filters.activity !== 'all') {
-        if (filters.activity === 'field_visit') {
-          taskTypes = ['prospection', 'visita'];
-        } else {
-          taskTypes = [filters.activity];
-        }
-      }
-
-      // BUSCAR VIA FUNÇÃO PAGINADA E FILTRADA (inclui p_filial_atendida)
-      const { data: tasksRaw, error } = await supabase.rpc(
-        'get_secure_tasks_paginated_filtered',
-        {
-          p_limit: PAGE_SIZE,
-          p_offset: offset,
-          p_start_date: startDate,
-          p_end_date: null,
-          p_created_by:
-            filters?.consultantId && filters.consultantId !== 'all'
-              ? filters.consultantId
-              : null,
-          p_filial: filters?.filial && filters.filial !== 'all' ? filters.filial : null,
-          p_filial_atendida:
-            filters?.filialAtendida && filters.filialAtendida !== 'all'
-              ? filters.filialAtendida
-              : null,
-          p_task_types: taskTypes,
-        }
-      );
-
-      if (error) {
-        console.error('❌ Erro ao buscar tasks filtradas (details):', error);
-        throw error;
-      }
-
-      const tasksRawCount = tasksRaw?.length || 0;
-      const totalCount = Number(tasksRaw?.[0]?.total_count ?? 0);
-
-      const formattedTasks = (tasksRaw || []).map((task: any) => ({
-        id: task.id,
-        client: task.client,
-        responsible: task.responsible,
-        filial: task.filial || 'Sem Filial',
-        taskType: task.task_type,
-        isProspect: task.is_prospect || false,
-        salesConfirmed: task.sales_confirmed || false,
-        salesType: task.sales_type as 'ganho' | 'perdido' | 'parcial' | undefined,
-        salesValue: getSalesValueAsNumber(task.sales_value) || 0,
-        partialSalesValue: task.partial_sales_value || 0,
-        createdAt: new Date(task.created_at),
-        created_by: task.created_by,
-      }));
-
-      return {
-        data: formattedTasks,
-        totalCount,
-        nextPage:
-          tasksRawCount === PAGE_SIZE && offset + tasksRawCount < totalCount
-            ? pageParam + 1
-            : undefined,
-      };
-    },
-    getNextPageParam: (lastPage) => lastPage.nextPage,
-    initialPageParam: 0,
-    enabled: activeView === 'details',
-    staleTime: 5 * 60 * 1000,
-    gcTime: 15 * 60 * 1000,
-    refetchOnWindowFocus: false,
-  });
-
-
-  // Flatten client details data
-  const clientDetailsData = useMemo(() => {
-    const rows = clientDetailsPages?.pages.flatMap(page => page.data) || [];
-    const byClient = selectedClient ? rows.filter((t: any) => matchesClient(selectedClient, t.clientcode ?? null, t.client)) : rows;
-    // Divisional: a consulta paginada não recebe divisional; aplica o mesmo filtro das demais abas (filial do registro).
-    if (selectedDivisional === 'all') return byClient;
-    return byClient.filter((t: any) => divisionalOfFilial(getFilialNameRobust(t.filial, filiais)) === selectedDivisional);
-  }, [clientDetailsPages, selectedClient, selectedDivisional, filiais]);
-
-  // Com Cliente selecionado, carrega as páginas restantes para que o filtro fique completo.
-  useEffect(() => {
-    if (activeView === 'details' && selectedDivisional !== 'all' && hasNextClientDetailsPage && !isFetchingNextClientDetailsPage) fetchNextClientDetailsPage();
-    if (!selectedClient) return;
-    if (activeView === 'details' && hasNextClientDetailsPage && !isFetchingNextClientDetailsPage) fetchNextClientDetailsPage();
-    if (activeView === 'coverage' && hasNextPage && !isFetchingNextPage) fetchNextPage();
-  }, [selectedClient, selectedDivisional, activeView, hasNextClientDetailsPage, isFetchingNextClientDetailsPage, fetchNextClientDetailsPage, hasNextPage, isFetchingNextPage, fetchNextPage]);
-
-  // Total count for client details
-  const clientDetailsTotalCount = (selectedClient || selectedDivisional !== 'all') ? clientDetailsData.length : (clientDetailsPages?.pages[0]?.totalCount || 0);
-
-  // Decidir qual fonte de dados usar baseado na view ativa
-  const isLoadingData = activeView === 'overview' 
-    ? isLoadingOverview 
-    : activeView === 'funnel'
-      ? isLoadingFunnel
-      : activeView === 'details'
-        ? isLoadingClientDetails
-        : isLoadingInfiniteData;
   const currentDataSource = useMemo(() => {
     const rows = infiniteSalesData || [];
     return selectedClient ? rows.filter((sale: any) => matchesClient(selectedClient, sale.clientCode ?? sale.clientcode ?? null, sale.clientName ?? sale.client)) : rows;
   }, [infiniteSalesData, selectedClient]);
+  const filteredSalesData = currentDataSource;
+  const consolidatedMetrics = useMemo(() => metricsFromTasks(filteredSalesData.map(sale => ({
+    taskType: sale.taskType,
+    isProspect: sale.isProspect,
+    salesConfirmed: sale.salesConfirmed,
+    salesType: sale.salesType,
+    salesValue: sale.taskSalesValue,
+    partialSalesValue: sale.taskPartialSalesValue,
+  }))), [filteredSalesData]);
+  const overviewMetrics = consolidatedMetrics.overview;
+  const funnelMetrics = consolidatedMetrics.funnel;
+  const isLoadingMetrics = isLoadingInfiniteData || !!hasNextPage;
+  const isLoadingOverview = isLoadingMetrics;
+  const isLoadingFunnel = isLoadingMetrics;
+
+  useEffect(() => {
+    if (hasNextPage && !isFetchingNextPage) void fetchNextPage();
+  }, [hasNextPage, isFetchingNextPage, fetchNextPage]);
+
+  // Detalhes usa exatamente os mesmos registros filtrados das demais visões.
+  const clientDetailsData = useMemo(() => filteredSalesData.map(sale => ({
+    id: sale.taskId,
+    client: sale.clientName,
+    responsible: sale.responsible,
+    filial: sale.filial || 'Sem Filial',
+    taskType: sale.taskType,
+    isProspect: sale.isProspect,
+    salesConfirmed: sale.salesConfirmed,
+    salesType: sale.salesStatus,
+    salesValue: sale.taskSalesValue,
+    partialSalesValue: sale.taskPartialSalesValue,
+    createdAt: sale.createdAt,
+    created_by: sale.createdBy,
+  })), [filteredSalesData]);
+  const clientDetailsTotalCount = clientDetailsData.length;
+  const isLoadingData = isLoadingInfiniteData || !!hasNextPage;
 
   // Resetar página de display quando filtros ou itemsPerPage mudam
   React.useEffect(() => {
@@ -446,7 +365,7 @@ export const SalesFunnel: React.FC = () => {
         const shownCount = itemsPerPage === 'all'
           ? Infinity
           : parseInt(itemsPerPage) * displayPage;
-        const hasMoreLoaded = shownCount < infiniteSalesData.length;
+        const hasMoreLoaded = shownCount < filteredSalesData.length;
         if (hasMoreLoaded) {
           // Avança display sem nova query
           setDisplayPage(p => p + 1);
@@ -462,43 +381,14 @@ export const SalesFunnel: React.FC = () => {
     const currentTarget = observerTarget.current;
     if (currentTarget) observer.observe(currentTarget);
     return () => { if (currentTarget) observer.unobserve(currentTarget); };
-  }, [activeView, hasNextPage, isFetchingNextPage, fetchNextPage, displayPage, itemsPerPage, infiniteSalesData.length]);
-
-  // Observer para scroll infinito - aba 'details' (Detalhes dos Clientes)
-  const clientDetailsObserverTarget = React.useRef<HTMLDivElement>(null);
-
-  React.useEffect(() => {
-    // Somente aplicar infinite scroll na aba 'details'
-    if (activeView !== 'details') return;
-
-    const observer = new IntersectionObserver(
-      entries => {
-        if (entries[0].isIntersecting && hasNextClientDetailsPage && !isFetchingNextClientDetailsPage) {
-          console.log('🔄 Carregando próxima página de clientes...');
-          fetchNextClientDetailsPage();
-        }
-      },
-      { threshold: 0.1 }
-    );
-
-    const currentTarget = clientDetailsObserverTarget.current;
-    if (currentTarget) {
-      observer.observe(currentTarget);
-    }
-
-    return () => {
-      if (currentTarget) {
-        observer.unobserve(currentTarget);
-      }
-    };
-  }, [activeView, hasNextClientDetailsPage, isFetchingNextClientDetailsPage, fetchNextClientDetailsPage]);
+  }, [activeView, hasNextPage, isFetchingNextPage, fetchNextPage, displayPage, itemsPerPage, filteredSalesData.length]);
 
   // Fetch opportunities data to get valor_total_oportunidade and valor_venda_fechada
   // OTIMIZAÇÃO Disk IO: só carregar na aba Relatório e sem COUNT exact
   const {
     data: opportunitiesQueryResult
   } = useQuery({
-    queryKey: ['opportunities-data', selectedFilial, selectedFilialAtendida, selectedPeriod],
+    queryKey: ['opportunities-data', filialFilter, attendedNames, selectedPeriod, effectiveConsultant, responsibleIds],
     queryFn: async () => {
       console.log('🔄 Carregando opportunities com filtros...');
       
@@ -506,17 +396,14 @@ export const SalesFunnel: React.FC = () => {
       // !inner para permitir filtro no relacionamento
       let query = supabase
         .from('opportunities')
-        .select('id, task_id, cliente_nome, filial, status, valor_total_oportunidade, valor_venda_fechada, data_criacao, created_at, updated_at, tasks!fk_opportunities_task!inner(responsible, task_type, filial_atendida)');
+        .select('id, task_id, cliente_nome, filial, status, valor_total_oportunidade, valor_venda_fechada, data_criacao, created_at, updated_at, tasks!fk_opportunities_task!inner(responsible, task_type, filial_atendida, created_by, created_at)');
 
-      // Aplicar filtro de filial
-      if (selectedFilial !== 'all') {
-        query = query.eq('filial', selectedFilial);
-      }
-
-      // Aplicar filtro de filial atendida (via task relacionada)
-      if (selectedFilialAtendida !== 'all') {
-        query = query.eq('tasks.filial_atendida', selectedFilialAtendida);
-      }
+      if (Array.isArray(filialFilter)) query = query.in('filial', filialFilter);
+      else if (filialFilter !== 'all') query = query.eq('filial', filialFilter);
+      if (Array.isArray(attendedNames)) query = query.in('tasks.filial_atendida', attendedNames);
+      else if (attendedNames !== 'all') query = query.eq('tasks.filial_atendida', attendedNames);
+      if (effectiveConsultant !== 'all') query = query.eq('tasks.created_by', effectiveConsultant);
+      else if (responsibleIds !== null) query = query.in('tasks.created_by', responsibleIds);
 
       // Aplicar filtro de período
       if (selectedPeriod !== 'all') {
@@ -542,7 +429,10 @@ export const SalesFunnel: React.FC = () => {
       });
       return { data: data || [] };
     },
-    enabled: activeView === 'coverage' || activeView === 'funnel',
+    enabled: isScopeReady
+      && !(Array.isArray(filialFilter) && filialFilter.length === 0)
+      && !(Array.isArray(attendedNames) && attendedNames.length === 0)
+      && responsibleIds?.length !== 0,
     staleTime: 10 * 60 * 1000, // 10 minutos - OTIMIZAÇÃO: slow queries
     gcTime: 30 * 60 * 1000, // 30 minutos no cache
     refetchOnMount: false, // OTIMIZAÇÃO: usar cache
@@ -554,6 +444,13 @@ export const SalesFunnel: React.FC = () => {
   // Create a map for quick lookup of opportunity values
   const opportunityValues = useMemo(() => {
     const map = new Map();
+    filteredSalesData.forEach(sale => {
+      map.set(sale.taskId, {
+        valor_total_oportunidade: sale.totalValue || 0,
+        valor_venda_fechada: sale.closedValue || 0,
+        status: sale.salesStatus === 'ganho' ? 'Venda Total' : sale.salesStatus === 'parcial' ? 'Venda Parcial' : sale.salesStatus === 'perdido' ? 'Venda Perdida' : 'Prospect',
+      });
+    });
     opportunitiesData.forEach(opp => {
       map.set(opp.task_id, {
         valor_total_oportunidade: opp.valor_total_oportunidade || 0,
@@ -562,7 +459,7 @@ export const SalesFunnel: React.FC = () => {
       });
     });
     return map;
-  }, [opportunitiesData]);
+  }, [opportunitiesData, filteredSalesData]);
   const forceRefresh = useCallback(async () => {
     console.log('🔄 FUNNEL: Forçando atualização de dados...');
 
@@ -592,12 +489,8 @@ export const SalesFunnel: React.FC = () => {
       console.log('♻️ FUNNEL: Todas as queries invalidadas');
     };
     await invalidateAll();
-    await refetchMetrics();
     await refetchSales();
-    if (activeView === 'details') {
-      await refetchClientDetails();
-    }
-  }, [queryClient, refetchMetrics, refetchSales, refetchClientDetails, activeView]);
+  }, [queryClient, refetchSales]);
 
   // Utility functions for name matching
   const normalizeName = useCallback((name: string): string => {
@@ -606,9 +499,6 @@ export const SalesFunnel: React.FC = () => {
   const isNameMatch = useCallback((taskName: string, consultantName: string): boolean => {
     return normalizeName(taskName) === normalizeName(consultantName);
   }, [normalizeName]);
-
-  // Os filtros já são aplicados nos hooks, então usamos os dados diretamente
-  const filteredSalesData = currentDataSource;
 
   // Converter salesData para formato de tasks para compatibilidade, incluindo opportunities standalone
   const filteredTasks = useMemo(() => {
@@ -686,6 +576,12 @@ export const SalesFunnel: React.FC = () => {
         const isStandalone = !opp.task_id || !taskIds.has(opp.task_id);
         if (!isStandalone) return false;
         if (selectedClient && !matchesClient(selectedClient, null, (opp as any).cliente_nome)) return false;
+        const linkedTaskDate = (opp as any).tasks?.created_at;
+        if (selectedPeriod !== 'all' && linkedTaskDate) {
+          const cutoff = new Date();
+          cutoff.setDate(cutoff.getDate() - parseInt(selectedPeriod));
+          if (new Date(linkedTaskDate) < cutoff) return false;
+        }
 
         if (!allowedActivityTypes) return true;
 
@@ -755,7 +651,7 @@ export const SalesFunnel: React.FC = () => {
     const all = [...tasksFromSales, ...standaloneOpportunities];
     if (selectedDivisional === 'all') return all;
     return all.filter(t => divisionalOfFilial(getFilialNameRobust(t.filial, filiais)) === selectedDivisional);
-  }, [filteredSalesData, opportunitiesData, selectedActivity, selectedClient, selectedDivisional, filiais]);
+  }, [filteredSalesData, opportunitiesData, selectedActivity, selectedClient, selectedPeriod, selectedDivisional, filiais]);
 
   // Auditoria JD: classificação no servidor (respeita o acesso do usuário)
   const checklistIds = useMemo(
@@ -790,15 +686,8 @@ export const SalesFunnel: React.FC = () => {
     return sortRows(reportTasks, get, reportSort.dir);
   }, [reportTasks, reportSort, opportunityValues, filiais]);
 
-  // totalCount agora vem direto do backend (count real com filtros aplicados)
-  // infiniteDataCount já contém o total correto da query paginada com filtros
-  const totalCount = useMemo(() => {
-    // Adicionar opportunities standalone que não estão vinculadas a tasks
-    const allOppsCount = opportunitiesData?.length || 0;
-    const oppsWithTask = opportunitiesData?.filter(opp => opp.task_id).length || 0;
-    const standaloneOppsCount = Math.max(0, allOppsCount - oppsWithTask);
-    return infiniteDataCount + standaloneOppsCount;
-  }, [infiniteDataCount, opportunitiesData]);
+  // Total dos registros após todos os filtros, não apenas da primeira página.
+  const totalCount = filteredTasks.length;
 
   // Calculate hierarchical funnel data
   const funnelData = useMemo(() => {
@@ -1062,9 +951,8 @@ export const SalesFunnel: React.FC = () => {
     await queryClient.invalidateQueries({
       queryKey: ['sales-metrics']
     });
-    await refetchMetrics();
     await refetchSales();
-  }, [queryClient, refetchMetrics, refetchSales]);
+  }, [queryClient, refetchSales]);
 
   // Handler para excluir tarefa (apenas ADMIN)
   const handleDeleteTask = async () => {
@@ -1084,7 +972,6 @@ export const SalesFunnel: React.FC = () => {
       await queryClient.invalidateQueries({ queryKey: ['infinite-sales-data'] });
       await queryClient.invalidateQueries({ queryKey: ['consolidated-sales-metrics'] });
       await queryClient.invalidateQueries({ queryKey: ['tasks-optimized'] });
-      await refetchMetrics();
       await refetchSales();
     } catch (error: any) {
       console.error('Erro ao excluir tarefa:', error);
@@ -1113,8 +1000,10 @@ export const SalesFunnel: React.FC = () => {
       onView: () => { setSelectedTask(task); setIsTaskVisualizationOpen(true); },
     };
   });
-  const funnelHasMore = funnelStageRecords.length > funnelLimit || !!hasNextPage;
-  const selectFunnelStage = (s: FunnelStage) => { setFunnelStage(s); setFunnelLimit(50); if (s !== 'contacts') setFunnelActivity(null); };
+  const displayLimit = () => itemsPerPage === 'all' ? Number.MAX_SAFE_INTEGER : parseInt(itemsPerPage);
+  useEffect(() => { setFunnelLimit(displayLimit()); }, [itemsPerPage]);
+  const funnelHasMore = funnelStageRecords.length > funnelLimit;
+  const selectFunnelStage = (s: FunnelStage) => { setFunnelStage(s); setFunnelLimit(displayLimit()); if (s !== 'contacts') setFunnelActivity(null); };
   const renderFunnelView = () => (
     <div className="space-y-6">
       <Card>
@@ -1137,17 +1026,14 @@ export const SalesFunnel: React.FC = () => {
         </CardHeader>
         <CardContent className="space-y-4">
           {funnelStage === 'contacts' && (
-            <ActivityBreakdown funnel={funnelMetrics} selected={funnelActivity} onSelect={(k) => { setFunnelActivity(k); setFunnelLimit(50); }} />
+            <ActivityBreakdown funnel={funnelMetrics} selected={funnelActivity} onSelect={(k) => { setFunnelActivity(k); setFunnelLimit(displayLimit()); }} />
           )}
           <FunnelRecords
             rows={funnelRows}
-            totalAvailable={totalCount}
+            totalAvailable={funnelStageRecords.length}
             hasMore={funnelHasMore}
-            loadingMore={isFetchingNextPage}
-            onLoadMore={() => {
-              if (funnelStageRecords.length > funnelLimit) setFunnelLimit(l => l + 50);
-              else { fetchNextPage(); setFunnelLimit(l => l + 50); }
-            }}
+            loadingMore={false}
+            onLoadMore={() => setFunnelLimit(l => l + (itemsPerPage === 'all' ? 50 : parseInt(itemsPerPage)))}
           />
         </CardContent>
       </Card>
@@ -1184,14 +1070,12 @@ export const SalesFunnel: React.FC = () => {
         </div>
       </div>
 
-      {/* Filtros */}
+      {/* Filtros encadeados: Período → Divisional → Filial → Função → Usuário → Filial Atendida → Atividade → Cliente → Exibir */}
       <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 xl:grid-cols-8 gap-4">
         <div>
           <label className="text-sm font-medium mb-2 block">Período</label>
           <Select value={selectedPeriod} onValueChange={setSelectedPeriod}>
-            <SelectTrigger>
-              <SelectValue placeholder="Selecione o período" />
-            </SelectTrigger>
+            <SelectTrigger><SelectValue placeholder="Selecione o período" /></SelectTrigger>
             <SelectContent>
               <SelectItem value="all">Todos os períodos</SelectItem>
               <SelectItem value="7">Últimos 7 dias</SelectItem>
@@ -1201,77 +1085,68 @@ export const SalesFunnel: React.FC = () => {
             </SelectContent>
           </Select>
         </div>
-
-        <div>
-          <label className="text-sm font-medium mb-2 block">Usuário</label>
-          <Select value={selectedConsultant} onValueChange={handleConsultantChange}>
-            <SelectTrigger>
-              <SelectValue placeholder="Selecione o usuário" />
-            </SelectTrigger>
-            <SelectContent>
-              <SelectItem value="all">Todos os usuários</SelectItem>
-              {consultants.map(consultant => <SelectItem key={consultant.id} value={consultant.id}>
-                  {consultant.name}
-                </SelectItem>)}
-            </SelectContent>
-          </Select>
-        </div>
-
         <div>
           <label className="text-sm font-medium mb-2 block">Divisional</label>
           <Select value={selectedDivisional} onValueChange={(v) => {
-            const d = v as 'all' | CrmDivisional;
-            setSelectedDivisional(d);
-            if (d !== 'all' && selectedFilial !== 'all' && divisionalOfFilial(selectedFilial) !== d) setSelectedFilial('all');
+            setSelectedDivisional(v as 'all' | CrmDivisional);
+            setSelectedFiliais(null);
+            setSelectedFunctions(null);
+            consultantExplicitRef.current = false;
+            setSelectedConsultant('all');
           }}>
-            <SelectTrigger className={selectedDivisional !== 'all' ? 'border-primary' : ''}>
-              <SelectValue placeholder="Todas" />
-            </SelectTrigger>
+            <SelectTrigger className={selectedDivisional !== 'all' ? 'border-primary' : ''}><SelectValue placeholder="Todas" /></SelectTrigger>
             <SelectContent>
               <SelectItem value="all">Todas as divisionais</SelectItem>
-              {CRM_DIVISIONAIS.filter(d => filiais.some(f => divisionalOfFilial(f.nome) === d)).map(d => (
-                <SelectItem key={d} value={d}>{d}</SelectItem>
-              ))}
+              {CRM_DIVISIONAIS.filter(d => scopedFiliais.some(f => divisionalOfFilial(f.nome) === d)).map(d => <SelectItem key={d} value={d}>{d}</SelectItem>)}
             </SelectContent>
           </Select>
         </div>
-
         <div>
           <label className="text-sm font-medium mb-2 block">Filial</label>
-          <Select value={selectedFilial} onValueChange={setSelectedFilial}>
-            <SelectTrigger>
-              <SelectValue placeholder="Selecione a filial" />
-            </SelectTrigger>
+          <MultiCheckFilter
+            label="Filiais"
+            allLabel={selectedDivisional === 'all' ? 'Todas as filiais' : `Todas de ${selectedDivisional}`}
+            options={divisionalFiliais.map(f => ({ value: f.id, label: f.nome }))}
+            selected={effectiveFilialIds}
+            onChange={next => { setSelectedFiliais(next); setSelectedFunctions(null); consultantExplicitRef.current = false; setSelectedConsultant('all'); }}
+            searchable
+          />
+        </div>
+        <div>
+          <label className="text-sm font-medium mb-2 block">Função</label>
+          <MultiCheckFilter
+            label="Funções"
+            allLabel="Todas as funções"
+            options={functionOptions.map(fn => ({ value: fn, label: SELLER_FUNCTION_LABELS[fn] }))}
+            selected={effectiveFunctions}
+            onChange={next => { setSelectedFunctions(next as SellerFunction[]); consultantExplicitRef.current = false; setSelectedConsultant('all'); }}
+          />
+        </div>
+        <div>
+          <label className="text-sm font-medium mb-2 block">Usuário</label>
+          <Select value={selectedConsultant} onValueChange={handleConsultantChange}>
+            <SelectTrigger><SelectValue placeholder="Selecione o usuário" /></SelectTrigger>
             <SelectContent>
-              <SelectItem value="all">Todas as filiais</SelectItem>
-              {(selectedDivisional === 'all' ? filiais : divisionalFiliais).map(filial => <SelectItem key={filial.id} value={filial.nome}>
-                  {filial.nome}
-                </SelectItem>)}
+              <SelectItem value="all">Todos os usuários</SelectItem>
+              {sellerOptions.map(consultant => <SelectItem key={consultant.id} value={consultant.id}>{consultant.name}</SelectItem>)}
             </SelectContent>
           </Select>
         </div>
-
         <div>
           <label className="text-sm font-medium mb-2 block">Filial Atendida</label>
-          <Select value={selectedFilialAtendida} onValueChange={setSelectedFilialAtendida}>
-            <SelectTrigger className={selectedFilialAtendida !== 'all' ? 'border-primary' : ''}>
-              <SelectValue placeholder="Todas" />
-            </SelectTrigger>
-            <SelectContent>
-              <SelectItem value="all">Todas</SelectItem>
-              {filiais.map(filial => <SelectItem key={filial.id} value={filial.nome}>
-                  {filial.nome}
-                </SelectItem>)}
-            </SelectContent>
-          </Select>
+          <MultiCheckFilter
+            label="Filiais atendidas"
+            allLabel="Todas"
+            options={visibleFiliais.map(f => ({ value: f.id, label: f.nome }))}
+            selected={selectedFiliaisAtendidas ?? visibleFiliais.map(f => f.id)}
+            onChange={setSelectedFiliaisAtendidas}
+            searchable
+          />
         </div>
-
         <div>
           <label className="text-sm font-medium mb-2 block">Atividade</label>
           <Select value={selectedActivity} onValueChange={setSelectedActivity}>
-            <SelectTrigger>
-              <SelectValue placeholder="Selecione a atividade" />
-            </SelectTrigger>
+            <SelectTrigger><SelectValue placeholder="Selecione a atividade" /></SelectTrigger>
             <SelectContent>
               <SelectItem value="all">Todas as atividades</SelectItem>
               <SelectItem value="field_visit">Visita</SelectItem>
@@ -1280,18 +1155,14 @@ export const SalesFunnel: React.FC = () => {
             </SelectContent>
           </Select>
         </div>
-
         <div>
           <label className="text-sm font-medium mb-2 block">Cliente</label>
-          <ClientFilter value={selectedClient} onChange={setSelectedClient} filialId={selectedFilial} />
+          <ClientFilter value={selectedClient} onChange={setSelectedClient} filialId={effectiveFilialIds.length === 1 ? effectiveFilialIds[0] : null} />
         </div>
-
         <div>
           <label className="text-sm font-medium mb-2 block">Exibir</label>
           <Select value={itemsPerPage} onValueChange={setItemsPerPage}>
-            <SelectTrigger>
-              <SelectValue placeholder="Itens por página" />
-            </SelectTrigger>
+            <SelectTrigger><SelectValue placeholder="Itens por página" /></SelectTrigger>
             <SelectContent>
               <SelectItem value="all">Todos</SelectItem>
               <SelectItem value="20">20 itens</SelectItem>
@@ -1650,32 +1521,11 @@ export const SalesFunnel: React.FC = () => {
             </Table>
             </div>
             
-            <div className="mt-4 text-center space-y-2">
+            <div className="mt-4 text-center">
               <p className="text-sm text-muted-foreground">
-                Mostrando {clientDetails.length} {clientDetails.length === 1 ? 'registro' : 'registros'} de {clientDetailsTotalCount} registros totais
-                {hasNextClientDetailsPage && ' (carregando mais dados...)'}
+                Mostrando {Math.min(itemsPerPage === 'all' ? clientDetails.length : parseInt(itemsPerPage), clientDetails.length)} de {clientDetailsTotalCount} registros
               </p>
-              {hasNextClientDetailsPage && itemsPerPage === 'all' && (
-                <Button
-                  variant="outline"
-                  size="sm"
-                  onClick={() => fetchNextClientDetailsPage()}
-                  disabled={isFetchingNextClientDetailsPage}
-                >
-                  {isFetchingNextClientDetailsPage ? (
-                    <>
-                      <Loader2 className="h-4 w-4 mr-2 animate-spin" />
-                      Carregando mais...
-                    </>
-                  ) : (
-                    'Carregar mais dados'
-                  )}
-                </Button>
-              )}
             </div>
-            
-            {/* Observer para scroll infinito */}
-            <div ref={clientDetailsObserverTarget} className="h-4" />
           </CardContent>
         </Card>}
 

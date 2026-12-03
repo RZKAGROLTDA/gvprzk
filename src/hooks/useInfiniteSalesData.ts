@@ -4,13 +4,17 @@ import { supabase } from '@/integrations/supabase/client';
 import { useAuth } from '@/hooks/useAuth';
 import { getSalesValueAsNumber } from '@/lib/securityUtils';
 import { parseLocalDate } from '@/lib/utils';
+import { matchesBranch, matchesResponsible, selectedValues } from '@/lib/salesDashboardFilters';
 
 export interface SalesFilters {
   period?: string;
   consultantId?: string;
-  filial?: string;
-  filialAtendida?: string;
+  filial?: string | string[];
+  filialAtendida?: string | string[];
   activity?: string;
+  /** IDs compatíveis com as funções comerciais escolhidas; null = sem restrição. */
+  responsibleIds?: string[] | null;
+  enabled?: boolean;
 }
 
 interface UnifiedSalesData {
@@ -20,10 +24,13 @@ interface UnifiedSalesData {
   filial: string;
   filialAtendida: string | null;
   responsible: string;
+  createdBy: string;
   taskType: string;
   status: string;
   salesStatus: 'prospect' | 'ganho' | 'perdido' | 'parcial';
   totalValue: number;
+  taskSalesValue: number;
+  taskPartialSalesValue: number;
   closedValue: number;
   partialValue: number;
   isProspect: boolean;
@@ -39,7 +46,7 @@ interface UnifiedSalesData {
   prospectValue?: number;
 }
 
-const PAGE_SIZE = 50;
+const PAGE_SIZE = 200;
 
 /**
  * Mapeia task_type para os tipos aceitos pelo filtro
@@ -68,23 +75,24 @@ export const useInfiniteSalesData = (filters?: SalesFilters) => {
     refetch
   } = useInfiniteQuery({
     queryKey: ['infinite-sales-data', filters, user?.id],
+    enabled: !!user?.id && filters?.enabled !== false,
     queryFn: async ({ pageParam = 0 }) => {
       try {
-        
+        const filialSelection = selectedValues(filters?.filial);
+        const attendedSelection = selectedValues(filters?.filialAtendida);
+        const responsibleSelection = filters?.responsibleIds ?? null;
+        if (filialSelection?.length === 0 || attendedSelection?.length === 0 || responsibleSelection?.length === 0) {
+          return { data: [], nextPage: undefined, totalCount: 0 };
+        }
         const offset = (pageParam as number) * PAGE_SIZE;
 
-        // Calcular datas de corte para filtro de período
-        // Sem período selecionado → padrão de 90 dias para evitar pull irrestrito
-        let startDate: string;
+        // "Todos os períodos" não pode impor um corte escondido de 90 dias.
+        let startDate: string | null = null;
         if (filters?.period && filters.period !== 'all') {
           const daysAgo = parseInt(filters.period);
           const cutoffDate = new Date();
           cutoffDate.setDate(cutoffDate.getDate() - daysAgo);
           startDate = cutoffDate.toISOString();
-        } else {
-          const defaultCutoff = new Date();
-          defaultCutoff.setDate(defaultCutoff.getDate() - 90);
-          startDate = defaultCutoff.toISOString();
         }
 
         // Mapear activity para array de task_types
@@ -104,17 +112,15 @@ export const useInfiniteSalesData = (filters?: SalesFilters) => {
           {
             p_limit: PAGE_SIZE,
             p_offset: offset,
-            p_start_date: startDate, // nunca null — sempre há corte mínimo de 90 dias
+            p_start_date: startDate,
             p_end_date: null,
             p_created_by: filters?.consultantId && filters.consultantId !== 'all' 
               ? filters.consultantId 
               : null,
-            p_filial: filters?.filial && filters.filial !== 'all' 
-              ? filters.filial 
-              : null,
-            p_filial_atendida: filters?.filialAtendida && filters.filialAtendida !== 'all'
-              ? filters.filialAtendida
-              : null,
+            // Seleções múltiplas são aplicadas abaixo sobre os mesmos registros;
+            // a RPC antiga aceita apenas uma filial por chamada.
+            p_filial: null,
+            p_filial_atendida: null,
             p_task_types: taskTypes
           }
         );
@@ -149,7 +155,11 @@ export const useInfiniteSalesData = (filters?: SalesFilters) => {
           created_at: t.created_at,
           updated_at: t.updated_at,
           created_by: t.created_by
-        }));
+        })).filter((t: any) =>
+          matchesBranch(t.filial, filialSelection)
+          && matchesBranch(t.filial_atendida, attendedSelection)
+          && matchesResponsible(t.created_by, responsibleSelection)
+        );
 
         // OTIMIZAÇÃO: Buscar APENAS opportunities dos task_ids desta página
         const taskIds = filteredTasks.map((t: any) => t.id);
@@ -206,10 +216,13 @@ export const useInfiniteSalesData = (filters?: SalesFilters) => {
             filial: task.filial || 'Não informado',
             filialAtendida: task.filial_atendida || null,
             responsible: task.responsible,
+            createdBy: task.created_by,
             taskType: task.task_type,
             status: task.status,
             salesStatus,
             totalValue,
+            taskSalesValue: getSalesValueAsNumber(task.sales_value) || 0,
+            taskPartialSalesValue: Number(task.partial_sales_value) || 0,
             closedValue,
             partialValue,
             isProspect: task.is_prospect || false,
@@ -253,8 +266,12 @@ export const useInfiniteSalesData = (filters?: SalesFilters) => {
     return data?.pages.flatMap(page => page.data) || [];
   }, [data]);
 
-  // totalCount vem do backend (count real com filtros aplicados)
-  const totalCount = data?.pages[0]?.totalCount ?? 0;
+  // Quando um filtro múltiplo/função é local, o total é o dos registros que
+  // realmente passaram por ele — nunca o total geral devolvido pela RPC.
+  const hasLocalScope = selectedValues(filters?.filial) !== null
+    || selectedValues(filters?.filialAtendida) !== null
+    || filters?.responsibleIds != null;
+  const totalCount = hasLocalScope ? allData.length : (data?.pages[0]?.totalCount ?? 0);
 
   // Métricas calculadas
   const metrics = useMemo(() => {

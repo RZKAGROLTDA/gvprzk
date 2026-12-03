@@ -47,6 +47,7 @@ export type SpecialConditionInput = Omit<
   | 'approved_by'
   | 'approved_at'
   | 'total_discount_value'
+  | 'payment_condition_days'
   | 'status'
 > & { status?: SpecialConditionStatus };
 
@@ -99,7 +100,7 @@ export const useCreateSpecialCondition = () => {
 export const useUpdateSpecialCondition = () => {
   const qc = useQueryClient();
   return useMutation({
-    mutationFn: async ({ id, patch }: { id: string; patch: Partial<SpecialCondition> }) => {
+    mutationFn: async ({ id, patch }: { id: string; patch: Partial<Omit<SpecialCondition, 'payment_condition_days' | 'total_discount_value'>> }) => {
       const { data, error } = await supabase
         .from('special_conditions')
         .update(patch)
