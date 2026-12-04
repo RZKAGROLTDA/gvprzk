@@ -4391,6 +4391,15 @@ export type Database = {
           role: string
         }[]
       }
+      get_filtered_consultants: {
+        Args: { p_filial_id?: string }
+        Returns: {
+          filial_id: string
+          name: string
+          role: string
+          user_id: string
+        }[]
+      }
       get_funnel_metrics_v2: {
         Args: {
           p_client_code?: string
