@@ -25,3 +25,4 @@
 - Task save failures are logged via src/lib/taskSaveErrors.ts into task_save_errors (insert-own, admin-read) with sanitized messages; logging never throws, so a log failure cannot block saving.
 - Commercial status selection uses salesStatusFields in src/lib/salesStatus.ts (last choice wins, incompatible fields cleared); auto-opportunity uses the hook-free ensureOpportunityForTask with opportunitySalesType so prospects never become Venda Total.
 - Agenda Semanal function filter derives commercial function from profiles.role plus the Tele Vendas filial (src/lib/crmSellerFunction.ts), display-only and never used for authorization; with a function filter the day totals reuse the loaded range activities with the RPC's counting rule, since the RPC accepts one responsible only.
+- Agenda de Férias overview/simultaneous-vacation grouping lives in src/lib/vacationOverview.ts (presentation only, over already RLS-scoped rows) so its date rules stay testable.

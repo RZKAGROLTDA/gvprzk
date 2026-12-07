@@ -11,7 +11,10 @@ import {
   AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription,
   AlertDialogFooter, AlertDialogHeader, AlertDialogTitle, AlertDialogTrigger,
 } from '@/components/ui/alert-dialog';
-import { CalendarDays, Plus, Download, Ban, Trash2, Building2, Users, PlaneTakeoff, Lock, MapPin } from 'lucide-react';
+import { CalendarDays, Plus, Download, Ban, Trash2, Building2, Users, PlaneTakeoff, Lock, MapPin, ChevronDown, ChevronRight, Home, AlertTriangle } from 'lucide-react';
+import { MultiCheckFilter } from '@/components/crm/MultiCheckFilter';
+import { CRM_DIVISIONAIS, divisionalOfFilial } from '@/lib/crmDivisional';
+import { buildOverview, filiaisWithSimultaneous } from '@/lib/vacationOverview';
 import {
   format, parseISO, startOfMonth, endOfMonth, isWithinInterval, addMonths, subMonths,
   startOfWeek, addDays, isToday, differenceInCalendarDays, isBefore, isAfter, isValid,
@@ -69,9 +72,13 @@ const VacationsPage: React.FC = () => {
   const canExport = isAdmin || isManager;
 
   const [formOpen, setFormOpen] = useState(false);
-  const [filialFilter, setFilialFilter] = useState<string>('all');
+  // null = todas as opções
+  const [divSel, setDivSel] = useState<string[] | null>(null);
+  const [filialSel, setFilialSel] = useState<string[] | null>(null);
+  const [roleSel, setRoleSel] = useState<string[] | null>(null);
+  const [kpiDetail, setKpiDetail] = useState<{ title: string; items: VacationRow[] } | null>(null);
+  const [expandedFilial, setExpandedFilial] = useState<Set<string>>(new Set());
   const [statusFilter, setStatusFilter] = useState<string>('all');
-  const [roleFilter, setRoleFilter] = useState<string>('all');
   const [search, setSearch] = useState('');
   const [monthCursor, setMonthCursor] = useState<Date>(new Date());
   const [dayDetail, setDayDetail] = useState<{ date: Date; items: VacationRow[] } | null>(null);
@@ -83,11 +90,21 @@ const VacationsPage: React.FC = () => {
   const creatorIds = useMemo(() => vacations.map((v) => v.created_by).filter(Boolean), [vacations]);
   const { data: creatorMap = {} } = useCreatorNames(creatorIds);
 
+  const divOf = (v: { filial_name: string | null }) => divisionalOfFilial(v.filial_name) || 'Sem divisional';
+  const divOptions = useMemo(() => {
+    const present = new Set(vacations.map(divOf));
+    const list: string[] = CRM_DIVISIONAIS.filter((d) => present.has(d));
+    if (present.has('Sem divisional')) list.push('Sem divisional');
+    return list.map((d) => ({ value: d, label: d }));
+  }, [vacations]);
   const filiaisFromData = useMemo(() => {
     const map = new Map<string, string>();
-    vacations.forEach((v) => v.filial_id && map.set(v.filial_id, v.filial_name || v.filial_id));
+    vacations.forEach((v) => {
+      if (divSel && !divSel.includes(divOf(v))) return;
+      if (v.filial_id) map.set(v.filial_id, v.filial_name || v.filial_id);
+    });
     return Array.from(map, ([id, nome]) => ({ id, nome })).sort((a, b) => a.nome.localeCompare(b.nome));
-  }, [vacations]);
+  }, [vacations, divSel]);
 
   const rolesFromData = useMemo(() => {
     const set = new Set<string>();
@@ -97,46 +114,57 @@ const VacationsPage: React.FC = () => {
 
   const filtered = useMemo(() => {
     return vacations.filter((v) => {
-      if (filialFilter !== 'all' && v.filial_id !== filialFilter) return false;
+      if (divSel && !divSel.includes(divOf(v))) return false;
+      if (filialSel && !filialSel.includes(v.filial_id)) return false;
       if (statusFilter !== 'all' && v.status !== statusFilter) return false;
-      if (roleFilter !== 'all' && v.employee_role !== roleFilter) return false;
+      if (roleSel && !roleSel.includes(v.employee_role || '')) return false;
       if (search && !v.employee_name.toLowerCase().includes(search.toLowerCase())) return false;
       return true;
     });
-  }, [vacations, filialFilter, statusFilter, roleFilter, search]);
+  }, [vacations, divSel, filialSel, statusFilter, roleSel, search]);
+  const overview = useMemo(() => buildOverview(filtered), [filtered]);
+  const simultaneous = useMemo(() => filiaisWithSimultaneous(filtered), [filtered]);
+  const filialItems = (key: string) => filtered.filter((v) => (v.filial_id || 'sem-filial') === key && v.status !== 'cancelled');
+  const toggleFilial = (key: string) => setExpandedFilial((prev) => {
+    const n = new Set(prev); n.has(key) ? n.delete(key) : n.add(key); return n;
+  });
+  const multi = (sel: string[] | null, all: string[], set: (v: string[] | null) => void) => ({
+    selected: sel ?? all,
+    onChange: (next: string[]) => set(next.length === all.length ? null : next),
+  });
 
   const kpis = useMemo(() => {
     const today = new Date(); today.setHours(0, 0, 0, 0);
     const in7 = addDays(today, 7);
     const mStart = startOfMonth(monthCursor);
     const mEnd = endOfMonth(monthCursor);
-    let todayCount = 0, next7 = 0, monthCount = 0;
+    const todayL: VacationRow[] = [], next7L: VacationRow[] = [], monthL: VacationRow[] = [];
     const filiaisSet = new Set<string>();
     filtered.forEach((v) => {
       if (v.status === 'cancelled') return;
       const s = safeParse(v.start_date);
       const e = safeParse(v.end_date);
       if (!s || !e) return;
-      if (isWithinInterval(today, { start: s, end: e })) todayCount++;
-      if (s >= today && s <= in7) next7++;
+      if (isWithinInterval(today, { start: s, end: e })) todayL.push(v);
+      if (s >= today && s <= in7) next7L.push(v);
       if (!(isAfter(s, mEnd) || isBefore(e, mStart))) {
-        monthCount++;
+        monthL.push(v);
         if (v.filial_id) filiaisSet.add(v.filial_id);
       }
     });
-    return { todayCount, next7, monthCount, filiais: filiaisSet.size };
+    return { todayL, next7L, monthL, todayCount: todayL.length, next7: next7L.length, monthCount: monthL.length, filiais: filiaisSet.size };
   }, [filtered, monthCursor]);
 
   const byFilial = useMemo(() => {
     const today = new Date(); today.setHours(0, 0, 0, 0);
     const map = new Map<string, {
-      name: string; total: number; active: number; scheduled: number; nextStart: Date | null;
+      key: string; name: string; total: number; active: number; scheduled: number; nextStart: Date | null;
     }>();
     filtered.forEach((v) => {
       if (v.status === 'cancelled') return;
       const key = v.filial_id || 'sem-filial';
       const prev = map.get(key) || {
-        name: v.filial_name || 'Sem filial',
+        key, name: v.filial_name || 'Sem filial',
         total: 0, active: 0, scheduled: 0, nextStart: null as Date | null,
       };
       prev.total += 1;
@@ -287,37 +315,35 @@ const XLSX = await import('xlsx');
 
       {/* KPIs */}
       <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
-        <KpiCard label="Em férias hoje" value={kpis.todayCount} icon={PlaneTakeoff} tone="amber" />
-        <KpiCard label="Próximos 7 dias" value={kpis.next7} icon={CalendarDays} tone="blue" />
+        <KpiCard label="Em férias hoje" value={kpis.todayCount} icon={PlaneTakeoff} tone="amber"
+          onClick={() => setKpiDetail({ title: 'Em férias hoje', items: kpis.todayL })} />
+        <KpiCard label="Próximos 7 dias" value={kpis.next7} icon={CalendarDays} tone="blue"
+          onClick={() => setKpiDetail({ title: 'Início nos próximos 7 dias', items: kpis.next7L })} />
         <KpiCard
           label={`No mês (${format(monthCursor, 'MMM/yy', { locale: ptBR })})`}
           value={kpis.monthCount}
           icon={CalendarDays}
           tone="emerald"
+          onClick={() => setKpiDetail({ title: `Férias em ${format(monthCursor, "MMMM 'de' yyyy", { locale: ptBR })}`, items: kpis.monthL })}
         />
-        <KpiCard label="Filiais no período" value={kpis.filiais} icon={Building2} tone="violet" />
+        <KpiCard label="Filiais no período" value={kpis.filiais} icon={Building2} tone="violet"
+          onClick={() => setKpiDetail({ title: 'Colaboradores das filiais no período', items: [...kpis.monthL].sort((a, b) => (a.filial_name || '').localeCompare(b.filial_name || '')) })} />
       </div>
 
       {/* Filtros */}
       <Card>
-        <CardContent className="pt-6 grid grid-cols-1 md:grid-cols-5 gap-3">
-          <div className="md:col-span-2">
+        <CardContent className="pt-6 grid grid-cols-1 md:grid-cols-3 lg:grid-cols-6 gap-3">
+          <div className="md:col-span-3 lg:col-span-2">
             <Input placeholder="Buscar colaborador..." value={search} onChange={(e) => setSearch(e.target.value)} />
           </div>
-          <Select value={filialFilter} onValueChange={setFilialFilter}>
-            <SelectTrigger><SelectValue placeholder="Filial" /></SelectTrigger>
-            <SelectContent>
-              <SelectItem value="all">Todas as filiais</SelectItem>
-              {filiaisFromData.map((f) => <SelectItem key={f.id} value={f.id}>{f.nome}</SelectItem>)}
-            </SelectContent>
-          </Select>
-          <Select value={roleFilter} onValueChange={setRoleFilter}>
-            <SelectTrigger><SelectValue placeholder="Cargo" /></SelectTrigger>
-            <SelectContent>
-              <SelectItem value="all">Todos os cargos</SelectItem>
-              {rolesFromData.map((r) => <SelectItem key={r} value={r}>{displayRole(r)}</SelectItem>)}
-            </SelectContent>
-          </Select>
+          <MultiCheckFilter label="Divisional" allLabel="Todas as divisionais" options={divOptions}
+            {...multi(divSel, divOptions.map((o) => o.value), (v) => { setDivSel(v); setFilialSel(null); })} />
+          <MultiCheckFilter label="Filiais" allLabel="Todas as filiais" searchable
+            options={filiaisFromData.map((f) => ({ value: f.id, label: f.nome }))}
+            {...multi(filialSel, filiaisFromData.map((f) => f.id), setFilialSel)} />
+          <MultiCheckFilter label="Funções" allLabel="Todas as funções"
+            options={rolesFromData.map((r) => ({ value: r, label: displayRole(r) }))}
+            {...multi(roleSel, rolesFromData, setRoleSel)} />
           <Select value={statusFilter} onValueChange={setStatusFilter}>
             <SelectTrigger><SelectValue placeholder="Status" /></SelectTrigger>
             <SelectContent>
@@ -331,13 +357,41 @@ const XLSX = await import('xlsx');
         </CardContent>
       </Card>
 
-      <Tabs defaultValue="list" className="w-full">
-        <TabsList>
+      <Tabs defaultValue="overview" className="w-full">
+        <TabsList className="flex-wrap h-auto">
+          <TabsTrigger value="overview">Visão Geral</TabsTrigger>
           <TabsTrigger value="list">Lista</TabsTrigger>
           <TabsTrigger value="calendar">Calendário</TabsTrigger>
           <TabsTrigger value="week">Semana</TabsTrigger>
           <TabsTrigger value="filial">Resumo por Filial</TabsTrigger>
         </TabsList>
+
+        <TabsContent value="overview">
+          {isLoading ? (
+            <div className="p-8 text-center text-muted-foreground">Carregando...</div>
+          ) : (
+            <div className="grid gap-4 lg:grid-cols-3">
+              <OverviewGroup title="Em férias agora" tone="clients" icon={PlaneTakeoff} empty="Ninguém de férias hoje."
+                items={overview.onVacation.map((o) => ({
+                  v: o.v,
+                  lines: [`${format(o.start, 'dd/MM/yyyy')} → ${format(o.end, 'dd/MM/yyyy')}`, `Retorno: ${format(o.returnDate, 'dd/MM/yyyy')}`],
+                  badge: `${o.daysLeft} ${o.daysLeft === 1 ? 'dia restante' : 'dias restantes'}`,
+                }))} />
+              <OverviewGroup title="Próximas férias" tone="activities" icon={CalendarDays} empty="Nenhuma férias nos próximos 30 dias."
+                items={overview.upcoming.map((o) => ({
+                  v: o.v,
+                  lines: [`${format(o.start, 'dd/MM/yyyy')} → ${format(o.end, 'dd/MM/yyyy')}`],
+                  badge: o.daysUntil === 1 ? 'Começa amanhã' : `Começa em ${o.daysUntil} dias`,
+                }))} />
+              <OverviewGroup title="Próximos retornos" tone="visits" icon={Home} empty="Nenhum retorno previsto."
+                items={overview.returns.map((o) => ({
+                  v: o.v,
+                  lines: [`Retorno: ${format(o.returnDate, 'dd/MM/yyyy')}`],
+                  badge: o.daysUntil === 1 ? 'Volta amanhã' : `Volta em ${o.daysUntil} dias`,
+                }))} />
+            </div>
+          )}
+        </TabsContent>
 
         <TabsContent value="list">
           <Card>
@@ -543,10 +597,22 @@ const XLSX = await import('xlsx');
                     </TableRow>
                   </TableHeader>
                   <TableBody>
-                    {byFilial.map((f) => (
-                      <TableRow key={f.name}>
-                        <TableCell className="font-medium flex items-center gap-2">
-                          <Building2 className="h-4 w-4 text-muted-foreground" /> {f.name}
+                    {byFilial.map((f) => {
+                      const open = expandedFilial.has(f.key);
+                      const simul = simultaneous.has(f.key);
+                      return (
+                      <React.Fragment key={f.key}>
+                      <TableRow className={`cursor-pointer ${simul ? 'bg-metric-clients-soft/60' : ''}`} onClick={() => toggleFilial(f.key)}>
+                        <TableCell className="font-medium">
+                          <button type="button" className="flex items-center gap-2 text-left" aria-expanded={open}>
+                            {open ? <ChevronDown className="h-4 w-4" /> : <ChevronRight className="h-4 w-4" />}
+                            <Building2 className="h-4 w-4 text-muted-foreground" /> {f.name}
+                            {simul && (
+                              <Badge variant="outline" className="border-metric-clients/40 text-metric-clients gap-1">
+                                <AlertTriangle className="h-3 w-3" /> Férias simultâneas
+                              </Badge>
+                            )}
+                          </button>
                         </TableCell>
                         <TableCell className="text-center">{f.total}</TableCell>
                         <TableCell className="text-center">{f.active}</TableCell>
@@ -562,7 +628,28 @@ const XLSX = await import('xlsx');
                           ) : '—'}
                         </TableCell>
                       </TableRow>
-                    ))}
+                      {open && (
+                        <TableRow className="bg-muted/30 hover:bg-muted/30">
+                          <TableCell colSpan={5} className="p-3">
+                            <div className="grid gap-2 sm:grid-cols-2">
+                              {filialItems(f.key).map((v) => (
+                                <div key={v.id} className="flex items-center justify-between gap-2 rounded-md border bg-background px-3 py-2 text-sm">
+                                  <div className="min-w-0">
+                                    <div className="font-medium truncate">{v.employee_name}</div>
+                                    <div className="text-xs text-muted-foreground">
+                                      {displayRole(v.employee_role)} · {fmt(v.start_date)} → {fmt(v.end_date)}
+                                    </div>
+                                  </div>
+                                  <Badge variant="outline" className={statusMeta[v.status].className}>{statusMeta[v.status].label}</Badge>
+                                </div>
+                              ))}
+                            </div>
+                          </TableCell>
+                        </TableRow>
+                      )}
+                      </React.Fragment>
+                      );
+                    })}
                   </TableBody>
                 </Table>
               )}
@@ -577,6 +664,29 @@ const XLSX = await import('xlsx');
         lockedFilialId={null}
         allowAnyFilial
       />
+
+      <Dialog open={!!kpiDetail} onOpenChange={(o) => !o && setKpiDetail(null)}>
+        <DialogContent className="max-w-2xl max-h-[85vh] overflow-y-auto">
+          <DialogHeader><DialogTitle className="first-letter:uppercase">{kpiDetail?.title}</DialogTitle></DialogHeader>
+          {kpiDetail && (kpiDetail.items.length === 0 ? (
+            <div className="py-6 text-center text-sm text-muted-foreground">Nenhum colaborador.</div>
+          ) : (
+            <div className="space-y-2">
+              {kpiDetail.items.map((v) => (
+                <div key={v.id} className="flex items-center justify-between gap-2 rounded-md border px-3 py-2 text-sm">
+                  <div className="min-w-0">
+                    <div className="font-medium truncate">{v.employee_name}</div>
+                    <div className="text-xs text-muted-foreground">
+                      {v.filial_name || 'Sem filial'} · {displayRole(v.employee_role)} · {fmt(v.start_date)} → {fmt(v.end_date)}
+                    </div>
+                  </div>
+                  <Badge variant="outline" className={statusMeta[v.status].className}>{statusMeta[v.status].label}</Badge>
+                </div>
+              ))}
+            </div>
+          ))}
+        </DialogContent>
+      </Dialog>
 
       {/* Detalhe de dia do calendário */}
       <Dialog open={!!dayDetail} onOpenChange={(o) => !o && setDayDetail(null)}>
@@ -623,6 +733,7 @@ interface KpiCardProps {
   value: number | string;
   icon: React.ComponentType<{ className?: string }>;
   tone: 'blue' | 'amber' | 'emerald' | 'violet';
+  onClick?: () => void;
 }
 const toneMap: Record<KpiCardProps['tone'], string> = {
   blue: 'bg-blue-50 text-blue-700 border-blue-100',
@@ -630,8 +741,15 @@ const toneMap: Record<KpiCardProps['tone'], string> = {
   emerald: 'bg-emerald-50 text-emerald-700 border-emerald-100',
   violet: 'bg-violet-50 text-violet-700 border-violet-100',
 };
-const KpiCard: React.FC<KpiCardProps> = ({ label, value, icon: Icon, tone }) => (
-  <Card className={toneMap[tone]}>
+const KpiCard: React.FC<KpiCardProps> = ({ label, value, icon: Icon, tone, onClick }) => (
+  <Card
+    className={`${toneMap[tone]} ${onClick ? 'cursor-pointer transition hover:shadow-md focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring' : ''}`}
+    role={onClick ? 'button' : undefined}
+    tabIndex={onClick ? 0 : undefined}
+    aria-label={onClick ? `Ver colaboradores: ${label}` : undefined}
+    onClick={onClick}
+    onKeyDown={(e) => { if (onClick && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); onClick(); } }}
+  >
     <CardContent className="pt-6">
       <div className="flex items-center justify-between">
         <div>
@@ -643,6 +761,46 @@ const KpiCard: React.FC<KpiCardProps> = ({ label, value, icon: Icon, tone }) => 
     </CardContent>
   </Card>
 );
+
+const groupTone = {
+  clients: { wrap: 'border-metric-clients/25 bg-metric-clients-soft/50', head: 'text-metric-clients', badge: 'bg-metric-clients-soft text-metric-clients border-metric-clients/30' },
+  activities: { wrap: 'border-metric-activities/25 bg-metric-activities-soft/50', head: 'text-metric-activities', badge: 'bg-metric-activities-soft text-metric-activities border-metric-activities/30' },
+  visits: { wrap: 'border-metric-visits/25 bg-metric-visits-soft/50', head: 'text-metric-visits', badge: 'bg-metric-visits-soft text-metric-visits border-metric-visits/30' },
+} as const;
+const OverviewGroup: React.FC<{
+  title: string; tone: keyof typeof groupTone; icon: React.ComponentType<{ className?: string }>; empty: string;
+  items: { v: VacationRow; lines: string[]; badge: string }[];
+}> = ({ title, tone, icon: Icon, empty, items }) => {
+  const t = groupTone[tone];
+  return (
+    <Card className={t.wrap}>
+      <CardHeader className="pb-3">
+        <CardTitle className={`flex items-center gap-2 text-base ${t.head}`}>
+          <Icon className="h-5 w-5" /> {title}
+          <Badge variant="outline" className={`ml-auto ${t.badge}`}>{items.length}</Badge>
+        </CardTitle>
+      </CardHeader>
+      <CardContent className="space-y-2">
+        {items.length === 0 ? (
+          <div className="py-6 text-center text-sm text-muted-foreground">{empty}</div>
+        ) : items.map(({ v, lines, badge }) => (
+          <div key={v.id} className="rounded-lg border bg-card px-3 py-2.5">
+            <div className="flex items-start justify-between gap-2">
+              <div className="min-w-0">
+                <div className="font-semibold leading-tight">{v.employee_name}</div>
+                <div className="text-xs text-muted-foreground mt-0.5">
+                  {v.filial_name || 'Sem filial'} · {displayRole(v.employee_role)}
+                </div>
+              </div>
+              <Badge variant="outline" className={`shrink-0 whitespace-nowrap ${t.badge}`}>{badge}</Badge>
+            </div>
+            {lines.map((l) => <div key={l} className="text-sm mt-1">{l}</div>)}
+          </div>
+        ))}
+      </CardContent>
+    </Card>
+  );
+};
 
 interface ConfirmButtonProps {
   icon: React.ComponentType<{ className?: string }>;
