@@ -28,6 +28,7 @@ import { useProfile } from '@/hooks/useProfile';
 import { useUserRole } from '@/hooks/useUserRole';
 import { isRacEquivalentRole } from '@/lib/roles';
 import { VacationFormDialog } from '@/components/vacations/VacationFormDialog';
+import { VacationGantt } from '@/components/vacations/VacationGantt';
 
 const statusMeta: Record<VacationStatus, { label: string; className: string }> = {
   scheduled: { label: 'Agendada', className: 'bg-blue-100 text-blue-800 border-blue-200' },
@@ -465,64 +466,7 @@ const XLSX = await import('xlsx');
         </TabsContent>
 
         <TabsContent value="calendar">
-          <Card>
-            <CardHeader className="flex flex-row items-center justify-between">
-              <CardTitle className="text-base capitalize">
-                {format(monthCursor, "MMMM 'de' yyyy", { locale: ptBR })}
-              </CardTitle>
-              <div className="flex gap-2">
-                <Button size="sm" variant="outline" onClick={() => setMonthCursor((d) => subMonths(d, 1))}>Anterior</Button>
-                <Button size="sm" variant="outline" onClick={() => setMonthCursor(new Date())}>Hoje</Button>
-                <Button size="sm" variant="outline" onClick={() => setMonthCursor((d) => addMonths(d, 1))}>Próximo</Button>
-              </div>
-            </CardHeader>
-            <CardContent>
-              <div className="grid grid-cols-7 gap-1 text-xs">
-                {['Dom', 'Seg', 'Ter', 'Qua', 'Qui', 'Sex', 'Sáb'].map((d) => (
-                  <div key={d} className="text-center font-semibold text-muted-foreground py-1">{d}</div>
-                ))}
-                {calendarDays.map((c, i) => {
-                  const hasItems = c.items.length > 0;
-                  return (
-                    <button
-                      key={i}
-                      type="button"
-                      disabled={!hasItems}
-                      onClick={() => hasItems && setDayDetail({ date: c.date, items: c.items })}
-                      className={`min-h-[86px] rounded border p-1 text-left transition ${
-                        c.inMonth ? 'bg-background' : 'bg-muted/30 text-muted-foreground'
-                      } ${hasItems ? 'hover:border-primary cursor-pointer' : 'cursor-default'} ${
-                        isToday(c.date) ? 'ring-2 ring-primary' : ''
-                      }`}
-                    >
-                      <div className="flex items-center justify-between">
-                        <span className="text-[11px] font-medium">{format(c.date, 'd')}</span>
-                        {hasItems && (
-                          <span className="text-[10px] rounded-full bg-primary/10 text-primary px-1.5">
-                            {c.items.length}
-                          </span>
-                        )}
-                      </div>
-                      <div className="space-y-0.5 mt-1">
-                        {c.items.slice(0, 2).map((it) => (
-                          <div
-                            key={it.id}
-                            className={`truncate text-[10px] rounded px-1 py-0.5 ${statusMeta[it.status].className}`}
-                            title={`${it.employee_name} — ${it.filial_name || ''}`}
-                          >
-                            {it.employee_name.split(' ')[0]}
-                          </div>
-                        ))}
-                        {c.items.length > 2 && (
-                          <div className="text-[10px] text-muted-foreground">+{c.items.length - 2}</div>
-                        )}
-                      </div>
-                    </button>
-                  );
-                })}
-              </div>
-            </CardContent>
-          </Card>
+          <VacationGantt rows={filtered} displayRole={displayRole} />
         </TabsContent>
 
         <TabsContent value="week">
