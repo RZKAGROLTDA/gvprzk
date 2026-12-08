@@ -485,7 +485,7 @@ BEGIN
       AND NOT EXISTS(SELECT 1 FROM public.user_account_links l WHERE l.alias_user_id=p.user_id)
       AND (public.my_day_role_of(p.user_id) IN('supervisor','sales_consultant','consultant','technical_consultant','rac','cpa','csa')
            OR private.my_day_operational_function(p.user_id)='televendas')
-  ), filtrados AS (SELECT user_id, name, filial_id, filial_nome, operational_role, role FROM membros WHERE v_role IS NULL OR role=v_role), metas AS (
+  ), filtrados AS (SELECT user_id, name, filial_id, filial_nome, operational_role, role FROM membros WHERE v_role IS NULL OR operational_role=lower(v_role)) /* filtro pela classificação operacional do CRM; metas seguem o cargo (role) */, metas AS (
     SELECT f.*,gv.target_value AS meta_visitas,gv.period_type AS visitas_period,gv.weekdays_only AS visitas_weekdays_only,gl.target_value AS meta_ligacoes,gl.period_type AS ligacoes_period,gl.weekdays_only AS ligacoes_weekdays_only
     FROM filtrados f LEFT JOIN public.activity_goal_settings gv ON gv.active AND gv.activity_type='visita' AND gv.role::text=f.role LEFT JOIN public.activity_goal_settings gl ON gl.active AND gl.activity_type='ligacao' AND gl.role::text=f.role
   ), agg AS (
