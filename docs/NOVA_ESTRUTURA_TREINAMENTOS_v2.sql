@@ -1,6 +1,7 @@
--- NOVA ESTRUTURA DE TREINAMENTOS — PREPARADA, NÃO EXECUTADA
+-- NOVA ESTRUTURA DE TREINAMENTOS — v2 com correções da revisão de 08/12/2026
 -- Ciclo inicial: 01/11/2026 a 31/10/2027.
 -- Preserva status e todos os dados antigos; apenas arquiva após backups.
+-- Funções privilegiadas no schema private; interfaces públicas SECURITY INVOKER.
 
 CREATE TABLE public.trainings_legacy_backup_20261208 AS
 SELECT id, name, training_date, training_time, hours, user_id, user_name, filial_id,
@@ -108,79 +109,128 @@ FOR EACH ROW EXECUTE FUNCTION public.validate_training_assignment();
 INSERT INTO public.training_cycles(name, start_date, end_date, active)
 VALUES ('Ano fiscal 2026/2027', DATE '2026-11-01', DATE '2027-10-31', true);
 
--- Classificação operacional, não autorização: profiles.role + vínculo com Tele Vendas.
-CREATE OR REPLACE FUNCTION public.my_day_operational_function(p_user_id uuid)
-RETURNS text LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path = public AS $$
+CREATE SCHEMA IF NOT EXISTS private;
+GRANT USAGE ON SCHEMA private TO authenticated, service_role;
+
+-- Ciclos encerrados ficam congelados: metas, cargas horárias e atribuições não mudam.
+CREATE OR REPLACE FUNCTION private.training_cycle_closed(p_cycle_id uuid)
+RETURNS boolean LANGUAGE sql STABLE SECURITY DEFINER SET search_path = public, pg_temp AS $$
+  SELECT COALESCE((SELECT c.end_date < (now() AT TIME ZONE 'America/Sao_Paulo')::date FROM public.training_cycles c WHERE c.id = p_cycle_id), false);
+$$;
+REVOKE ALL ON FUNCTION private.training_cycle_closed(uuid) FROM PUBLIC, anon, authenticated;
+
+CREATE OR REPLACE FUNCTION private.guard_closed_training_cycle()
+RETURNS trigger LANGUAGE plpgsql SECURITY DEFINER SET search_path = public, pg_temp AS $$
+BEGIN
+  IF TG_TABLE_NAME = 'training_cycles' THEN
+    IF TG_OP = 'UPDATE' AND OLD.end_date < (now() AT TIME ZONE 'America/Sao_Paulo')::date
+       AND (NEW.start_date IS DISTINCT FROM OLD.start_date OR NEW.end_date IS DISTINCT FROM OLD.end_date) THEN
+      RAISE EXCEPTION 'Ciclo encerrado: o período não pode ser alterado' USING ERRCODE = '42501';
+    END IF;
+    IF TG_OP = 'DELETE' AND OLD.end_date < (now() AT TIME ZONE 'America/Sao_Paulo')::date THEN
+      RAISE EXCEPTION 'Ciclo encerrado não pode ser excluído' USING ERRCODE = '42501';
+    END IF;
+  ELSIF TG_TABLE_NAME = 'training_catalog' THEN
+    IF TG_OP IN ('UPDATE','DELETE') AND OLD.cycle_id IS NOT NULL AND private.training_cycle_closed(OLD.cycle_id) THEN
+      RAISE EXCEPTION 'Ciclo encerrado: catálogo e cargas horárias não podem ser alterados' USING ERRCODE = '42501';
+    END IF;
+    IF TG_OP IN ('INSERT','UPDATE') AND NEW.cycle_id IS NOT NULL AND private.training_cycle_closed(NEW.cycle_id) THEN
+      RAISE EXCEPTION 'Ciclo encerrado: catálogo e cargas horárias não podem ser alterados' USING ERRCODE = '42501';
+    END IF;
+  ELSE
+    IF TG_OP IN ('UPDATE','DELETE') AND private.training_cycle_closed(OLD.cycle_id) THEN
+      RAISE EXCEPTION 'Ciclo encerrado: atribuições e metas não podem ser alteradas' USING ERRCODE = '42501';
+    END IF;
+    IF TG_OP IN ('INSERT','UPDATE') AND private.training_cycle_closed(NEW.cycle_id) THEN
+      RAISE EXCEPTION 'Ciclo encerrado: atribuições e metas não podem ser alteradas' USING ERRCODE = '42501';
+    END IF;
+  END IF;
+  RETURN CASE WHEN TG_OP = 'DELETE' THEN OLD ELSE NEW END;
+END;
+$$;
+REVOKE ALL ON FUNCTION private.guard_closed_training_cycle() FROM PUBLIC, anon, authenticated;
+CREATE TRIGGER trg_training_cycles_closed_guard BEFORE UPDATE OR DELETE ON public.training_cycles
+FOR EACH ROW EXECUTE FUNCTION private.guard_closed_training_cycle();
+CREATE TRIGGER trg_training_catalog_closed_guard BEFORE INSERT OR UPDATE OR DELETE ON public.training_catalog
+FOR EACH ROW EXECUTE FUNCTION private.guard_closed_training_cycle();
+CREATE TRIGGER trg_training_assignments_closed_guard BEFORE INSERT OR UPDATE OR DELETE ON public.training_assignments
+FOR EACH ROW EXECUTE FUNCTION private.guard_closed_training_cycle();
+
+-- Mesma classificação do CRM (src/lib/crmSellerFunction.ts): Tele Vendas pela filial principal
+-- ou vínculo adicional ativo, independentemente do cargo de acesso; demais pelo cadastro operacional.
+CREATE OR REPLACE FUNCTION private.my_day_operational_function(p_user_id uuid)
+RETURNS text LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path = public, pg_temp AS $$
 DECLARE v_role text; v_tele boolean;
 BEGIN
   SELECT p.role::text INTO v_role FROM public.profiles p WHERE p.user_id = p_user_id;
   SELECT EXISTS (
-    SELECT 1 FROM public.filiais f WHERE f.id = (SELECT p.filial_id FROM public.profiles p WHERE p.user_id = p_user_id)
-      AND regexp_replace(lower(f.nome), '[^a-z]', '', 'g') = 'televendas'
+    SELECT 1 FROM public.profiles p JOIN public.filiais f ON f.id = p.filial_id
+    WHERE p.user_id = p_user_id AND regexp_replace(lower(f.nome), '\s', '', 'g') LIKE '%televendas%'
   ) OR EXISTS (
     SELECT 1 FROM public.user_filiais uf JOIN public.filiais f ON f.id = uf.filial_id
-    WHERE uf.user_id = p_user_id AND uf.active AND regexp_replace(lower(f.nome), '[^a-z]', '', 'g') = 'televendas'
+    WHERE uf.user_id = p_user_id AND uf.active AND regexp_replace(lower(f.nome), '\s', '', 'g') LIKE '%televendas%'
   ) INTO v_tele;
   IF v_tele THEN RETURN 'televendas'; END IF;
-  RETURN CASE lower(COALESCE(v_role, ''))
+  RETURN CASE lower(btrim(COALESCE(v_role, '')))
     WHEN 'consultant' THEN 'consultor' WHEN 'sales_consultant' THEN 'consultor'
     WHEN 'technical_consultant' THEN 'consultor_tecnico'
+    WHEN 'rac' THEN 'rac' WHEN 'cpa' THEN 'cpa' WHEN 'csa' THEN 'csa' WHEN 'cep' THEN 'cep'
+    WHEN 'supervisor' THEN 'supervisor'
     WHEN 'manager' THEN 'gerente' WHEN 'admin' THEN 'gerente'
-    ELSE lower(COALESCE(v_role, 'outra')) END;
+    ELSE 'outra' END;
 END;
 $$;
-REVOKE ALL ON FUNCTION public.my_day_operational_function(uuid) FROM PUBLIC, anon, authenticated;
-GRANT EXECUTE ON FUNCTION public.my_day_operational_function(uuid) TO service_role;
+REVOKE ALL ON FUNCTION private.my_day_operational_function(uuid) FROM PUBLIC, anon, authenticated;
 
-CREATE OR REPLACE FUNCTION public.my_day_assigned_catalog(p_user_id uuid, p_cycle_id uuid)
+CREATE OR REPLACE FUNCTION private.my_day_assigned_catalog(p_user_id uuid, p_cycle_id uuid)
 RETURNS TABLE(training_catalog_id uuid, name text, hours numeric)
-LANGUAGE sql STABLE SECURITY DEFINER SET search_path = public AS $$
+LANGUAGE sql STABLE SECURITY DEFINER SET search_path = public, pg_temp AS $$
   SELECT DISTINCT c.id, c.name, c.default_hours
   FROM public.training_assignments a
   JOIN public.training_catalog c ON c.id = a.training_catalog_id
   JOIN public.profiles p ON p.user_id = p_user_id
-  WHERE a.cycle_id = p_cycle_id
+  WHERE a.cycle_id = p_cycle_id AND c.cycle_id = p_cycle_id
     AND c.mandatory AND c.counts_for_goal AND c.active AND c.archived_at IS NULL
     AND (
       a.user_id = p_user_id
-      OR a.operational_function = public.my_day_operational_function(p_user_id)
+      OR a.operational_function = private.my_day_operational_function(p_user_id)
       OR a.filial_id = p.filial_id
       OR EXISTS (SELECT 1 FROM public.user_filiais uf WHERE uf.user_id = p_user_id AND uf.filial_id = a.filial_id AND uf.active)
     );
 $$;
-REVOKE ALL ON FUNCTION public.my_day_assigned_catalog(uuid, uuid) FROM PUBLIC, anon, authenticated;
-GRANT EXECUTE ON FUNCTION public.my_day_assigned_catalog(uuid, uuid) TO service_role;
+REVOKE ALL ON FUNCTION private.my_day_assigned_catalog(uuid, uuid) FROM PUBLIC, anon, authenticated;
 
--- Uma linha por curso obrigatório ainda não concluído; a data é NULL quando não agendado.
-CREATE OR REPLACE FUNCTION public.my_day_training_pending(p_user_id uuid, p_cycle_id uuid)
+-- Uma linha por curso obrigatório ainda não concluído. Só conta como realizado o que tem data até hoje;
+-- registro "realizado" com data futura é tratado como agendado. Data NULL = não agendado.
+CREATE OR REPLACE FUNCTION private.my_day_training_pending(p_user_id uuid, p_cycle_id uuid)
 RETURNS TABLE(training_catalog_id uuid, name text, hours numeric, training_id uuid, training_date date, training_time time)
-LANGUAGE sql STABLE SECURITY DEFINER SET search_path = public AS $$
-  WITH assigned AS (SELECT training_catalog_id, name, hours FROM public.my_day_assigned_catalog(p_user_id, p_cycle_id)), cycle AS (
-    SELECT start_date, end_date FROM public.training_cycles WHERE id = p_cycle_id
+LANGUAGE sql STABLE SECURITY DEFINER SET search_path = public, pg_temp AS $$
+  WITH cy AS (
+    SELECT c.start_date, c.end_date, (now() AT TIME ZONE 'America/Sao_Paulo')::date AS today
+    FROM public.training_cycles c WHERE c.id = p_cycle_id
   )
-  SELECT a.training_catalog_id, a.name, a.hours,
-    (SELECT tr.id FROM public.trainings tr, cycle c WHERE tr.training_catalog_id = a.training_catalog_id
-      AND public.resolve_primary_user_id(tr.user_id) = p_user_id AND tr.status = 'pendente' AND tr.archived_at IS NULL
-      AND tr.training_date >= c.start_date AND tr.training_date <= c.end_date
-      ORDER BY tr.training_date, tr.training_time, tr.id LIMIT 1) AS training_id,
-    (SELECT tr.training_date FROM public.trainings tr, cycle c WHERE tr.training_catalog_id = a.training_catalog_id
-      AND public.resolve_primary_user_id(tr.user_id) = p_user_id AND tr.status = 'pendente' AND tr.archived_at IS NULL
-      AND tr.training_date >= c.start_date AND tr.training_date <= c.end_date
-      ORDER BY tr.training_date, tr.training_time, tr.id LIMIT 1) AS training_date,
-    (SELECT tr.training_time FROM public.trainings tr, cycle c WHERE tr.training_catalog_id = a.training_catalog_id
-      AND public.resolve_primary_user_id(tr.user_id) = p_user_id AND tr.status = 'pendente' AND tr.archived_at IS NULL
-      AND tr.training_date >= c.start_date AND tr.training_date <= c.end_date
-      ORDER BY tr.training_date, tr.training_time, tr.id LIMIT 1) AS training_time
-  FROM assigned a, cycle c
-  WHERE NOT EXISTS (SELECT 1 FROM public.trainings tr WHERE tr.training_catalog_id = a.training_catalog_id
-    AND public.resolve_primary_user_id(tr.user_id) = p_user_id AND tr.status = 'realizado' AND tr.archived_at IS NULL
-    AND tr.training_date >= c.start_date AND tr.training_date <= c.end_date);
+  SELECT a.training_catalog_id, a.name, a.hours, s.id, s.training_date, s.training_time
+  FROM private.my_day_assigned_catalog(p_user_id, p_cycle_id) a
+  CROSS JOIN cy
+  LEFT JOIN LATERAL (
+    SELECT tr.id, tr.training_date, tr.training_time FROM public.trainings tr
+    WHERE tr.training_catalog_id = a.training_catalog_id AND public.resolve_primary_user_id(tr.user_id) = p_user_id
+      AND tr.archived_at IS NULL AND tr.training_date >= cy.start_date AND tr.training_date <= cy.end_date
+      AND (tr.status = 'pendente' OR (tr.status = 'realizado' AND tr.training_date > cy.today))
+    ORDER BY tr.training_date, tr.training_time, tr.id LIMIT 1
+  ) s ON true
+  WHERE NOT EXISTS (
+    SELECT 1 FROM public.trainings tr
+    WHERE tr.training_catalog_id = a.training_catalog_id AND public.resolve_primary_user_id(tr.user_id) = p_user_id
+      AND tr.status = 'realizado' AND tr.archived_at IS NULL
+      AND tr.training_date >= cy.start_date AND tr.training_date <= cy.end_date AND tr.training_date <= cy.today
+  );
 $$;
-REVOKE ALL ON FUNCTION public.my_day_training_pending(uuid, uuid) FROM PUBLIC, anon, authenticated;
-GRANT EXECUTE ON FUNCTION public.my_day_training_pending(uuid, uuid) TO service_role;
+REVOKE ALL ON FUNCTION private.my_day_training_pending(uuid, uuid) FROM PUBLIC, anon, authenticated;
 
-CREATE OR REPLACE FUNCTION public.my_day_training_progress(p_user_id uuid)
-RETURNS jsonb LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path = public AS $$
+-- Fonte única da evolução: CRM, Minha visão e Minha equipe.
+CREATE OR REPLACE FUNCTION private.my_day_training_progress(p_user_id uuid)
+RETURNS jsonb LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path = public, pg_temp AS $$
 DECLARE
   v_cycle record; v_today date := (now() AT TIME ZONE 'America/Sao_Paulo')::date;
   v_total numeric := 0; v_realized numeric := 0; v_pending numeric := 0;
@@ -194,64 +244,50 @@ BEGIN
   IF v_cycle.id IS NULL THEN
     RETURN jsonb_build_object('total_hours',0,'realized_hours',0,'pending_hours',0,'scheduled_pending_hours',0,'execution_percent',0,'expected_percent',0,'suggested_weekly_hours',0,'pending_count',0,'scheduled_count',0,'unscheduled_count',0,'overdue_count',0,'status','sem_meta','below_expected',false,'deadline',NULL,'pending_trainings','[]'::jsonb);
   END IF;
-  WITH assigned AS (SELECT training_catalog_id, name, hours FROM public.my_day_assigned_catalog(p_user_id, v_cycle.id))
-  SELECT COALESCE(SUM(a.hours), 0) INTO v_total FROM assigned a;
-  WITH assigned AS (SELECT training_catalog_id, name, hours FROM public.my_day_assigned_catalog(p_user_id, v_cycle.id))
-  SELECT COALESCE(SUM(a.hours), 0) INTO v_realized FROM assigned a
+  SELECT COALESCE(SUM(a.hours), 0) INTO v_total FROM private.my_day_assigned_catalog(p_user_id, v_cycle.id) a;
+  SELECT COALESCE(SUM(a.hours), 0) INTO v_realized FROM private.my_day_assigned_catalog(p_user_id, v_cycle.id) a
   WHERE EXISTS (SELECT 1 FROM public.trainings tr WHERE tr.training_catalog_id = a.training_catalog_id
     AND public.resolve_primary_user_id(tr.user_id) = p_user_id AND tr.status = 'realizado' AND tr.archived_at IS NULL
-    AND tr.training_date >= v_cycle.start_date AND tr.training_date <= v_cycle.end_date);
+    AND tr.training_date >= v_cycle.start_date AND tr.training_date <= v_cycle.end_date AND tr.training_date <= v_today);
   v_pending := GREATEST(v_total - v_realized, 0);
   v_execution := CASE WHEN v_total > 0 THEN ROUND(LEAST(v_realized / v_total, 1) * 100, 1) ELSE 0 END;
   v_expected := CASE WHEN v_total <= 0 OR v_today < v_cycle.start_date THEN 0 WHEN v_today >= v_cycle.end_date THEN 100
     ELSE ROUND(((v_today - v_cycle.start_date + 1)::numeric / (v_cycle.end_date - v_cycle.start_date + 1)) * 100, 1) END;
-  v_weeks := CASE WHEN v_today >= v_cycle.end_date THEN 1 ELSE GREATEST(CEIL((v_cycle.end_date - v_today + 1)::numeric / 7), 1)::integer END;
-  v_weekly := CASE WHEN v_total > 0 THEN ROUND(v_pending / v_weeks, 1) ELSE 0 END;
+  v_weeks := GREATEST(CEIL((v_cycle.end_date - v_today + 1)::numeric / 7), 1)::integer;
+  v_weekly := CASE WHEN v_total <= 0 OR v_today > v_cycle.end_date THEN 0 ELSE ROUND(v_pending / v_weeks, 1) END;
   v_status := CASE WHEN v_total <= 0 THEN 'sem_meta' WHEN v_pending <= 0 THEN 'concluida'
+    WHEN v_today > v_cycle.end_date THEN 'meta_vencida'
     WHEN v_execution + 0.1 < v_expected THEN 'abaixo' WHEN v_execution > v_expected + 0.1 THEN 'adiantado' ELSE 'no_ritmo' END;
-  WITH pending AS (SELECT training_catalog_id, name, hours, training_id, training_date, training_time FROM public.my_day_training_pending(p_user_id, v_cycle.id))
   SELECT COUNT(*)::integer, COUNT(p.training_id)::integer, COUNT(*) FILTER(WHERE p.training_id IS NULL)::integer,
-    COUNT(*) FILTER(WHERE p.training_date < v_today)::integer,
+    COUNT(*) FILTER(WHERE p.training_id IS NOT NULL AND p.training_date < v_today)::integer,
     COALESCE(SUM(p.hours) FILTER(WHERE p.training_id IS NOT NULL),0),
     COALESCE(jsonb_agg(jsonb_build_object('id',p.training_catalog_id,'training_id',p.training_id,'name',p.name,
       'training_date',p.training_date,'training_time',p.training_time,'hours',p.hours,
       'schedule_status',CASE WHEN p.training_id IS NULL THEN 'nao_agendado' WHEN p.training_date < v_today THEN 'atrasado' ELSE 'agendado' END
     ) ORDER BY p.training_date NULLS FIRST, p.name),'[]'::jsonb)
-  INTO v_pending_count, v_scheduled_count, v_unscheduled_count, v_overdue_count, v_scheduled_pending, v_pending_rows FROM pending p;
+  INTO v_pending_count, v_scheduled_count, v_unscheduled_count, v_overdue_count, v_scheduled_pending, v_pending_rows
+  FROM private.my_day_training_pending(p_user_id, v_cycle.id) p;
   RETURN jsonb_build_object('total_hours',v_total,'realized_hours',v_realized,'pending_hours',v_pending,
     'scheduled_pending_hours',v_scheduled_pending,'execution_percent',v_execution,'expected_percent',v_expected,
     'suggested_weekly_hours',v_weekly,'pending_count',v_pending_count,'scheduled_count',v_scheduled_count,
     'unscheduled_count',v_unscheduled_count,'overdue_count',v_overdue_count,'status',v_status,
-    'below_expected',v_status='abaixo','deadline',v_cycle.end_date,'pending_trainings',v_pending_rows);
+    'below_expected',v_status IN ('abaixo','meta_vencida'),'deadline',v_cycle.end_date,'pending_trainings',v_pending_rows);
 END;
 $$;
-REVOKE ALL ON FUNCTION public.my_day_training_progress(uuid) FROM PUBLIC, anon, authenticated;
-GRANT EXECUTE ON FUNCTION public.my_day_training_progress(uuid) TO service_role;
+REVOKE ALL ON FUNCTION private.my_day_training_progress(uuid) FROM PUBLIC, anon, authenticated;
 
-CREATE OR REPLACE FUNCTION public.get_my_day_training_progress(p_user_id uuid DEFAULT NULL, p_filial_id uuid DEFAULT NULL)
-RETURNS jsonb LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path = public AS $$
-DECLARE t record;
-BEGIN
-  SELECT user_id, role INTO t FROM public.my_day_assert_target(p_user_id, p_filial_id) LIMIT 1;
-  RETURN public.my_day_training_progress(t.user_id);
-END;
-$$;
-REVOKE ALL ON FUNCTION public.get_my_day_training_progress(uuid, uuid) FROM PUBLIC, anon;
-GRANT EXECUTE ON FUNCTION public.get_my_day_training_progress(uuid, uuid) TO authenticated, service_role;
-
--- Pendências diárias incluem somente cursos efetivamente agendados; não agendados ficam fora dos atrasados.
-CREATE OR REPLACE FUNCTION public.my_day_scheduled_training_block(p_user_id uuid)
-RETURNS jsonb LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path = public AS $$
+-- Bloco operacional do Meu Dia derivado da mesma fonte: só agendamentos reais; não agendados nunca são atraso.
+CREATE OR REPLACE FUNCTION private.my_day_scheduled_training_block(p_user_id uuid)
+RETURNS jsonb LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path = public, pg_temp AS $$
 DECLARE v_cycle record; v_result jsonb; v_today date := (now() AT TIME ZONE 'America/Sao_Paulo')::date;
 BEGIN
-  SELECT id, start_date, end_date INTO v_cycle FROM public.training_cycles WHERE active LIMIT 1;
+  SELECT id INTO v_cycle FROM public.training_cycles WHERE active LIMIT 1;
   IF v_cycle.id IS NULL THEN RETURN jsonb_build_object('overdue_count',0,'today_count',0,'upcoming_count',0,'overdue_preview','[]'::jsonb,'today_preview','[]'::jsonb,'upcoming_preview','[]'::jsonb); END IF;
   WITH source AS (
-    SELECT tr.id AS training_id, tr.name, tr.hours, tr.training_date, tr.training_time,
-      CASE WHEN tr.training_date < v_today THEN 'overdue' WHEN tr.training_date = v_today THEN 'today' ELSE 'upcoming' END AS bucket
-    FROM public.trainings tr
-    WHERE public.resolve_primary_user_id(tr.user_id) = p_user_id AND tr.status = 'pendente' AND tr.archived_at IS NULL
-      AND tr.training_date >= v_cycle.start_date AND tr.training_date <= v_cycle.end_date AND tr.training_date <= v_today + 30
+    SELECT p.training_id, p.name, p.hours, p.training_date, p.training_time,
+      CASE WHEN p.training_date < v_today THEN 'overdue' WHEN p.training_date = v_today THEN 'today' ELSE 'upcoming' END AS bucket
+    FROM private.my_day_training_pending(p_user_id, v_cycle.id) p
+    WHERE p.training_id IS NOT NULL AND p.training_date <= v_today + 30
   ), ranked AS (SELECT s.*, row_number() OVER(PARTITION BY bucket ORDER BY training_date, training_time, training_id) rn FROM source s)
   SELECT jsonb_build_object('overdue_count',count(*) FILTER(WHERE bucket='overdue'),'today_count',count(*) FILTER(WHERE bucket='today'),
     'upcoming_count',count(*) FILTER(WHERE bucket='upcoming'),
@@ -262,31 +298,43 @@ BEGIN
   RETURN v_result;
 END;
 $$;
-REVOKE ALL ON FUNCTION public.my_day_scheduled_training_block(uuid) FROM PUBLIC, anon, authenticated;
-GRANT EXECUTE ON FUNCTION public.my_day_scheduled_training_block(uuid) TO service_role;
+REVOKE ALL ON FUNCTION private.my_day_scheduled_training_block(uuid) FROM PUBLIC, anon, authenticated;
 
-CREATE OR REPLACE FUNCTION public.get_my_day_summary()
-RETURNS jsonb LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path = public AS $$
+-- ===== Interfaces: implementação privada (SECURITY DEFINER) + wrapper público (SECURITY INVOKER) =====
+CREATE OR REPLACE FUNCTION private.get_my_day_training_progress(p_user_id uuid DEFAULT NULL, p_filial_id uuid DEFAULT NULL)
+RETURNS jsonb LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path = public, pg_temp AS $$
+DECLARE t record;
+BEGIN
+  IF auth.uid() IS NULL THEN RAISE EXCEPTION 'Acesso negado: usuário não autenticado' USING ERRCODE = '42501'; END IF;
+  SELECT user_id, role INTO t FROM public.my_day_assert_target(p_user_id, p_filial_id) LIMIT 1;
+  RETURN private.my_day_training_progress(t.user_id);
+END;
+$$;
+
+CREATE OR REPLACE FUNCTION private.get_my_day_summary()
+RETURNS jsonb LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path = public, pg_temp AS $$
 DECLARE c record; v_result jsonb;
 BEGIN
+  IF auth.uid() IS NULL THEN RAISE EXCEPTION 'Acesso negado: usuário não autenticado' USING ERRCODE = '42501'; END IF;
   SELECT user_id, role INTO c FROM public.my_day_context() LIMIT 1;
   v_result := public.my_day_summary_build(c.user_id, c.role);
-  RETURN jsonb_set(v_result, '{trainings}', public.my_day_scheduled_training_block(c.user_id), true);
+  RETURN jsonb_set(v_result, '{trainings}', private.my_day_scheduled_training_block(c.user_id), true);
 END;
 $$;
 
-CREATE OR REPLACE FUNCTION public.get_my_day_user_summary(p_user_id uuid, p_filial_id uuid DEFAULT NULL)
-RETURNS jsonb LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path = public AS $$
+CREATE OR REPLACE FUNCTION private.get_my_day_user_summary(p_user_id uuid, p_filial_id uuid DEFAULT NULL)
+RETURNS jsonb LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path = public, pg_temp AS $$
 DECLARE t record; v_result jsonb;
 BEGIN
+  IF auth.uid() IS NULL THEN RAISE EXCEPTION 'Acesso negado: usuário não autenticado' USING ERRCODE = '42501'; END IF;
   SELECT user_id, role INTO t FROM public.my_day_assert_target(p_user_id, p_filial_id) LIMIT 1;
   v_result := public.my_day_summary_build(t.user_id, t.role);
-  RETURN jsonb_set(v_result, '{trainings}', public.my_day_scheduled_training_block(t.user_id), true);
+  RETURN jsonb_set(v_result, '{trainings}', private.my_day_scheduled_training_block(t.user_id), true);
 END;
 $$;
 
-CREATE OR REPLACE FUNCTION public.save_training_cycle(p_id uuid DEFAULT NULL, p_name text DEFAULT NULL, p_start_date date DEFAULT NULL, p_end_date date DEFAULT NULL, p_active boolean DEFAULT false)
-RETURNS uuid LANGUAGE plpgsql SECURITY DEFINER SET search_path = public AS $$
+CREATE OR REPLACE FUNCTION private.save_training_cycle(p_id uuid DEFAULT NULL, p_name text DEFAULT NULL, p_start_date date DEFAULT NULL, p_end_date date DEFAULT NULL, p_active boolean DEFAULT false)
+RETURNS uuid LANGUAGE plpgsql SECURITY DEFINER SET search_path = public, pg_temp AS $$
 DECLARE v_id uuid;
 BEGIN
   IF auth.uid() IS NULL OR NOT (public.has_role(auth.uid(),'admin') OR public.has_role(auth.uid(),'manager')) THEN RAISE EXCEPTION 'Acesso negado' USING ERRCODE='42501'; END IF;
@@ -301,11 +349,9 @@ BEGIN
   RETURN v_id;
 END;
 $$;
-REVOKE ALL ON FUNCTION public.save_training_cycle(uuid,text,date,date,boolean) FROM PUBLIC, anon;
-GRANT EXECUTE ON FUNCTION public.save_training_cycle(uuid,text,date,date,boolean) TO authenticated, service_role;
 
-CREATE OR REPLACE FUNCTION public.save_training_assignment(p_cycle_id uuid, p_row jsonb)
-RETURNS uuid LANGUAGE plpgsql SECURITY DEFINER SET search_path = public AS $$
+CREATE OR REPLACE FUNCTION private.save_training_assignment(p_cycle_id uuid, p_row jsonb)
+RETURNS uuid LANGUAGE plpgsql SECURITY DEFINER SET search_path = public, pg_temp AS $$
 DECLARE
   v_name text := NULLIF(btrim(COALESCE(p_row->>'name','')),''); v_hours numeric := NULLIF(p_row->>'hours','')::numeric;
   v_mandatory boolean := COALESCE((p_row->>'mandatory')::boolean,true); v_counts boolean := COALESCE((p_row->>'counts_for_goal')::boolean,true);
@@ -314,6 +360,7 @@ DECLARE
 BEGIN
   IF auth.uid() IS NULL OR NOT (public.has_role(auth.uid(),'admin') OR public.has_role(auth.uid(),'manager')) THEN RAISE EXCEPTION 'Acesso negado' USING ERRCODE='42501'; END IF;
   IF NOT EXISTS(SELECT 1 FROM public.training_cycles WHERE id=p_cycle_id) THEN RAISE EXCEPTION 'Ciclo não encontrado'; END IF;
+  IF private.training_cycle_closed(p_cycle_id) THEN RAISE EXCEPTION 'Ciclo encerrado: metas e cargas horárias não podem ser alteradas' USING ERRCODE='42501'; END IF;
   IF v_name IS NULL OR v_hours IS NULL OR v_hours<=0 THEN RAISE EXCEPTION 'Nome e horas válidos são obrigatórios'; END IF;
   IF num_nonnulls(v_function,v_filial,v_user)<>1 THEN RAISE EXCEPTION 'Informe exatamente uma atribuição'; END IF;
   IF v_function IS NOT NULL AND v_function NOT IN ('televendas','consultor','consultor_tecnico','rac','cpa','csa','cep','supervisor','gerente','outra') THEN RAISE EXCEPTION 'Função operacional não reconhecida'; END IF;
@@ -325,44 +372,32 @@ BEGIN
   RETURN v_catalog;
 END;
 $$;
-REVOKE ALL ON FUNCTION public.save_training_assignment(uuid,jsonb) FROM PUBLIC, anon;
-GRANT EXECUTE ON FUNCTION public.save_training_assignment(uuid,jsonb) TO authenticated, service_role;
 
-CREATE OR REPLACE FUNCTION public.import_training_base(p_cycle_id uuid, p_file_name text, p_rows jsonb)
-RETURNS jsonb LANGUAGE plpgsql SECURITY DEFINER SET search_path = public AS $$
+CREATE OR REPLACE FUNCTION private.import_training_base(p_cycle_id uuid, p_file_name text, p_rows jsonb)
+RETURNS jsonb LANGUAGE plpgsql SECURITY DEFINER SET search_path = public, pg_temp AS $$
 DECLARE v_batch uuid; v_row jsonb; v_count integer:=0; v_assignments integer:=0;
 BEGIN
   IF auth.uid() IS NULL OR NOT (public.has_role(auth.uid(),'admin') OR public.has_role(auth.uid(),'manager')) THEN RAISE EXCEPTION 'Acesso negado' USING ERRCODE='42501'; END IF;
+  IF private.training_cycle_closed(p_cycle_id) THEN RAISE EXCEPTION 'Ciclo encerrado: metas e cargas horárias não podem ser alteradas' USING ERRCODE='42501'; END IF;
   IF jsonb_typeof(p_rows)<>'array' OR jsonb_array_length(p_rows)=0 THEN RAISE EXCEPTION 'A planilha não possui linhas válidas'; END IF;
   INSERT INTO public.training_import_batches(cycle_id,file_name,created_by) VALUES(p_cycle_id,left(COALESCE(p_file_name,'planilha.xlsx'),255),auth.uid()) RETURNING id INTO v_batch;
   FOR v_row IN SELECT value FROM jsonb_array_elements(p_rows) LOOP
-    PERFORM public.save_training_assignment(p_cycle_id,v_row); v_count:=v_count+1;
+    PERFORM private.save_training_assignment(p_cycle_id,v_row); v_count:=v_count+1;
   END LOOP;
   SELECT COUNT(*) INTO v_assignments FROM public.training_assignments WHERE cycle_id=p_cycle_id;
   UPDATE public.training_import_batches SET imported_rows=v_count,assignments_count=v_assignments WHERE id=v_batch;
   RETURN jsonb_build_object('batch_id',v_batch,'imported_rows',v_count,'assignments',v_assignments);
 END;
 $$;
-REVOKE ALL ON FUNCTION public.import_training_base(uuid,text,jsonb) FROM PUBLIC, anon;
-GRANT EXECUTE ON FUNCTION public.import_training_base(uuid,text,jsonb) TO authenticated, service_role;
 
-CREATE OR REPLACE FUNCTION public.get_trainings_stats(p_start_date date DEFAULT NULL, p_end_date date DEFAULT NULL, p_user_id uuid DEFAULT NULL, p_filial_id uuid DEFAULT NULL, p_status text DEFAULT NULL)
-RETURNS jsonb LANGUAGE sql STABLE SET search_path = public AS $$
-  WITH filtered AS (SELECT t.status,t.hours,t.user_id FROM public.trainings t WHERE t.archived_at IS NULL AND (p_start_date IS NULL OR t.training_date>=p_start_date) AND (p_end_date IS NULL OR t.training_date<=p_end_date) AND (p_user_id IS NULL OR t.user_id=p_user_id) AND (p_filial_id IS NULL OR t.filial_id=p_filial_id) AND (p_status IS NULL OR t.status=p_status))
-  SELECT jsonb_build_object('scheduled_count',COUNT(*),'done_count',COUNT(*) FILTER(WHERE status='realizado'),'pending_count',COUNT(*) FILTER(WHERE status='pendente'),'not_done_count',COUNT(*) FILTER(WHERE status='nao_realizado'),'scheduled_hours',COALESCE(SUM(hours),0),'done_hours',COALESCE(SUM(hours) FILTER(WHERE status='realizado'),0),'pending_hours',COALESCE(SUM(hours) FILTER(WHERE status='pendente'),0),'trained_users',COUNT(DISTINCT user_id) FILTER(WHERE status='realizado'),'execution_rate',CASE WHEN COUNT(*)=0 THEN 0 ELSE ROUND((COUNT(*) FILTER(WHERE status='realizado'))::numeric*100/COUNT(*),1) END) FROM filtered;
-$$;
-
--- Arquivamento sem alterar status, datas, horas ou qualquer outro dado histórico.
-UPDATE public.trainings SET archived_at=now() WHERE archived_at IS NULL;
-UPDATE public.training_catalog SET archived_at=now() WHERE archived_at IS NULL;
-
-CREATE OR REPLACE FUNCTION public.get_my_day_team_summary(p_filial_id uuid DEFAULT NULL, p_role text DEFAULT NULL, p_user_id uuid DEFAULT NULL)
-RETURNS jsonb LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path = public AS $$
+CREATE OR REPLACE FUNCTION private.get_my_day_team_summary(p_filial_id uuid DEFAULT NULL, p_role text DEFAULT NULL, p_user_id uuid DEFAULT NULL)
+RETURNS jsonb LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path = public, pg_temp AS $$
 DECLARE
   s record; v_today date:=(now() AT TIME ZONE 'America/Sao_Paulo')::date; v_week_start date; v_week_end date; v_is_weekend boolean;
   v_month_start date; v_month_end date; v_win_start date; v_win_end date; v_elapsed_wd integer; v_elapsed_all integer; v_total_wd integer; v_total_all integer;
   v_filial uuid:=p_filial_id; v_filiais uuid[]; v_role text:=NULLIF(btrim(COALESCE(p_role,'')),''); v_rows jsonb; v_kpi jsonb;
 BEGIN
+  IF auth.uid() IS NULL THEN RAISE EXCEPTION 'Acesso negado: usuário não autenticado' USING ERRCODE = '42501'; END IF;
   SELECT user_id, role, filial_id, scope INTO s FROM public.my_day_scope() LIMIT 1;
   IF s.scope='self' THEN RAISE EXCEPTION 'Acesso negado: sem permissão para visão de equipe' USING ERRCODE='42501'; END IF;
   IF s.scope='global' THEN v_filiais:=CASE WHEN p_filial_id IS NULL THEN NULL ELSE ARRAY[p_filial_id] END;
@@ -372,7 +407,7 @@ BEGIN
   SELECT count(*) FILTER(WHERE EXTRACT(ISODOW FROM d)::int<=5)::int,count(*)::int INTO v_elapsed_wd,v_elapsed_all FROM generate_series(v_win_start::timestamp,v_today::timestamp,interval '1 day') d;
   SELECT count(*) FILTER(WHERE EXTRACT(ISODOW FROM d)::int<=5)::int,count(*)::int INTO v_total_wd,v_total_all FROM generate_series(v_win_start::timestamp,v_win_end::timestamp,interval '1 day') d;
   WITH membros AS (
-    SELECT p.user_id,p.name,p.filial_id,fi.nome AS filial_nome,p.role::text AS operational_role,public.my_day_role_of(p.user_id) AS role FROM public.profiles p LEFT JOIN public.filiais fi ON fi.id=p.filial_id
+    SELECT p.user_id,p.name,p.filial_id,fi.nome AS filial_nome,private.my_day_operational_function(p.user_id) AS operational_role,public.my_day_role_of(p.user_id) AS role FROM public.profiles p LEFT JOIN public.filiais fi ON fi.id=p.filial_id
     WHERE p.approval_status='approved' AND p.employment_status='active' AND (v_filiais IS NULL OR p.filial_id=ANY(v_filiais)) AND (p_user_id IS NULL OR p.user_id=p_user_id) AND p.user_id<>s.user_id
       AND NOT EXISTS(SELECT 1 FROM public.user_account_links l WHERE l.alias_user_id=p.user_id) AND public.my_day_role_of(p.user_id) IN('supervisor','sales_consultant','consultant','technical_consultant','rac','cpa','csa')
   ), filtrados AS (SELECT user_id, name, filial_id, filial_nome, operational_role, role FROM membros WHERE v_role IS NULL OR role=v_role), metas AS (
@@ -396,20 +431,90 @@ BEGIN
       (SELECT count(*)::int FROM public.visit_schedules vs WHERE public.resolve_primary_user_id(vs.seller_id)=m.user_id AND vs.status='planejado' AND vs.planned_date<v_today) AS visitas_atrasadas,
       (SELECT count(*)::int FROM public.task_followups f2 WHERE public.resolve_primary_user_id(f2.responsible_user_id)=m.user_id AND f2.followup_status='pendente' AND f2.next_return_date IS NOT NULL AND f2.next_return_date<v_today) AS retornos_atrasados,
       (SELECT count(*)::int FROM public.task_followups f2 WHERE public.resolve_primary_user_id(f2.responsible_user_id)=m.user_id AND f2.followup_status='pendente' AND f2.next_return_date=v_today) AS retornos_hoje,
-      (SELECT count(*)::int FROM public.trainings tr WHERE public.resolve_primary_user_id(tr.user_id)=m.user_id AND tr.status='pendente' AND tr.archived_at IS NULL AND tr.training_date<=v_today) AS treinamentos_pendentes,
       (SELECT count(*)::int FROM public.tasks t WHERE public.resolve_primary_user_id(t.created_by)=m.user_id AND t.next_action_date IS NOT NULL AND COALESCE(t.status,'pending') NOT IN('closed','completed') AND t.next_action_date<v_today) AS acoes_atrasadas,
       (SELECT count(*)::int FROM public.tasks t WHERE public.resolve_primary_user_id(t.created_by)=m.user_id AND t.next_action_date IS NOT NULL AND COALESCE(t.status,'pending') NOT IN('closed','completed') AND t.next_action_date=v_today) AS acoes_hoje
     FROM metas m
-  ), enriched AS (SELECT a.*,public.my_day_training_progress(a.user_id) AS training FROM agg a)
+  ), enriched AS (
+    SELECT a.*, private.my_day_training_progress(a.user_id) AS training FROM agg a
+  ), final AS (
+    -- Só treinamentos efetivamente atrasados compõem as pendências operacionais.
+    SELECT e.*, COALESCE((e.training->>'overdue_count')::int,0) AS treinamentos_atrasados,
+      COALESCE((e.training->>'pending_count')::int,0) AS treinamentos_obrigatorios_pendentes
+    FROM enriched e
+  )
   SELECT COALESCE(jsonb_agg(jsonb_build_object(
     'user_id',user_id,'name',name,'role',role,'operational_role',operational_role,'filial_id',filial_id,'filial_nome',filial_nome,'visitas_realizado',visitas_realizado,'visitas_meta',meta_visitas_hoje_base,'ligacoes_realizado',ligacoes_realizado,'ligacoes_meta',meta_ligacoes_hoje_base,
     'visitas_hoje',visitas_hoje,'visitas_meta_hoje',meta_visitas_hoje,'ligacoes_hoje',ligacoes_hoje,'ligacoes_meta_hoje',meta_ligacoes_hoje,'visitas_semana',visitas_semana,'visitas_meta_semana',meta_visitas_semana,'visitas_meta_semana_total',meta_visitas_semana_total,'ligacoes_semana',ligacoes_semana,'ligacoes_meta_semana',meta_ligacoes_semana,
     'visitas_pendencia_semana',CASE WHEN meta_visitas_semana IS NULL THEN NULL ELSE GREATEST(meta_visitas_semana-visitas_semana,0) END,'ligacoes_pendencia_semana',CASE WHEN meta_ligacoes_semana IS NULL THEN NULL ELSE GREATEST(meta_ligacoes_semana-ligacoes_semana,0) END,
-    'visitas_atrasadas',visitas_atrasadas,'retornos_atrasados',retornos_atrasados,'retornos_hoje',retornos_hoje,'treinamentos_pendentes',treinamentos_pendentes,'acoes_atrasadas',acoes_atrasadas,'acoes_hoje',acoes_hoje,'training_progress',training,
-    'total_pendencias',visitas_atrasadas+retornos_atrasados+treinamentos_pendentes+acoes_atrasadas,'meta_atingida',CASE WHEN meta_visitas_hoje_base IS NULL AND meta_ligacoes_hoje_base IS NULL THEN NULL ELSE COALESCE(visitas_realizado>=meta_visitas_hoje_base,true) AND COALESCE(ligacoes_realizado>=meta_ligacoes_hoje_base,true) END
-  ) ORDER BY name),'[]'::jsonb),jsonb_build_object('colaboradores',count(*),'com_pendencias',count(*) FILTER(WHERE visitas_atrasadas+retornos_atrasados+treinamentos_pendentes+acoes_atrasadas>0),'meta_nao_atingida',count(*) FILTER(WHERE(meta_visitas_hoje_base IS NOT NULL AND visitas_realizado<meta_visitas_hoje_base)OR(meta_ligacoes_hoje_base IS NOT NULL AND ligacoes_realizado<meta_ligacoes_hoje_base)),'visitas_atrasadas',COALESCE(sum(visitas_atrasadas),0),'retornos_atrasados',COALESCE(sum(retornos_atrasados),0),'treinamentos_pendentes',COALESCE(sum(treinamentos_pendentes),0),'acoes_atrasadas',COALESCE(sum(acoes_atrasadas),0),'visitas_pendencia_semana',COALESCE(sum(GREATEST(COALESCE(meta_visitas_semana,0)-visitas_semana,0)),0),'ligacoes_pendencia_semana',COALESCE(sum(GREATEST(COALESCE(meta_ligacoes_semana,0)-ligacoes_semana,0)),0)) INTO v_rows,v_kpi FROM enriched;
+    'visitas_atrasadas',visitas_atrasadas,'retornos_atrasados',retornos_atrasados,'retornos_hoje',retornos_hoje,
+    'treinamentos_pendentes',treinamentos_atrasados,'treinamentos_atrasados',treinamentos_atrasados,'treinamentos_obrigatorios_pendentes',treinamentos_obrigatorios_pendentes,
+    'acoes_atrasadas',acoes_atrasadas,'acoes_hoje',acoes_hoje,'training_progress',training,
+    'total_pendencias',visitas_atrasadas+retornos_atrasados+treinamentos_atrasados+acoes_atrasadas,'meta_atingida',CASE WHEN meta_visitas_hoje_base IS NULL AND meta_ligacoes_hoje_base IS NULL THEN NULL ELSE COALESCE(visitas_realizado>=meta_visitas_hoje_base,true) AND COALESCE(ligacoes_realizado>=meta_ligacoes_hoje_base,true) END
+  ) ORDER BY name),'[]'::jsonb),jsonb_build_object('colaboradores',count(*),'com_pendencias',count(*) FILTER(WHERE visitas_atrasadas+retornos_atrasados+treinamentos_atrasados+acoes_atrasadas>0),'meta_nao_atingida',count(*) FILTER(WHERE(meta_visitas_hoje_base IS NOT NULL AND visitas_realizado<meta_visitas_hoje_base)OR(meta_ligacoes_hoje_base IS NOT NULL AND ligacoes_realizado<meta_ligacoes_hoje_base)),'visitas_atrasadas',COALESCE(sum(visitas_atrasadas),0),'retornos_atrasados',COALESCE(sum(retornos_atrasados),0),'treinamentos_pendentes',COALESCE(sum(treinamentos_atrasados),0),'treinamentos_atrasados',COALESCE(sum(treinamentos_atrasados),0),'treinamentos_obrigatorios_pendentes',COALESCE(sum(treinamentos_obrigatorios_pendentes),0),'acoes_atrasadas',COALESCE(sum(acoes_atrasadas),0),'visitas_pendencia_semana',COALESCE(sum(GREATEST(COALESCE(meta_visitas_semana,0)-visitas_semana,0)),0),'ligacoes_pendencia_semana',COALESCE(sum(GREATEST(COALESCE(meta_ligacoes_semana,0)-ligacoes_semana,0)),0)) INTO v_rows,v_kpi FROM final;
   RETURN jsonb_build_object('scope',s.scope,'viewer',jsonb_build_object('user_id',s.user_id,'role',s.role,'filial_id',s.filial_id),'today',v_today,'week_start',v_week_start,'week_end',v_week_end,'is_weekend',v_is_weekend,'week_window',jsonb_build_object('start',v_win_start,'end',v_win_end,'elapsed_days',v_elapsed_all,'elapsed_weekdays',v_elapsed_wd,'total_days',v_total_all,'total_weekdays',v_total_wd),'filters',jsonb_build_object('filial_id',v_filial,'role',v_role,'user_id',p_user_id),'kpis',v_kpi,'rows',v_rows);
 END;
 $$;
+
+
+CREATE OR REPLACE FUNCTION public.get_trainings_stats(p_start_date date DEFAULT NULL, p_end_date date DEFAULT NULL, p_user_id uuid DEFAULT NULL, p_filial_id uuid DEFAULT NULL, p_status text DEFAULT NULL)
+RETURNS jsonb LANGUAGE sql STABLE SET search_path = public AS $$
+  WITH filtered AS (SELECT t.status,t.hours,t.user_id FROM public.trainings t WHERE t.archived_at IS NULL AND (p_start_date IS NULL OR t.training_date>=p_start_date) AND (p_end_date IS NULL OR t.training_date<=p_end_date) AND (p_user_id IS NULL OR t.user_id=p_user_id) AND (p_filial_id IS NULL OR t.filial_id=p_filial_id) AND (p_status IS NULL OR t.status=p_status))
+  SELECT jsonb_build_object('scheduled_count',COUNT(*),'done_count',COUNT(*) FILTER(WHERE status='realizado'),'pending_count',COUNT(*) FILTER(WHERE status='pendente'),'not_done_count',COUNT(*) FILTER(WHERE status='nao_realizado'),'scheduled_hours',COALESCE(SUM(hours),0),'done_hours',COALESCE(SUM(hours) FILTER(WHERE status='realizado'),0),'pending_hours',COALESCE(SUM(hours) FILTER(WHERE status='pendente'),0),'trained_users',COUNT(DISTINCT user_id) FILTER(WHERE status='realizado'),'execution_rate',CASE WHEN COUNT(*)=0 THEN 0 ELSE ROUND((COUNT(*) FILTER(WHERE status='realizado'))::numeric*100/COUNT(*),1) END) FROM filtered;
+$$;
+
+
+-- Arquivamento sem alterar status, datas, horas ou qualquer outro dado histórico.
+-- Os gatilhos de snapshot/updated_at são suspensos só nesta transação para não regravar
+-- user_name, filial_id, created_by nem updated_at dos registros históricos.
+ALTER TABLE public.trainings DISABLE TRIGGER trg_trainings_enforce_snapshot;
+ALTER TABLE public.training_catalog DISABLE TRIGGER trg_training_catalog_updated_at;
+UPDATE public.trainings SET archived_at=now() WHERE archived_at IS NULL;
+UPDATE public.training_catalog SET archived_at=now() WHERE archived_at IS NULL;
+ALTER TABLE public.trainings ENABLE TRIGGER trg_trainings_enforce_snapshot;
+ALTER TABLE public.training_catalog ENABLE TRIGGER trg_training_catalog_updated_at;
+
+
+-- Grants: implementações privadas só via interfaces públicas autenticadas.
+REVOKE ALL ON FUNCTION private.get_my_day_training_progress(uuid,uuid) FROM PUBLIC, anon;
+REVOKE ALL ON FUNCTION private.get_my_day_summary() FROM PUBLIC, anon;
+REVOKE ALL ON FUNCTION private.get_my_day_user_summary(uuid,uuid) FROM PUBLIC, anon;
+REVOKE ALL ON FUNCTION private.get_my_day_team_summary(uuid,text,uuid) FROM PUBLIC, anon;
+REVOKE ALL ON FUNCTION private.save_training_cycle(uuid,text,date,date,boolean) FROM PUBLIC, anon;
+REVOKE ALL ON FUNCTION private.save_training_assignment(uuid,jsonb) FROM PUBLIC, anon;
+REVOKE ALL ON FUNCTION private.import_training_base(uuid,text,jsonb) FROM PUBLIC, anon;
+GRANT EXECUTE ON FUNCTION private.get_my_day_training_progress(uuid,uuid) TO authenticated, service_role;
+GRANT EXECUTE ON FUNCTION private.get_my_day_summary() TO authenticated, service_role;
+GRANT EXECUTE ON FUNCTION private.get_my_day_user_summary(uuid,uuid) TO authenticated, service_role;
+GRANT EXECUTE ON FUNCTION private.get_my_day_team_summary(uuid,text,uuid) TO authenticated, service_role;
+GRANT EXECUTE ON FUNCTION private.save_training_cycle(uuid,text,date,date,boolean) TO authenticated, service_role;
+GRANT EXECUTE ON FUNCTION private.save_training_assignment(uuid,jsonb) TO authenticated, service_role;
+GRANT EXECUTE ON FUNCTION private.import_training_base(uuid,text,jsonb) TO authenticated, service_role;
+
+CREATE OR REPLACE FUNCTION public.get_my_day_training_progress(p_user_id uuid DEFAULT NULL, p_filial_id uuid DEFAULT NULL)
+RETURNS jsonb LANGUAGE sql STABLE SECURITY INVOKER SET search_path = public, pg_temp AS $$ SELECT private.get_my_day_training_progress(p_user_id, p_filial_id); $$;
+CREATE OR REPLACE FUNCTION public.get_my_day_summary()
+RETURNS jsonb LANGUAGE sql STABLE SECURITY INVOKER SET search_path = public, pg_temp AS $$ SELECT private.get_my_day_summary(); $$;
+CREATE OR REPLACE FUNCTION public.get_my_day_user_summary(p_user_id uuid, p_filial_id uuid DEFAULT NULL)
+RETURNS jsonb LANGUAGE sql STABLE SECURITY INVOKER SET search_path = public, pg_temp AS $$ SELECT private.get_my_day_user_summary(p_user_id, p_filial_id); $$;
+CREATE OR REPLACE FUNCTION public.get_my_day_team_summary(p_filial_id uuid DEFAULT NULL, p_role text DEFAULT NULL, p_user_id uuid DEFAULT NULL)
+RETURNS jsonb LANGUAGE sql STABLE SECURITY INVOKER SET search_path = public, pg_temp AS $$ SELECT private.get_my_day_team_summary(p_filial_id, p_role, p_user_id); $$;
+CREATE OR REPLACE FUNCTION public.save_training_cycle(p_id uuid DEFAULT NULL, p_name text DEFAULT NULL, p_start_date date DEFAULT NULL, p_end_date date DEFAULT NULL, p_active boolean DEFAULT false)
+RETURNS uuid LANGUAGE sql SECURITY INVOKER SET search_path = public, pg_temp AS $$ SELECT private.save_training_cycle(p_id, p_name, p_start_date, p_end_date, p_active); $$;
+CREATE OR REPLACE FUNCTION public.save_training_assignment(p_cycle_id uuid, p_row jsonb)
+RETURNS uuid LANGUAGE sql SECURITY INVOKER SET search_path = public, pg_temp AS $$ SELECT private.save_training_assignment(p_cycle_id, p_row); $$;
+CREATE OR REPLACE FUNCTION public.import_training_base(p_cycle_id uuid, p_file_name text, p_rows jsonb)
+RETURNS jsonb LANGUAGE sql SECURITY INVOKER SET search_path = public, pg_temp AS $$ SELECT private.import_training_base(p_cycle_id, p_file_name, p_rows); $$;
+REVOKE ALL ON FUNCTION public.get_my_day_training_progress(uuid,uuid) FROM PUBLIC, anon;
+REVOKE ALL ON FUNCTION public.get_my_day_summary() FROM PUBLIC, anon;
+REVOKE ALL ON FUNCTION public.get_my_day_user_summary(uuid,uuid) FROM PUBLIC, anon;
 REVOKE ALL ON FUNCTION public.get_my_day_team_summary(uuid,text,uuid) FROM PUBLIC, anon;
+REVOKE ALL ON FUNCTION public.save_training_cycle(uuid,text,date,date,boolean) FROM PUBLIC, anon;
+REVOKE ALL ON FUNCTION public.save_training_assignment(uuid,jsonb) FROM PUBLIC, anon;
+REVOKE ALL ON FUNCTION public.import_training_base(uuid,text,jsonb) FROM PUBLIC, anon;
+GRANT EXECUTE ON FUNCTION public.get_my_day_training_progress(uuid,uuid) TO authenticated, service_role;
+GRANT EXECUTE ON FUNCTION public.get_my_day_summary() TO authenticated, service_role;
+GRANT EXECUTE ON FUNCTION public.get_my_day_user_summary(uuid,uuid) TO authenticated, service_role;
 GRANT EXECUTE ON FUNCTION public.get_my_day_team_summary(uuid,text,uuid) TO authenticated, service_role;
+GRANT EXECUTE ON FUNCTION public.save_training_cycle(uuid,text,date,date,boolean) TO authenticated, service_role;
+GRANT EXECUTE ON FUNCTION public.save_training_assignment(uuid,jsonb) TO authenticated, service_role;
+GRANT EXECUTE ON FUNCTION public.import_training_base(uuid,text,jsonb) TO authenticated, service_role;

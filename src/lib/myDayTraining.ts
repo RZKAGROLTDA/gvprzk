@@ -2,7 +2,7 @@ import { divisionalOfFilial, type CrmDivisional } from '@/lib/crmDivisional';
 import { sellerFunctionOf, SELLER_FUNCTION_LABELS, type SellerFunction } from '@/lib/crmSellerFunction';
 import type { MyDayTeamRow } from '@/lib/myDay';
 
-export type TrainingPaceStatus = 'sem_meta' | 'concluida' | 'adiantado' | 'no_ritmo' | 'abaixo';
+export type TrainingPaceStatus = 'sem_meta' | 'concluida' | 'meta_vencida' | 'adiantado' | 'no_ritmo' | 'abaixo';
 
 export interface MyDayPendingTraining {
   id: string;
@@ -69,6 +69,7 @@ export const trainingProgressOf = (row: Partial<MyDayTeamRow>): MyDayTrainingPro
 export const TRAINING_STATUS_LABELS: Record<TrainingPaceStatus, string> = {
   sem_meta: 'Meta ainda não definida',
   concluida: 'Meta concluída',
+  meta_vencida: 'Meta vencida',
   adiantado: 'Acima do ritmo esperado',
   no_ritmo: 'No ritmo esperado',
   abaixo: 'Abaixo do ritmo esperado',
@@ -82,7 +83,7 @@ export const teamPendingTotal = (row: MyDayTeamRow): number =>
   Number(row.visitas_atrasadas || 0) +
   Number(row.retornos_atrasados || 0) +
   Number(row.acoes_atrasadas || 0) +
-  Number(row.training_progress?.pending_count ?? row.treinamentos_pendentes ?? 0) +
+  Number(row.training_progress?.overdue_count ?? row.treinamentos_pendentes ?? 0) +
   Number(row.visitas_pendencia_semana ?? 0) +
   Number(row.ligacoes_pendencia_semana ?? 0);
 
@@ -152,6 +153,16 @@ export function summarizeMyDayTeam(rows: MyDayTeamRow[]) {
     treinamentosAbaixo: rows.filter((row) => trainingProgressOf(row).below_expected).length,
     execucaoAnual: annualGoal > 0 ? Math.min(100, (realizedHours / annualGoal) * 100) : 0,
   };
+}
+
+/** Situação consolidada da equipe a partir das situações individuais já calculadas no servidor. */
+export function teamTrainingStatus(rows: MyDayTeamRow[]): TrainingPaceStatus {
+  const withGoal = rows.map(trainingProgressOf).filter((progress) => progress.total_hours > 0);
+  if (withGoal.length === 0) return 'sem_meta';
+  if (withGoal.every((progress) => progress.status === 'concluida')) return 'concluida';
+  if (withGoal.some((progress) => progress.status === 'meta_vencida')) return 'meta_vencida';
+  if (withGoal.some((progress) => progress.below_expected)) return 'abaixo';
+  return 'no_ritmo';
 }
 
 export type MyDayTeamMetrics = ReturnType<typeof summarizeMyDayTeam>;

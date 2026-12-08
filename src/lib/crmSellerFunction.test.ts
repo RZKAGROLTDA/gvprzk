@@ -14,3 +14,9 @@ describe('sellerFunctionOf', () => {
     expect(sellerFunctionOf(null, null)).toBe('outra');
   });
 });
+
+describe('função operacional já classificada pelo servidor', () => {
+  it('mantém Televendas por vínculo adicional mesmo com filial principal diferente', () => {
+    expect(sellerFunctionOf('televendas', 'Mineiros')).toBe('televendas');
+  });
+});

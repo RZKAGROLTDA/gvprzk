@@ -4,7 +4,7 @@ import { Skeleton } from '@/components/ui/skeleton';
 import { GraduationCap } from 'lucide-react';
 import { useAuth } from '@/hooks/useAuth';
 import { useMyDayTeamSummary, useMyDayTrainingProgress } from '@/hooks/useMyDay';
-import { emptyTrainingProgress, summarizeMyDayTeam } from '@/lib/myDayTraining';
+import { emptyTrainingProgress, summarizeMyDayTeam, teamTrainingStatus } from '@/lib/myDayTraining';
 import { TrainingProgressContent } from '@/components/myday/TrainingProgressContent';
 
 export const TrainingCrmProgress: React.FC<{ employeeId: string | null; filialId: string | null; canSelectEmployee: boolean }> = ({ employeeId, filialId, canSelectEmployee }) => {
@@ -28,7 +28,7 @@ export const TrainingCrmProgress: React.FC<{ employeeId: string | null; filialId
       pending_count: metrics.treinamentosPendentes, scheduled_count: metrics.treinamentosAgendados,
       unscheduled_count: metrics.treinamentosNaoAgendados, overdue_count: metrics.treinamentosAtrasados,
       below_expected: metrics.treinamentosAbaixo > 0,
-      status: metrics.treinamentosAbaixo > 0 ? 'abaixo' as const : teamRows.length ? 'no_ritmo' as const : 'sem_meta' as const,
+      status: teamTrainingStatus(teamRows),
     };
   }, [teamRows]);
   return <Card><CardHeader className="pb-2"><CardTitle className="flex items-center gap-2 text-base"><GraduationCap className="h-4 w-4 text-primary" /> Evolução da meta de treinamentos {individualId ? 'individual' : 'da equipe'}</CardTitle><p className="text-xs text-muted-foreground">Os mesmos cálculos alimentam o Meu Dia.</p></CardHeader><CardContent>{loading ? <Skeleton className="h-44 w-full" /> : failed ? <p className="text-sm text-destructive">Não foi possível carregar a evolução.</p> : <TrainingProgressContent progress={individualId ? individual.data ?? emptyTrainingProgress() : teamProgress} showList={false} />}</CardContent></Card>;

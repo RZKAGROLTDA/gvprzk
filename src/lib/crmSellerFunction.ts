@@ -15,7 +15,10 @@ const isTeleVendas = (nome?: string | null) =>
 
 export const sellerFunctionOf = (role: string | null | undefined, filialNome?: string | null): SellerFunction => {
   if (isTeleVendas(filialNome)) return 'televendas';
-  switch ((role ?? '').toLowerCase().trim()) {
+  const normalized = (role ?? '').toLowerCase().trim();
+  // O servidor já devolve a função operacional classificada (inclui vínculo adicional com Tele Vendas).
+  if (normalized in SELLER_FUNCTION_LABELS) return normalized as SellerFunction;
+  switch (normalized) {
     case 'consultant': case 'sales_consultant': return 'consultor';
     case 'technical_consultant': return 'consultor_tecnico';
     case 'rac': return 'rac';

@@ -5,6 +5,7 @@ import {
   sortMyDayTeamRows,
   summarizeMyDayTeam,
   teamPendingTotal,
+  teamTrainingStatus,
   type MyDayTrainingProgress,
 } from '@/lib/myDayTraining';
 
@@ -58,7 +59,7 @@ describe('Meu Dia — filtros comerciais da equipe', () => {
 
 describe('Meu Dia — consolidação sem duplicidade', () => {
   it('conta cada pendência uma única vez no total do colaborador', () => {
-    expect(teamPendingTotal(row({}))).toBe(13);
+    expect(teamPendingTotal(row({}))).toBe(11);
   });
 
   it('calcula a execução anual da equipe pelas horas realizadas e metas dos colaboradores', () => {
@@ -78,5 +79,24 @@ describe('Meu Dia — consolidação sem duplicidade', () => {
     ], 'treinamentos');
     expect(sorted.map((item) => item.user_id)).toEqual(['u1', 'u2']);
     expect(new Set(sorted.map((item) => item.user_id)).size).toBe(2);
+  });
+});
+
+describe('regras da nova estrutura de treinamentos', () => {
+  it('só treinamentos atrasados compõem as pendências operacionais', () => {
+    const base = row({ user_id: 'p', training_progress: progress({ pending_count: 9, overdue_count: 1 }) });
+    const semAtraso = row({ user_id: 'q', training_progress: progress({ pending_count: 9, overdue_count: 0 }) });
+    expect(teamPendingTotal(base) - teamPendingTotal(semAtraso)).toBe(1);
+  });
+
+  it('equipe sem meta atribuída mostra Meta ainda não definida', () => {
+    expect(teamTrainingStatus([row({ user_id: 'a', training_progress: progress({ total_hours: 0, status: 'sem_meta', below_expected: false }) })])).toBe('sem_meta');
+  });
+
+  it('meta vencida prevalece na equipe após o encerramento do ciclo', () => {
+    expect(teamTrainingStatus([
+      row({ user_id: 'a', training_progress: progress({ status: 'meta_vencida', below_expected: false }) }),
+      row({ user_id: 'b', training_progress: progress({ status: 'concluida', below_expected: false }) }),
+    ])).toBe('meta_vencida');
   });
 });
