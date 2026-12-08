@@ -3102,33 +3102,221 @@ export type Database = {
           },
         ]
       }
+      training_assignments: {
+        Row: {
+          created_at: string
+          cycle_id: string
+          filial_id: string | null
+          id: string
+          operational_function: string | null
+          training_catalog_id: string
+          updated_at: string
+          user_id: string | null
+        }
+        ComputedFields: never
+        Insert: {
+          created_at?: string
+          cycle_id: string
+          filial_id?: string | null
+          id?: string
+          operational_function?: string | null
+          training_catalog_id: string
+          updated_at?: string
+          user_id?: string | null
+        }
+        Update: {
+          created_at?: string
+          cycle_id?: string
+          filial_id?: string | null
+          id?: string
+          operational_function?: string | null
+          training_catalog_id?: string
+          updated_at?: string
+          user_id?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "training_assignments_cycle_id_fkey"
+            columns: ["cycle_id"]
+            isOneToOne: false
+            referencedRelation: "training_cycles"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "training_assignments_filial_id_fkey"
+            columns: ["filial_id"]
+            isOneToOne: false
+            referencedRelation: "filiais"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "training_assignments_training_catalog_id_fkey"
+            columns: ["training_catalog_id"]
+            isOneToOne: false
+            referencedRelation: "training_catalog"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "training_assignments_user_id_fkey"
+            columns: ["user_id"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["user_id"]
+          },
+        ]
+      }
       training_catalog: {
         Row: {
           active: boolean
+          archived_at: string | null
           counts_for_goal: boolean
           created_at: string
+          cycle_id: string | null
           default_hours: number
           id: string
+          mandatory: boolean
           name: string
           updated_at: string
         }
         ComputedFields: never
         Insert: {
           active?: boolean
+          archived_at?: string | null
           counts_for_goal?: boolean
           created_at?: string
+          cycle_id?: string | null
           default_hours: number
           id?: string
+          mandatory?: boolean
           name: string
           updated_at?: string
         }
         Update: {
           active?: boolean
+          archived_at?: string | null
           counts_for_goal?: boolean
           created_at?: string
+          cycle_id?: string | null
           default_hours?: number
           id?: string
+          mandatory?: boolean
           name?: string
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "training_catalog_cycle_id_fkey"
+            columns: ["cycle_id"]
+            isOneToOne: false
+            referencedRelation: "training_cycles"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      training_catalog_legacy_backup_20261208: {
+        Row: {
+          active: boolean | null
+          counts_for_goal: boolean | null
+          created_at: string | null
+          default_hours: number | null
+          id: string | null
+          name: string | null
+          updated_at: string | null
+        }
+        ComputedFields: never
+        Insert: {
+          active?: boolean | null
+          counts_for_goal?: boolean | null
+          created_at?: string | null
+          default_hours?: number | null
+          id?: string | null
+          name?: string | null
+          updated_at?: string | null
+        }
+        Update: {
+          active?: boolean | null
+          counts_for_goal?: boolean | null
+          created_at?: string | null
+          default_hours?: number | null
+          id?: string | null
+          name?: string | null
+          updated_at?: string | null
+        }
+        Relationships: []
+      }
+      training_cycle_frozen_goals: {
+        Row: {
+          cycle_id: string
+          frozen_at: string
+          hours: number
+          name: string
+          training_catalog_id: string
+          user_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          cycle_id: string
+          frozen_at?: string
+          hours: number
+          name: string
+          training_catalog_id: string
+          user_id: string
+        }
+        Update: {
+          cycle_id?: string
+          frozen_at?: string
+          hours?: number
+          name?: string
+          training_catalog_id?: string
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "training_cycle_frozen_goals_cycle_id_fkey"
+            columns: ["cycle_id"]
+            isOneToOne: false
+            referencedRelation: "training_cycles"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "training_cycle_frozen_goals_training_catalog_id_fkey"
+            columns: ["training_catalog_id"]
+            isOneToOne: false
+            referencedRelation: "training_catalog"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      training_cycles: {
+        Row: {
+          active: boolean
+          created_at: string
+          end_date: string
+          frozen_at: string | null
+          id: string
+          name: string
+          start_date: string
+          updated_at: string
+        }
+        ComputedFields: never
+        Insert: {
+          active?: boolean
+          created_at?: string
+          end_date: string
+          frozen_at?: string | null
+          id?: string
+          name: string
+          start_date: string
+          updated_at?: string
+        }
+        Update: {
+          active?: boolean
+          created_at?: string
+          end_date?: string
+          frozen_at?: string | null
+          id?: string
+          name?: string
+          start_date?: string
           updated_at?: string
         }
         Relationships: []
@@ -3155,8 +3343,48 @@ export type Database = {
         }
         Relationships: []
       }
+      training_import_batches: {
+        Row: {
+          assignments_count: number
+          created_at: string
+          created_by: string
+          cycle_id: string
+          file_name: string
+          id: string
+          imported_rows: number
+        }
+        ComputedFields: never
+        Insert: {
+          assignments_count?: number
+          created_at?: string
+          created_by: string
+          cycle_id: string
+          file_name: string
+          id?: string
+          imported_rows?: number
+        }
+        Update: {
+          assignments_count?: number
+          created_at?: string
+          created_by?: string
+          cycle_id?: string
+          file_name?: string
+          id?: string
+          imported_rows?: number
+        }
+        Relationships: [
+          {
+            foreignKeyName: "training_import_batches_cycle_id_fkey"
+            columns: ["cycle_id"]
+            isOneToOne: false
+            referencedRelation: "training_cycles"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       trainings: {
         Row: {
+          archived_at: string | null
           created_at: string
           created_by: string
           filial_id: string | null
@@ -3173,6 +3401,7 @@ export type Database = {
         }
         ComputedFields: never
         Insert: {
+          archived_at?: string | null
           created_at?: string
           created_by: string
           filial_id?: string | null
@@ -3188,6 +3417,7 @@ export type Database = {
           user_name: string
         }
         Update: {
+          archived_at?: string | null
           created_at?: string
           created_by?: string
           filial_id?: string | null
@@ -3211,6 +3441,55 @@ export type Database = {
             referencedColumns: ["id"]
           },
         ]
+      }
+      trainings_legacy_backup_20261208: {
+        Row: {
+          created_at: string | null
+          created_by: string | null
+          filial_id: string | null
+          hours: number | null
+          id: string | null
+          name: string | null
+          status: string | null
+          training_catalog_id: string | null
+          training_date: string | null
+          training_time: string | null
+          updated_at: string | null
+          user_id: string | null
+          user_name: string | null
+        }
+        ComputedFields: never
+        Insert: {
+          created_at?: string | null
+          created_by?: string | null
+          filial_id?: string | null
+          hours?: number | null
+          id?: string | null
+          name?: string | null
+          status?: string | null
+          training_catalog_id?: string | null
+          training_date?: string | null
+          training_time?: string | null
+          updated_at?: string | null
+          user_id?: string | null
+          user_name?: string | null
+        }
+        Update: {
+          created_at?: string | null
+          created_by?: string | null
+          filial_id?: string | null
+          hours?: number | null
+          id?: string | null
+          name?: string | null
+          status?: string | null
+          training_catalog_id?: string | null
+          training_date?: string | null
+          training_time?: string | null
+          updated_at?: string | null
+          user_id?: string | null
+          user_name?: string | null
+        }
+        Relationships: []
       }
       user_account_links: {
         Row: {
@@ -4587,6 +4866,10 @@ export type Database = {
         Args: { p_filial_id?: string; p_role?: string; p_user_id?: string }
         Returns: Json
       }
+      get_my_day_training_progress: {
+        Args: { p_filial_id?: string; p_user_id?: string }
+        Returns: Json
+      }
       get_my_day_user_details: {
         Args: {
           p_block: string
@@ -5491,6 +5774,10 @@ export type Database = {
         }
         Returns: boolean
       }
+      import_training_base: {
+        Args: { p_cycle_id: string; p_file_name: string; p_rows: Json }
+        Returns: Json
+      }
       internal_cleanup_security_logs_cron: {
         Args: Record<PropertyKey, never>
         Returns: number
@@ -5958,6 +6245,20 @@ export type Database = {
         }
       }
       resolve_primary_user_id: { Args: { p_user_id: string }; Returns: string }
+      save_training_assignment: {
+        Args: { p_cycle_id: string; p_row: Json }
+        Returns: string
+      }
+      save_training_cycle: {
+        Args: {
+          p_active?: boolean
+          p_end_date?: string
+          p_id?: string
+          p_name?: string
+          p_start_date?: string
+        }
+        Returns: string
+      }
       search_client_equipment: {
         Args: {
           p_client_code?: string
