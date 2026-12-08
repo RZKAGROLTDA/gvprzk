@@ -30,3 +30,6 @@
 - [x] Critério de realizadas: somente concluídas, em todas as contagens de realizadas (pendências preservadas)
 - [x] Migração atômica executada com validação real (equipe, Minha visão, 3 períodos, RAC/CSA/CPA/Consultor/Televendas)
 - [ ] Conferência visual com login real — indisponível no Supabase externo
+- [x] Resumo comercial padronizado (pré-visualização, PDF, WhatsApp, copiar) no Meu Dia
+- [ ] E-mails automáticos — aguardando escolha do serviço de envio (Resend, SMTP corporativo ou depois)
+- [ ] Central de notificações (sino) e tela Notificações na administração

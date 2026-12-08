@@ -1,0 +1,44 @@
+import { useQuery } from '@tanstack/react-query';
+import { supabase } from '@/integrations/supabase/client';
+import { resultsFromFunnel, sumResults, type CommercialResults } from '@/lib/commercialReport';
+
+/**
+ * Resultados do CRM pela fonte oficial (get_funnel_metrics_v2), que aplica
+ * no servidor o escopo e as permissões do usuário. Sem recorte → uma consulta;
+ * com colaboradores ou filiais selecionados → consultas disjuntas somadas.
+ */
+export interface ReportResultsScope { start: string; end: string; userIds: string[] | null; filialIds: string[] | null }
+
+const call = async (scope: ReportResultsScope, filial: string | null, user: string | null) => {
+  const { data, error } = await supabase.rpc('get_funnel_metrics_v2', {
+    p_start_date: scope.start, p_end_date: scope.end, p_filial_id: filial, p_responsible_user_id: user,
+  } as never);
+  if (error) throw error;
+  return (data ?? {}) as Record<string, any>;
+};
+
+async function inBatches<T, R>(items: T[], size: number, fn: (item: T) => Promise<R>): Promise<R[]> {
+  const out: R[] = [];
+  for (let i = 0; i < items.length; i += size) out.push(...await Promise.all(items.slice(i, i + size).map(fn)));
+  return out;
+}
+
+export const useCommercialReportResults = (scope: ReportResultsScope | null, enabled: boolean) => useQuery({
+  queryKey: ['commercial-report-results', scope],
+  queryFn: async (): Promise<CommercialResults> => {
+    const s = scope!;
+    if (s.userIds) {
+      if (s.userIds.length === 1) return resultsFromFunnel(await call(s, null, s.userIds[0]));
+      return sumResults(await inBatches(s.userIds, 6, (id) => call(s, null, id)));
+    }
+    if (s.filialIds && s.filialIds.length > 0) {
+      if (s.filialIds.length === 1) return resultsFromFunnel(await call(s, s.filialIds[0], null));
+      return sumResults(await inBatches(s.filialIds, 6, (id) => call(s, id, null)));
+    }
+    return resultsFromFunnel(await call(s, null, null));
+  },
+  enabled: enabled && !!scope,
+  staleTime: 5 * 60 * 1000,
+  gcTime: 15 * 60 * 1000,
+  refetchOnWindowFocus: false,
+});

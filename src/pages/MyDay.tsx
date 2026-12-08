@@ -32,6 +32,7 @@ import { parseLocalDate } from '@/lib/utils';
 import { useActiveFilialFilter } from '@/hooks/useActiveFilialFilter';
 import { CommercialHeadline, CommercialPeriodFilter } from '@/components/myday/CommercialPerformance';
 import { commercialPerformance, type CommercialPeriod } from '@/lib/myDayPerformance';
+import { MyDayShareMe, MyDayShareTeam } from '@/components/myday/MyDayShare';
 
 const BUCKETS: MyDayBucket[] = ['overdue', 'today', 'upcoming'];
 
@@ -140,6 +141,7 @@ const MyDay: React.FC = () => {
         </div>
       ) : (
         <>
+          <div className="flex justify-end"><MyDayShareMe data={data as any} period={period} /></div>
           {data.commercial_rows && <CommercialHeadline value={data.commercial_rows[0] ? commercialPerformance(data.commercial_rows[0]).overall : null} />}
           <section className="space-y-2">
             <h2 className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">
@@ -235,6 +237,7 @@ const MyDay: React.FC = () => {
               onChange={setViewFilters}
               rows={team.data?.rows ?? []}
             />
+            {team.data && <div className="flex justify-end"><MyDayShareTeam rows={filteredTeamRows} allRows={team.data.rows ?? []} commercialRows={team.data.commercial_rows} window={team.data.commercial_window} period={period} filters={viewFilters} filiais={filialOptions} /></div>}
             <TeamOverview
               data={team.data}
               rows={teamRows}
