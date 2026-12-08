@@ -1,3 +1,10 @@
+-- Execução atômica: qualquer validação que falhe reverte toda a migração.
+CREATE TEMP TABLE _mgr_before(user_id text, kept jsonb) ON COMMIT DROP;
+DO $pre$ BEGIN
+ PERFORM set_config('request.jwt.claim.sub','b6543a7f-3b83-42dc-aa69-930dcb56b21d',true), set_config('request.jwt.claims','{"sub":"b6543a7f-3b83-42dc-aa69-930dcb56b21d","role":"authenticated"}',true);
+ INSERT INTO _mgr_before SELECT x->>'user_id', x - ARRAY['visitas_realizado','ligacoes_realizado','visitas_hoje','ligacoes_hoje','visitas_semana','ligacoes_semana','visitas_pendencia_semana','ligacoes_pendencia_semana','meta_atingida','training_progress']
+ FROM jsonb_array_elements(private.get_my_day_team_summary(NULL,NULL,NULL)->'rows') x;
+END $pre$;
 
 DO $patch$
 DECLARE d text; n int;
@@ -93,21 +100,51 @@ REVOKE ALL ON FUNCTION public.get_my_day_commercial_panel(text,boolean) FROM PUB
 GRANT EXECUTE ON FUNCTION public.get_my_day_commercial_panel(text,boolean) TO authenticated,service_role;
 
 DO $check$
-DECLARE u uuid; team jsonb; panel jsonb; r jsonb; p jsonb; t0 timestamptz; ms numeric; mism int:=0;
+DECLARE mgr uuid:='b6543a7f-3b83-42dc-aa69-930dcb56b21d'; u uuid; fn text; per text; team jsonb; tpanel jsonb; ipanel jsonb; r jsonb; tr jsonb; ir jsonb;
+ t0 timestamptz; ms numeric; v_today date:=(now() AT TIME ZONE 'America/Sao_Paulo')::date; v_s date; v_e date; dv int; dc int; n int:=0; fns text[]:='{}';
 BEGIN
- FOR u IN SELECT unnest(ARRAY['b6543a7f-3b83-42dc-aa69-930dcb56b21d']::uuid[]) LOOP
-  PERFORM set_config('request.jwt.claim.sub',u::text,true), set_config('request.jwt.claims',json_build_object('sub',u,'role','authenticated')::text,true);
-  team:=private.get_my_day_team_summary(NULL,NULL,NULL);
-  t0:=clock_timestamp(); panel:=private.get_my_day_commercial_panel('current_week',true); ms:=extract(epoch FROM clock_timestamp()-t0)*1000;
-  RAISE NOTICE 'painel equipe: % colaboradores em % ms', jsonb_array_length(panel->'commercial_rows'), round(ms);
-  FOR r IN SELECT * FROM jsonb_array_elements(team->'rows') LOOP
-   SELECT x INTO p FROM jsonb_array_elements(panel->'commercial_periods'->'current_week'->'commercial_rows') x WHERE x->>'user_id'=r->>'user_id';
-   IF p IS NULL THEN mism:=mism+1; CONTINUE; END IF;
-   -- ligações da semana: mesma janela quando a semana não cruza o mês
-   IF (team->'week_window'->>'start')::date=(team->>'week_start')::date AND (p->'calls'->>'realized')::int<>(r->>'ligacoes_semana')::int THEN mism:=mism+1; END IF;
+ PERFORM set_config('request.jwt.claim.sub',mgr::text,true), set_config('request.jwt.claims',json_build_object('sub',mgr,'role','authenticated')::text,true);
+ team:=private.get_my_day_team_summary(NULL,NULL,NULL);
+ -- 1) Pendências, atrasos, agendamentos, metas e treinamentos idênticos ao estado anterior
+ IF (SELECT count(*) FROM _mgr_before)<>jsonb_array_length(team->'rows') THEN RAISE EXCEPTION 'Quantidade de colaboradores mudou'; END IF;
+ IF EXISTS(SELECT 1 FROM _mgr_before b LEFT JOIN jsonb_array_elements(team->'rows') x ON x->>'user_id'=b.user_id
+   WHERE x IS NULL OR b.kept IS DISTINCT FROM (x - ARRAY['visitas_realizado','ligacoes_realizado','visitas_hoje','ligacoes_hoje','visitas_semana','ligacoes_semana','visitas_pendencia_semana','ligacoes_pendencia_semana','meta_atingida','training_progress'])) THEN
+   RAISE EXCEPTION 'Pendências, metas ou treinamentos foram alterados'; END IF;
+ t0:=clock_timestamp(); tpanel:=private.get_my_day_commercial_panel('current_week',true); ms:=extract(epoch FROM clock_timestamp()-t0)*1000;
+ IF ms>3000 THEN RAISE EXCEPTION 'Painel lento: % ms',ms; END IF;
+ -- 2) Minha equipe: realizadas de cada colaborador, visitas e ligações, nos três períodos, iguais à recontagem só de concluídas
+ FOR tr IN SELECT x FROM jsonb_array_elements(team->'rows') x LOOP
+  u:=(tr->>'user_id')::uuid;
+  FOREACH per IN ARRAY ARRAY['current_week','previous_week','current_month'] LOOP
+   v_s:=(tpanel->'commercial_periods'->per->'commercial_window'->>'start')::date; v_e:=(tpanel->'commercial_periods'->per->'commercial_window'->>'end')::date;
+   SELECT count(*) FILTER(WHERE t.task_type IN('visita','technical_visit')),count(*) FILTER(WHERE t.task_type IN('ligacao','prospection')) INTO dv,dc
+   FROM public.tasks t WHERE t.created_by IN (SELECT u UNION SELECT alias_user_id FROM public.user_account_links WHERE primary_user_id=u)
+     AND t.start_date BETWEEN v_s AND v_e AND COALESCE(t.status,'pending') IN('closed','completed');
+   SELECT x INTO r FROM jsonb_array_elements(tpanel->'commercial_periods'->per->'commercial_rows') x WHERE x->>'user_id'=u::text;
+   IF r IS NULL OR (r->'visits'->>'realized')::int<>dv OR (r->'calls'->>'realized')::int<>dc THEN RAISE EXCEPTION 'Divergência % em %',u,per; END IF;
   END LOOP;
-  IF mism>0 THEN RAISE EXCEPTION 'Divergência entre painel e Minha equipe: %',mism; END IF;
-  IF EXISTS(SELECT 1 FROM jsonb_array_elements(team->'rows') x WHERE (x->>'visitas_realizado')::int<0) THEN RAISE EXCEPTION 'inválido'; END IF;
-  IF ms>3000 THEN RAISE EXCEPTION 'Painel lento: % ms',ms; END IF;
+  -- Minha equipe (indicador existente) = painel na semana quando a janela não cruza o mês
+  IF (team->'week_window'->>'start')::date=(team->>'week_start')::date THEN
+   SELECT x INTO r FROM jsonb_array_elements(tpanel->'commercial_periods'->'current_week'->'commercial_rows') x WHERE x->>'user_id'=u::text;
+   IF (r->'calls'->>'realized')::int<>(tr->>'ligacoes_semana')::int THEN RAISE EXCEPTION 'Ligações divergentes %',u; END IF;
+   IF tr->>'operational_role'='consultor' AND (r->'visits'->>'realized')::int<>(tr->>'visitas_semana')::int THEN RAISE EXCEPTION 'Visitas divergentes %',u; END IF;
+  END IF;
+  -- Metas não aplicáveis: CPA e Televendas sem meta de visitas
+  IF tr->>'operational_role' IN('cpa','televendas') AND (r->'visits'->>'goal') IS NOT NULL THEN RAISE EXCEPTION 'Meta de visitas indevida %',u; END IF;
  END LOOP;
+ -- 3) Minha visão de colaboradores reais de cada função = Minha equipe, três períodos
+ FOR u,fn IN SELECT DISTINCT ON (x->>'operational_role') (x->>'user_id')::uuid, x->>'operational_role' FROM jsonb_array_elements(team->'rows') x
+   WHERE x->>'operational_role' IN('rac','csa','cpa','consultor','televendas') ORDER BY x->>'operational_role',x->>'name' LOOP
+  PERFORM set_config('request.jwt.claim.sub',u::text,true), set_config('request.jwt.claims',json_build_object('sub',u,'role','authenticated')::text,true);
+  ipanel:=private.get_my_day_commercial_panel('current_week',false);
+  FOREACH per IN ARRAY ARRAY['current_week','previous_week','current_month'] LOOP
+   ir:=ipanel->'commercial_periods'->per->'commercial_rows'->0;
+   SELECT x INTO r FROM jsonb_array_elements(tpanel->'commercial_periods'->per->'commercial_rows') x WHERE x->>'user_id'=u::text;
+   IF ir->>'user_id'<>u::text OR ir->'visits' IS DISTINCT FROM r->'visits' OR ir->'calls' IS DISTINCT FROM r->'calls' THEN
+     RAISE EXCEPTION 'Minha visão difere de Minha equipe: % (%) em %',u,fn,per; END IF;
+  END LOOP;
+  fns:=fns||fn; n:=n+1;
+ END LOOP;
+ IF NOT (fns @> ARRAY['cpa','televendas']) THEN RAISE EXCEPTION 'Faltou CPA ou Televendas na validação: %',fns; END IF;
+ RAISE NOTICE 'OK: % colaboradores, funções %, painel % ms',jsonb_array_length(team->'rows'),fns,round(ms);
 END $check$;
