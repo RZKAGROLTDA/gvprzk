@@ -103,6 +103,7 @@ export interface CommercialReport {
   subtitle: string;
   period: string;
   generatedAt: string;
+  planning?: { visits: number | null; calls: number | null };
   overall: number | null;
   visits: ActivityProgress;
   calls: ActivityProgress;
@@ -241,6 +242,7 @@ export function reportToWhatsApp(r: CommercialReport, appUrl?: string): string {
   lines.push('*GVPS | RZK*', `*${r.title}*`);
   if (r.subtitle) lines.push(r.subtitle);
   lines.push(`📅 ${r.period}`, '');
+  if (r.planning) lines.push('*Metas da nova semana*', `Visitas: ${r.planning.visits === null ? 'Não se aplica' : formatInt(r.planning.visits)}`, `Ligações: ${r.planning.calls === null ? 'Não se aplica' : formatInt(r.planning.calls)}`, '');
   lines.push('*📊 Desempenho comercial*', `Geral: *${formatCommercialPercent(r.overall)}*`,
     `Visitas: ${activityLine(r.visits)}`, `Ligações: ${activityLine(r.calls)}`, '');
   if (r.results) {
@@ -294,6 +296,7 @@ export interface NotificationPayload {
   panel: any;              // get_my_day_commercial_panel (self ou equipe)
   training?: any;          // get_my_day_training_progress (individual)
   funnel: Record<string, any>[]; // get_funnel_metrics_v2 por recorte disjunto
+  planning?: { visits: number | null; calls: number | null };
   unique_clients?: number | null; // clientes distintos do escopo inteiro, sem repetição
 }
 
@@ -307,10 +310,10 @@ export function reportFromPayload(p: NotificationPayload, now?: Date): Commercia
   const results: CommercialResults = p.unique_clients == null ? base : { ...base, uniqueClients: p.unique_clients, clientsMayRepeat: false };
   if (p.scope === 'team') {
     const rows = (data.rows ?? []) as CoreTeamRow[];
-    return buildTeamReport({ title: 'Equipe', subtitle: `${new Set(rows.map((r) => r.user_id)).size} colaboradores · ${p.name}`, period: periodText, results, rows, commercialRows: data.commercial_rows ?? [], now });
+    return { ...buildTeamReport({ title: 'Equipe', subtitle: `${new Set(rows.map((r) => r.user_id)).size} colaboradores · ${p.name}`, period: periodText, results, rows, commercialRows: data.commercial_rows ?? [], now }), planning: p.planning };
   }
   const g = data.goals ?? {};
-  return buildIndividualReport({
+  return { ...buildIndividualReport({
     title: p.name, subtitle: p.filial_nome ? `Filial ${p.filial_nome}` : 'Resumo individual', period: periodText, results, now,
     commercial: data.commercial_rows?.[0],
     pending: withTotal({
@@ -318,7 +321,7 @@ export function reportFromPayload(p: NotificationPayload, now?: Date): Commercia
       returns: Number(data.returns?.overdue_count ?? 0), actions: Number(data.open_tasks?.overdue_count ?? 0),
     }),
     training: trainingFromProgress(p.training),
-  });
+  }), planning: p.planning };
 }
 
 /** Título e linha curta de cada notificação, diferenciados por tipo. */
@@ -327,7 +330,7 @@ export function notificationHeadline(kind: NotificationKind, r: CommercialReport
   const tr = r.training ? ` · Treinamentos pendentes: ${formatInt(r.training.pendingCount)}` : '';
   if (kind === 'weekly_plan') return {
     title: 'Planejamento da semana',
-    body: `Metas: visitas ${r.visits.goal === null ? 'não se aplica' : formatInt(r.visits.goal)} · ligações ${r.calls.goal === null ? 'não se aplica' : formatInt(r.calls.goal)} (semana anterior) · Pendências anteriores: ${formatInt(r.pending.total)} · Retornos atrasados: ${formatInt(r.pending.returns)} · Ações atrasadas: ${formatInt(r.pending.actions)}${tr}${r.training ? ` · Recomendação: ${formatHours(r.training.weeklyHours)}/semana` : ''}`,
+    body: `Metas: visitas ${(r.planning?.visits ?? r.visits.goal) === null ? 'não se aplica' : formatInt(r.planning?.visits ?? r.visits.goal)} · ligações ${(r.planning?.calls ?? r.calls.goal) === null ? 'não se aplica' : formatInt(r.planning?.calls ?? r.calls.goal)} (nova semana) · Pendências anteriores: ${formatInt(r.pending.total)} · Retornos atrasados: ${formatInt(r.pending.returns)} · Ações atrasadas: ${formatInt(r.pending.actions)}${tr}${r.training ? ` · Recomendação: ${formatHours(r.training.weeklyHours)}/semana` : ''}`,
   };
   if (kind === 'followup_alert') return {
     title: 'Alerta de acompanhamento',
@@ -360,6 +363,7 @@ export function reportToEmailHtml(r: CommercialReport, kind: NotificationKind, a
   <tr><td style="background:#166534;color:#ffffff;padding:18px"><div style="font-size:11px;letter-spacing:2px;opacity:.85">GVPS | RZK · ${esc(NOTIFICATION_KIND_LABELS[kind])}</div>
   <div style="font-size:20px;font-weight:bold">${esc(r.title)}</div>${r.subtitle ? `<div style="font-size:13px">${esc(r.subtitle)}</div>` : ''}<div style="font-size:12px;opacity:.85;margin-top:4px">Período: ${esc(r.period)}</div></td></tr>
   <tr><td style="padding:0 18px 18px"><table width="100%" cellspacing="0" cellpadding="0">
+  ${r.planning ? section(0, 'Metas da nova semana', rows3([cell('Visitas',r.planning.visits === null ? 'Não se aplica' : formatInt(r.planning.visits)),cell('Ligações',r.planning.calls === null ? 'Não se aplica' : formatInt(r.planning.calls))])) : ''}
   ${section(1, 'Desempenho comercial', `<table width="100%"><tr><td style="font-size:34px;font-weight:bold;color:${hex(r.overall)}">${esc(formatCommercialPercent(r.overall))} <span style="font-size:12px;color:#6e6e6e;font-weight:normal">desempenho geral</span></td></tr>${bar('Visitas', r.visits)}${bar('Ligações', r.calls)}</table>`)}
   ${x ? section(2, 'Resultados comerciais', rows3([
     cell('Clientes contatados', formatInt(x.uniqueClients)), cell('Oportunidades geradas', formatInt(x.opportunities)),

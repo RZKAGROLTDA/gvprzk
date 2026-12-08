@@ -32,4 +32,7 @@
 
 - Commercial activity goals resolve through private.my_day_activity_goal over the existing configuration table; operational overrides apply to requested functions, while legacy fallbacks preserve other functions' effective goals.
 - Commercial performance uses the existing authorized Meu Dia summary plus one alias-aware period aggregation; shared myDayPerformance helpers cap each applicable activity before averaging individuals, so excess and multi-branch membership cannot inflate performance.
-- The commercial summary (preview, PDF, WhatsApp text) is built only in src/lib/commercialReport.ts from Meu Dia data plus get_funnel_metrics_v2 results; all three outputs share one report object so blocks and numbers never diverge.
+- Commercial performance and reports share a pure core in supabase/functions/_shared/commercialReportCore.ts, re-exported by src/lib helpers; preview, PDF, WhatsApp, internal notices and email HTML use the same calculations.
+
+- Notification data is accessed only through active-approved RPCs with private privilege implementations; schedules are three paused weekly jobs, recipients use active multi-branch membership and operational functions, and generation queries as each recipient then restores context.
+- Sharing loads CRM results only when its dialog opens; unique clients use one DISTINCT query across the selected scope instead of summing per-branch counts.

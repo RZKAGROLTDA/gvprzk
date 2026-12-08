@@ -59,6 +59,7 @@ export async function commercialReportPdf(r: CommercialReport): Promise<Blob> {
   text(`Período: ${r.period}`, W - M, 23, 9, [235, 245, 238], false, 'right');
   y = 36;
 
+  if (r.planning) { section(0, 'Metas da nova semana'); grid([{label:'Visitas',value:r.planning.visits === null ? 'Não se aplica' : formatInt(r.planning.visits)},{label:'Ligações',value:r.planning.calls === null ? 'Não se aplica' : formatInt(r.planning.calls)}],2); }
   section(1, 'Desempenho comercial');
   text(formatCommercialPercent(r.overall), M, y + 6, 26, toneOf(r.overall), true);
   text('desempenho geral', M + 48, y + 6, 9, MUTED); y += 14;

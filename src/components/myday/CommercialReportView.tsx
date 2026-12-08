@@ -39,6 +39,7 @@ export function CommercialReportView({ report, resultsLoading }: { report: Comme
       <p className="mt-1 text-xs opacity-80">Período: {r.period}</p>
     </header>
 
+    {r.planning && <Section n={0} title="Metas da nova semana"><div className="grid grid-cols-2 gap-2"><Stat label="Visitas" value={r.planning.visits === null ? 'Não se aplica' : formatInt(r.planning.visits)} /><Stat label="Ligações" value={r.planning.calls === null ? 'Não se aplica' : formatInt(r.planning.calls)} /></div></Section>}
     <Section n={1} title="Desempenho comercial">
       <div className={cn('flex items-baseline gap-3', band(r.overall))}>
         <span className="commercial-value text-4xl font-bold tabular-nums">{formatCommercialPercent(r.overall)}</span>

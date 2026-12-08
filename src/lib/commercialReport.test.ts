@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { buildTeamReport, reportToWhatsApp, resultsFromFunnel, sumResults } from './commercialReport';
+import { buildTeamReport, reportFromPayload, resultsFromFunnel, sumResults } from './commercialReport';
 import type { MyDayTeamRow } from './myDay';
 
 const row = (id: string, name: string, extra: Partial<MyDayTeamRow> = {}) => ({
@@ -43,9 +43,22 @@ describe('resumo comercial', () => {
     expect(report.pending.returns).toBe(3);
     expect(report.pending.actions).toBe(6);
   });
-  it('texto do WhatsApp mantém os blocos e "Não se aplica"', () => {
-    const report = buildTeamReport({ title: 'Equipe', subtitle: '', period: 'Mês atual', results: null, rows: [row('c', 'Caio')], commercialRows: [] });
-    const text = reportToWhatsApp(report);
-    for (const t of ['GVPS | RZK', 'Desempenho comercial', 'Pendências', 'Treinamentos', 'Desempenho individual', 'Não se aplica']) expect(text).toContain(t);
+  it('o relatório de notificação usa contagem distinta do escopo, não a soma dos recortes', () => {
+    const r = reportFromPayload({ kind:'weekly_summary',scope:'individual', name:'Ana',
+      panel:{commercial_periods:{current_week:{commercial_rows:[{user_id:'a',visits:{realized:0,goal:null},calls:{realized:10,goal:20}}]}}},
+      funnel:[{unique_clients:3,total_activities:10},{unique_clients:4,total_activities:10}], unique_clients:5,
+      training:{total_hours:10, realized_hours:2,pending_hours:8,execution_percent:20,pending_count:3,suggested_weekly_hours:1},
+    });
+    expect(r.results?.uniqueClients).toBe(5);
+    expect(r.results?.clientsMayRepeat).toBe(false);
+    expect(r.overall).toBe(50);
+    expect(r.training?.pendingCount).toBe(3);
+  });
+  it('planejamento guarda metas da semana inteira sem substituir os percentuais da anterior', () => {
+    const r = reportFromPayload({kind:'weekly_plan',scope:'individual',name:'Ana',planning:{visits:null,calls:100},
+      panel:{commercial_periods:{previous_week:{commercial_rows:[{user_id:'a',visits:{realized:0,goal:null},calls:{realized:20,goal:100}}]}}},funnel:[]});
+    expect(r.planning).toEqual({visits:null,calls:100});
+    expect(r.overall).toBe(20);
+    expect(r.visits.percent).toBeNull();
   });
 });

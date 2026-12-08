@@ -10,12 +10,12 @@ import { reportToWhatsApp, whatsAppUrl, type CommercialReport } from '@/lib/comm
 const APP_URL = 'https://gvprzk.lovable.app';
 
 /** "Compartilhar resumo": pré-visualização, WhatsApp manual, copiar e PDF. */
-export function ShareSummaryDialog({ report, resultsLoading, disabled }: { report: CommercialReport | null; resultsLoading?: boolean; disabled?: boolean }) {
+export function ShareSummaryDialog({ report, resultsLoading, disabled, onPreviewChange, resultsError }: { report: CommercialReport | null; resultsLoading?: boolean; disabled?: boolean; resultsError?: boolean; onPreviewChange?: (open: boolean) => void }) {
   const [open, setOpen] = React.useState(false);
   const [busy, setBusy] = React.useState(false);
   const { toast } = useToast();
   const text = React.useMemo(() => (report ? reportToWhatsApp(report, APP_URL) : ''), [report]);
-  const ready = !!report && !resultsLoading;
+  const ready = !!report && !resultsLoading && !resultsError && !!report.results;
 
   const copy = async () => {
     try { await navigator.clipboard.writeText(text); toast({ title: 'Resumo copiado' }); }
@@ -37,13 +37,14 @@ export function ShareSummaryDialog({ report, resultsLoading, disabled }: { repor
   };
 
   return <>
-    <Button variant="outline" size="sm" onClick={() => setOpen(true)} disabled={disabled || !report}><Share2 className="mr-2 h-4 w-4" />Compartilhar resumo</Button>
-    <Dialog open={open} onOpenChange={setOpen}>
+    <Button variant="outline" size="sm" onClick={() => { setOpen(true); onPreviewChange?.(true); }} disabled={disabled || !report}><Share2 className="mr-2 h-4 w-4" />Compartilhar resumo</Button>
+    <Dialog open={open} onOpenChange={(o) => { setOpen(o); onPreviewChange?.(o); }}>
       <DialogContent className="max-h-[92vh] max-w-2xl overflow-y-auto">
         <DialogHeader>
           <DialogTitle>Compartilhar resumo</DialogTitle>
           <DialogDescription>Confira o conteúdo antes de compartilhar. Ele segue os filtros e o período selecionados.</DialogDescription>
         </DialogHeader>
+        {resultsError && <p className="text-sm text-destructive">Não foi possível carregar todos os indicadores. Feche e abra novamente para tentar.</p>}
         {report && <Tabs defaultValue="visual">
           <TabsList><TabsTrigger value="visual">Pré-visualização</TabsTrigger><TabsTrigger value="texto">Texto do WhatsApp</TabsTrigger></TabsList>
           <TabsContent value="visual"><CommercialReportView report={report} resultsLoading={resultsLoading} /></TabsContent>
