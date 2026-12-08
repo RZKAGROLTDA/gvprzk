@@ -35,4 +35,6 @@
 - Commercial performance and reports share a pure core in supabase/functions/_shared/commercialReportCore.ts, re-exported by src/lib helpers; preview, PDF, WhatsApp, internal notices and email HTML use the same calculations.
 
 - Notification data is accessed only through active-approved RPCs with private privilege implementations; schedules are three paused weekly jobs, recipients use active multi-branch membership and operational functions, and generation queries as each recipient then restores context.
-- Sharing loads CRM results only when its dialog opens; unique clients use one DISTINCT query across the selected scope instead of summing per-branch counts.
+- Sharing loads CRM results only when its dialog opens; unique clients use a canonical code/name identity across the selected scope instead of summing per-branch counts; name-only rows merge with a code only on an unambiguous name match.
+
+- Notification history visibility and marking revalidate current roles and branch membership through the same private predicate; rollback-only database tests catch only their exclusive SQLSTATE plus exact message so unexpected failures propagate.

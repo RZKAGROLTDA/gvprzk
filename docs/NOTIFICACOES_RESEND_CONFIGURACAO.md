@@ -30,3 +30,17 @@ A futura ativação dos jobs e o envio Resend aguardam autorização. Não depen
 ## Validação
 As migrações conferem conteúdos dos três tipos em dados reais, consolidação do administrador, critérios de alerta com metas não aplicáveis e bloqueio de anônimo/inativo/tipo nulo. Uma validação de tipo nulo falhou na primeira tentativa: a transação inteira foi revertida e o erro foi corrigido antes da migração definitiva.
 A validação das telas com login real não está disponível: o Supabase é externo e a plataforma não pode gerar uma sessão. Testes de apresentação com dados controlados não substituem essa validação.
+
+
+## Validação final — aprovada
+- Uma notificação foi criada para outro usuário real: não apareceu na lista do administrador, não pôde ser marcada como lida por ele e permaneceu intacta; o dono conseguiu marcá-la.
+- Um histórico do administrador deixou de aparecer e de aceitar marcação após a remoção temporária dos seus cargos elevados.
+- Um histórico de supervisor deixou de aparecer e de aceitar marcação após a remoção temporária de um vínculo ativo com filial adicional.
+- Códigos são normalizados; nomes são normalizados por espaços, caixa e acentos. Um registro sem código é associado ao código quando há uma única correspondência inequívoca de nome. Códigos diferentes nunca são fundidos só por terem o mesmo nome.
+- Casos concretos de código/nome, códigos repetidos, nomes repetidos, códigos diferentes e identificação vazia passaram.
+- Só a sentinela `ZX901` com a mensagem exata encerra os testes com reversão deliberada; todos os demais erros interrompem a migração. A contagem final confirmou zero registros de teste restantes, com cargos e vínculo restaurados.
+- Os três jobs estão pausados; notificações internas e e-mails automáticos permanecem desligados.
+- **214 testes do aplicativo aprovados; prévia compilando sem erros.**
+- Não houve publicação; aguarda aprovação. A conexão do Resend e a conferência das telas com login real continuam pendentes.
+
+Os avisos de segurança informados pela plataforma preexistem a esta implementação; não foi feita nova auditoria geral nem alterado o escopo para tratá-los.

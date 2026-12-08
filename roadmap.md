@@ -32,17 +32,19 @@
 - [ ] Conferência visual com login real — indisponível no Supabase externo
 - [x] Resumo comercial padronizado (pré-visualização, PDF, WhatsApp, copiar) no Meu Dia
 - [ ] E-mails Resend — conexão recusada; chave e domínio verificado pendentes, disparos desligados
-- [ ] Central de notificações (sino) e tela Notificações na administração
+- [x] Central de notificações (sino) e tela Notificações na administração
 
 ## Complemento da central de notificações
-- [ ] Filtros por vínculos ativos/divisional/função/colaborador, consolidados por gestor e segurança ativa/aprovada
-- [ ] Conteúdos distintos, critérios de desempenho/pendências e treinamentos anuais
-- [ ] Corrigir clientes distintos em resumos multifiliais e validar duplicidades/permissões
-- [ ] Preparar agendamento desligado e Resend sem contratação
+- [x] Filtros por vínculos ativos/divisional/função/colaborador, consolidados por gestor e segurança ativa/aprovada
+- [x] Conteúdos distintos, critérios de desempenho/pendências e treinamentos anuais
+- [x] Corrigir clientes distintos em resumos multifiliais e validar duplicidades/permissões
+- [x] Preparar agendamento desligado e Resend sem contratação
 
 ## Validação final solicitada
-- [ ] Testar notificação real de outro usuário: leitura e alteração bloqueadas
-- [ ] Testar histórico após perda de função de gestor ou remoção de filial
-- [ ] Unificar identidade de clientes por código/nome sem duplicar
-- [ ] Reverter registros de teste com sentinela exclusiva; erros inesperados devem falhar
-- [ ] Confirmar agendas pausadas e e-mails desligados; apresentar para aprovação sem publicar
+- [x] Testar notificação real de outro usuário: leitura e alteração bloqueadas
+- [x] Testar histórico após perda de função de gestor ou remoção de filial
+- [x] Unificar identidade de clientes por código/nome sem duplicar
+- [x] Reverter registros de teste com sentinela exclusiva; erros inesperados devem falhar
+- [x] Confirmar agendas pausadas e e-mails desligados; apresentar para aprovação sem publicar
+
+- [ ] Conferir central e administração com login real — sessão indisponível no Supabase externo
