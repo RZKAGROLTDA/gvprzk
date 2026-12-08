@@ -13,3 +13,9 @@
 - Geração: 1 oportunidade por máquina "foco" do POP e 1 por checklist com itens marcados (itens viram necessidades técnicas), idempotente pela referência de origem, sem valor obrigatório.
 - Acesso via RPCs com o escopo multifilial existente; histórico de etapas em tabela própria.
 - Telas: menu Oportunidades RAC (5 abas), visão por cliente, card no Meu Dia; tratamento reutiliza o formulário/atividade existente.
+
+## Revisão do levantamento (critérios corrigidos)
+- POPs: apenas máquinas servicadas (1.205, 461 clientes). O POP registra só serviço executado + OS; não há resultado de análise, produto, família, necessidade ou valor gravado. Sem resultado de análise, nenhuma oportunidade POP é gerável hoje.
+- Checklists: apenas finalizados (status closed) = 14; nenhum tem itens marcados. Os 2.744 restantes estão "pending" (inclui os 9.397 itens).
+- Clientes em comum: 0. Oportunidades geráveis hoje pelos critérios: 0 POP, 0 checklist.
+- Pendências de decisão: onde registrar o resultado das análises POP; se "pending" de checklist significa ficha incompleta ou apenas não encerrada.
