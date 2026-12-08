@@ -1,3 +1,4 @@
+import { teamPendingTotal as corePendingTotal } from '../../supabase/functions/_shared/commercialReportCore.ts';
 import { divisionalOfFilial, type CrmDivisional } from '@/lib/crmDivisional';
 import { sellerFunctionOf, SELLER_FUNCTION_LABELS, type SellerFunction } from '@/lib/crmSellerFunction';
 import type { MyDayTeamRow } from '@/lib/myDay';
@@ -78,14 +79,7 @@ export const TRAINING_STATUS_LABELS: Record<TrainingPaceStatus, string> = {
 const selected = <T extends string>(values: T[] | null, value: T): boolean =>
   values === null || values.includes(value);
 
-/** Uma linha por colaborador; nenhum cálculo soma novamente registros já agregados pela RPC. */
-export const teamPendingTotal = (row: MyDayTeamRow): number =>
-  Number(row.visitas_atrasadas || 0) +
-  Number(row.retornos_atrasados || 0) +
-  Number(row.acoes_atrasadas || 0) +
-  Number(row.training_progress?.overdue_count ?? row.treinamentos_pendentes ?? 0) +
-  Number(row.visitas_pendencia_semana ?? 0) +
-  Number(row.ligacoes_pendencia_semana ?? 0);
+export const teamPendingTotal = (row: MyDayTeamRow): number => corePendingTotal(row);
 
 export function filterMyDayTeamRows(rows: MyDayTeamRow[], filters: MyDayTeamViewFilters): MyDayTeamRow[] {
   const term = filters.search.trim().toLocaleLowerCase('pt-BR');
