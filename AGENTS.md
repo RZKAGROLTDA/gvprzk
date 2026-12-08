@@ -39,4 +39,4 @@
 
 - Notification history visibility and marking revalidate current roles and branch membership through the same private predicate; rollback-only database tests catch only their exclusive SQLSTATE plus exact message so unexpected failures propagate.
 - Pending activities open the existing TaskEditModal only through useTaskEditor (src/components/tasks/TaskEditorProvider.tsx); it opens as a dialog over the origin screen (filters/scroll preserved), relies on RLS for edit permission, and on save/close invalidates task-related queries via src/lib/taskEditorRefresh.ts so CRM, Meu Dia and notifications counters refresh.
-- Pipeline RAC rules (stage transitions, one-visit outcomes, business value counted once, revisit counting) live in src/lib/racPipeline.ts so screens and future RPC mirrors stay testable; /oportunidades-rac is a local-state demo until the data model is approved.
+- Pipeline RAC rules live in src/lib/racPipeline.ts (testable); /oportunidades-rac is a local demo until approval.
