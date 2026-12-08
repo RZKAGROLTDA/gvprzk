@@ -60,6 +60,10 @@
     /* Barras de progresso diárias */
     --progress-track: 214 32% 93%;
     --progress-fill: 214 85% 60%;
+    --commercial-low: 0 72% 42%;
+    --commercial-attention: 22 92% 38%;
+    --commercial-moderate: 44 90% 32%;
+    --commercial-high: 158 74% 27%;
 
     /* Realces suaves para métricas de apoio */
     --success-soft: 152 62% 94%;
@@ -145,6 +149,10 @@
 
     --progress-track: 217 30% 27%;
     --progress-fill: 213 75% 62%;
+    --commercial-low: 0 85% 72%;
+    --commercial-attention: 28 92% 66%;
+    --commercial-moderate: 48 90% 65%;
+    --commercial-high: 158 62% 55%;
 
     --success-soft: 158 35% 18%;
     --warning-soft: 38 45% 20%;
@@ -168,4 +176,13 @@
   body {
     @apply bg-background text-foreground;
   }
+}
+
+@layer components {
+  .commercial-low { --commercial-tone: var(--commercial-low); }
+  .commercial-attention { --commercial-tone: var(--commercial-attention); }
+  .commercial-moderate { --commercial-tone: var(--commercial-moderate); }
+  .commercial-high { --commercial-tone: var(--commercial-high); }
+  .commercial-value { color: hsl(var(--commercial-tone, var(--foreground))); }
+  .commercial-progress > div { background-color: hsl(var(--commercial-tone, var(--primary))); }
 }

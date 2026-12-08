@@ -10,21 +10,22 @@ import type {
   MyDayTeamSummary,
 } from '@/lib/myDay';
 import type { MyDayTrainingProgress } from '@/lib/myDayTraining';
+import type { CommercialData, CommercialPeriod } from '@/lib/myDayPerformance';
 
 
 const STALE_TIME = 5 * 60 * 1000; // 5 minutos
 const GC_TIME = 10 * 60 * 1000;
 
 /** Resumo do Meu Dia: 1 única chamada ao abrir a tela. */
-export const useMyDaySummary = () => {
+export const useMyDaySummary = (period: CommercialPeriod = 'current_week') => {
   const { user } = useAuth();
 
   const query = useQuery({
-    queryKey: ['my-day-summary', user?.id ?? null],
-    queryFn: async (): Promise<MyDaySummary> => {
-      const { data, error } = await supabase.rpc('get_my_day_summary');
+    queryKey: ['my-day-summary', user?.id ?? null, period],
+    queryFn: async (): Promise<MyDaySummary & CommercialData> => {
+      const { data, error } = await supabase.rpc('get_my_day_commercial_panel' as never, { p_period: period, p_team: false } as never);
       if (error) throw error;
-      return data as unknown as MyDaySummary;
+      return data as unknown as MyDaySummary & CommercialData;
     },
     enabled: !!user?.id,
     staleTime: STALE_TIME,
@@ -73,17 +74,14 @@ export const useMyDayDetails = (
  * Visão de equipe: UMA única chamada agregada (nunca 1 por colaborador).
  * O escopo (própria filial x global) é sempre validado no banco.
  */
-export const useMyDayTeamSummary = (filters: MyDayTeamFilters, enabled: boolean) => {
+export const useMyDayTeamSummary = (filters: MyDayTeamFilters, enabled: boolean, period: CommercialPeriod = 'current_week') => {
+  const { user } = useAuth();
   return useQuery({
-    queryKey: ['my-day-team-summary', filters.filialId, filters.role, filters.userId],
-    queryFn: async (): Promise<MyDayTeamSummary> => {
-      const { data, error } = await supabase.rpc('get_my_day_team_summary' as never, {
-        p_filial_id: filters.filialId,
-        p_role: filters.role,
-        p_user_id: filters.userId,
-      } as never);
+    queryKey: ['my-day-team-summary', user?.id, filters.filialId, filters.role, filters.userId, period],
+    queryFn: async (): Promise<MyDayTeamSummary & CommercialData> => {
+      const { data, error } = await supabase.rpc('get_my_day_commercial_panel' as never, { p_period: period, p_team: true } as never);
       if (error) throw error;
-      return data as unknown as MyDayTeamSummary;
+      return data as unknown as MyDayTeamSummary & CommercialData;
     },
     enabled,
     staleTime: STALE_TIME,

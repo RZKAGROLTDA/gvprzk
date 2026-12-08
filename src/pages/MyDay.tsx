@@ -30,13 +30,16 @@ import {
 } from '@/lib/myDay';
 import { parseLocalDate } from '@/lib/utils';
 import { useActiveFilialFilter } from '@/hooks/useActiveFilialFilter';
+import { CommercialHeadline, CommercialPeriodFilter } from '@/components/myday/CommercialPerformance';
+import { commercialPerformance, type CommercialPeriod } from '@/lib/myDayPerformance';
 
 const BUCKETS: MyDayBucket[] = ['overdue', 'today', 'upcoming'];
 
 const MyDay: React.FC = () => {
   const navigate = useNavigate();
   const isMobile = useIsMobile();
-  const { data, isLoading, isFetching, isError, refetch } = useMyDaySummary();
+  const [period, setPeriod] = React.useState<CommercialPeriod>('current_week');
+  const { data, isLoading, isFetching, isError, refetch } = useMyDaySummary(period);
   const { rawRoles, isLoading: rolesLoading } = useUserRole();
 
   const roles = (rawRoles ?? []) as string[];
@@ -61,6 +64,7 @@ const MyDay: React.FC = () => {
   const team = useMyDayTeamSummary(
     { filialId: null, role: null, userId: null },
     showTeam && tab === 'team' && isScopeReady,
+    period,
   );
 
   const filteredTeamRows = React.useMemo(
@@ -68,8 +72,19 @@ const MyDay: React.FC = () => {
     [team.data?.rows, viewFilters],
   );
   const teamRows = React.useMemo(
-    () => sortMyDayTeamRows(filteredTeamRows, sort),
-    [filteredTeamRows, sort],
+    () => {
+      if (sort === 'desempenho_asc' || sort === 'desempenho_desc') {
+        const values = new Map((team.data?.commercial_rows ?? []).map((row) => [row.user_id, commercialPerformance(row).overall]));
+        return [...filteredTeamRows].sort((a, b) => {
+          const av = values.get(a.user_id) ?? null, bv = values.get(b.user_id) ?? null;
+          if (av === null) return bv === null ? a.name.localeCompare(b.name, 'pt-BR') : 1;
+          if (bv === null) return -1;
+          return (sort === 'desempenho_asc' ? av - bv : bv - av) || a.name.localeCompare(b.name, 'pt-BR');
+        });
+      }
+      return sortMyDayTeamRows(filteredTeamRows, sort);
+    },
+    [filteredTeamRows, sort, team.data?.commercial_rows],
   );
 
   const [dialog, setDialog] = React.useState<{
@@ -125,13 +140,14 @@ const MyDay: React.FC = () => {
         </div>
       ) : (
         <>
+          <CommercialHeadline value={data.commercial_rows?.[0] ? commercialPerformance(data.commercial_rows[0]).overall : null} />
           <section className="space-y-2">
             <h2 className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">
               Minha execução
             </h2>
             <div className="grid grid-cols-1 gap-3 xl:grid-cols-3">
               <div className="xl:col-span-2">
-                <ExecutionCards visitas={data.goals?.visitas} ligacoes={data.goals?.ligacoes} />
+                <ExecutionCards visitas={data.goals?.visitas} ligacoes={data.goals?.ligacoes} commercial={data.commercial_rows?.[0]} />
               </div>
               <TrainingCard onClick={() => setTrainingOpen(true)} />
             </div>
@@ -195,6 +211,8 @@ const MyDay: React.FC = () => {
         </Button>
       </div>
 
+      <CommercialPeriodFilter period={period} onChange={setPeriod} window={tab === 'team' ? team.data?.commercial_window : data?.commercial_window} />
+
       {showTeam && !rolesLoading ? (
         <Tabs value={tab} onValueChange={(v) => setTab(v as 'me' | 'team')} className="space-y-4">
           <TabsList className="w-full sm:w-auto">
@@ -226,6 +244,7 @@ const MyDay: React.FC = () => {
               onSelectMember={setMember}
               sort={sort}
               onSortChange={setSort}
+              commercialRows={team.data?.commercial_rows ?? []}
             />
           </TabsContent>
         </Tabs>

@@ -31,3 +31,4 @@
 - Meu Dia team summary aggregates tasks/visits/returns once per request (member + alias ids join, no per-row resolve_primary_user_id) and materializes per-member training progress; training helpers match trainings by alias-id sets so indexes apply. Keeps Minha equipe under ~1 s for managers.
 
 - Commercial activity goals resolve through private.my_day_activity_goal over the existing configuration table; operational overrides apply to requested functions, while legacy fallbacks preserve other functions' effective goals.
+- Commercial performance uses the existing authorized Meu Dia summary plus one alias-aware period aggregation; shared myDayPerformance helpers cap each applicable activity before averaging individuals, so excess and multi-branch membership cannot inflate performance.

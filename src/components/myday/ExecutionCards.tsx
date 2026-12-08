@@ -4,16 +4,21 @@ import { Badge } from '@/components/ui/badge';
 import { Progress } from '@/components/ui/progress';
 import { CheckCircle2, MapPin, PhoneCall } from 'lucide-react';
 import type { MyDayGoal } from '@/lib/myDay';
+import type { CommercialRow } from '@/lib/myDayPerformance';
+import { commercialPerformance } from '@/lib/myDayPerformance';
+import { CommercialMetric } from './CommercialPerformance';
 
 interface GoalCardProps {
   title: string;
   icon: React.ComponentType<{ className?: string }>;
   goal: MyDayGoal | undefined;
+  performance?: number | null;
+  periodQuantity?: { realized: number; goal: number | null };
   /** Texto usado quando não existe meta cadastrada (meta = null). */
   noGoalLabel: (realizado: number) => string;
 }
 
-const GoalCard: React.FC<GoalCardProps> = ({ title, icon: Icon, goal, noGoalLabel }) => {
+const GoalCard: React.FC<GoalCardProps> = ({ title, icon: Icon, goal, noGoalLabel, performance, periodQuantity }) => {
   const semMetaHoje = !!goal?.sem_meta_hoje;
   const naoSeAplica = goal?.nao_se_aplica === true;
   const semanal = goal?.period_type === 'weekly';
@@ -47,6 +52,7 @@ const GoalCard: React.FC<GoalCardProps> = ({ title, icon: Icon, goal, noGoalLabe
           )}
         </div>
 
+        {performance !== undefined && <div className="space-y-1"><CommercialMetric label="Atingimento no período" value={performance} />{periodQuantity && <p className="text-[11px] text-muted-foreground">{periodQuantity.realized} realizadas{periodQuantity.goal !== null ? ` / ${periodQuantity.goal} no período` : ''}</p>}</div>}
         {/* Bloco HOJE */}
         <div className="space-y-1">
           <p className="text-[10px] sm:text-[11px] font-semibold uppercase tracking-wide text-muted-foreground">
@@ -118,20 +124,25 @@ const GoalCard: React.FC<GoalCardProps> = ({ title, icon: Icon, goal, noGoalLabe
 interface ExecutionCardsProps {
   visitas?: MyDayGoal;
   ligacoes?: MyDayGoal;
+  commercial?: CommercialRow;
 }
 
-export const ExecutionCards: React.FC<ExecutionCardsProps> = ({ visitas, ligacoes }) => (
+export const ExecutionCards: React.FC<ExecutionCardsProps> = ({ visitas, ligacoes, commercial }) => (
   <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
     <GoalCard
       title="Visitas"
       icon={MapPin}
       goal={visitas}
+      performance={commercial ? commercialPerformance(commercial).visits : undefined}
+      periodQuantity={commercial?.visits}
       noGoalLabel={(n) => `${n} ${n === 1 ? 'realizada hoje' : 'realizadas hoje'}`}
     />
     <GoalCard
       title="Ligações / Prospecções"
       icon={PhoneCall}
       goal={ligacoes}
+      performance={commercial ? commercialPerformance(commercial).calls : undefined}
+      periodQuantity={commercial?.calls}
       noGoalLabel={(n) => `${n} ${n === 1 ? 'realizada hoje' : 'realizadas hoje'}`}
     />
   </div>

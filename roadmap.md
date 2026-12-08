@@ -22,3 +22,8 @@
 - [ ] Conferir as telas com login real — sessão de navegador indisponível para o Supabase externo
 - [x] Solicitar publicação após aprovação das validações — publicação agendada em https://gvprzk.lovable.app
 - [x] Testar valores explícitos por função, metas efetivas das demais funções e equipe com periodicidades mistas em banco isolado (29 verificações)
+
+## Percentuais de desempenho comercial
+- [ ] Centralizar percentuais limitados por atividade e média individual/equipe sem alterar metas
+- [ ] Integrar semana atual/anterior e mês atual aos filtros e cartões do Meu Dia
+- [ ] Validar funções reais, filtros combinados, segurança e desempenho; sem notificações

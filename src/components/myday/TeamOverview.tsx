@@ -18,6 +18,8 @@ import {
   type MyDayTeamSort,
 } from '@/lib/myDayTraining';
 import { TrainingProgressContent } from '@/components/myday/TrainingProgressContent';
+import { CommercialHeadline, CommercialMetric } from './CommercialPerformance';
+import { commercialPerformance, teamCommercialPerformance, type CommercialRow } from '@/lib/myDayPerformance';
 
 interface TeamOverviewProps {
   data: MyDayTeamSummary | undefined;
@@ -28,13 +30,14 @@ interface TeamOverviewProps {
   onSelectMember: (row: MyDayTeamRow) => void;
   sort: MyDayTeamSort;
   onSortChange: (sort: MyDayTeamSort) => void;
+  commercialRows: CommercialRow[];
 }
 
 const format = (value: number) => Number(value || 0).toLocaleString('pt-BR', { maximumFractionDigits: 1 });
 const hours = (value: number) => `${format(value)} h`;
 
 export const TeamOverview: React.FC<TeamOverviewProps> = ({
-  data, rows, isLoading, isError, onRetry, onSelectMember, sort, onSortChange,
+  data, rows, isLoading, isError, onRetry, onSelectMember, sort, onSortChange, commercialRows,
 }) => {
   const [drilldown, setDrilldown] = React.useState<{ title: string; rows: MyDayTeamRow[] } | null>(null);
   if (isError) return (
@@ -48,10 +51,14 @@ export const TeamOverview: React.FC<TeamOverviewProps> = ({
   );
 
   const metrics = summarizeMyDayTeam(rows);
+  const selectedIds = new Set(rows.map((row) => row.user_id));
+  const selectedCommercial = commercialRows.filter((row) => selectedIds.has(row.user_id));
+  const commercialById = new Map(selectedCommercial.map((row) => [row.user_id, row]));
   const open = (title: string, selectedRows = rows) => setDrilldown({ title, rows: selectedRows });
 
   return (
     <div className="space-y-4">
+      <CommercialHeadline value={teamCommercialPerformance(selectedCommercial)} empty={rows.length === 0} />
       <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
         <TopCard label="Total de colaboradores" value={metrics.colaboradores} onClick={() => open('Todos os colaboradores')} />
         <TopCard label="Colaboradores com pendências" value={metrics.comPendencias} alert onClick={() => open('Colaboradores com pendências', rows.filter((row) => teamPendingTotal(row) > 0))} />
@@ -81,11 +88,11 @@ export const TeamOverview: React.FC<TeamOverviewProps> = ({
 
       <div className="flex flex-wrap items-end justify-between gap-3 border-t pt-3">
         <div><h2 className="text-sm font-semibold">Acompanhamento por colaborador</h2><p className="text-xs text-muted-foreground">{rows.length} colaborador(es) nos filtros atuais</p></div>
-        <div className="w-full space-y-1 sm:w-56"><Label className="text-xs text-muted-foreground">Ordenar por</Label><Select value={sort} onValueChange={(value) => onSortChange(value as MyDayTeamSort)}><SelectTrigger><SelectValue /></SelectTrigger><SelectContent><SelectItem value="pendencias">Mais pendências</SelectItem><SelectItem value="nome">Nome</SelectItem><SelectItem value="filial">Filial</SelectItem><SelectItem value="treinamentos">Situação dos treinamentos</SelectItem></SelectContent></Select></div>
+        <div className="w-full space-y-1 sm:w-56"><Label className="text-xs text-muted-foreground">Ordenar por</Label><Select value={sort} onValueChange={(value) => onSortChange(value as MyDayTeamSort)}><SelectTrigger><SelectValue /></SelectTrigger><SelectContent><SelectItem value="desempenho_asc">Menor desempenho</SelectItem><SelectItem value="desempenho_desc">Maior desempenho</SelectItem><SelectItem value="pendencias">Mais pendências</SelectItem><SelectItem value="nome">Nome</SelectItem><SelectItem value="filial">Filial</SelectItem><SelectItem value="treinamentos">Situação dos treinamentos</SelectItem></SelectContent></Select></div>
       </div>
 
-      {rows.length === 0 ? <Card><CardContent className="p-6 text-center text-sm text-muted-foreground">Nenhum colaborador encontrado com os filtros selecionados.</CardContent></Card> : (
-        <div className="grid gap-3 lg:grid-cols-2">{rows.map((row) => <MemberCard key={row.user_id} row={row} onOpen={() => onSelectMember(row)} />)}</div>
+      {rows.length === 0 ? <Card><CardContent className="p-6 text-center text-sm text-muted-foreground">Sem dados</CardContent></Card> : (
+        <div className="grid gap-3 lg:grid-cols-2">{rows.map((row) => <MemberCard key={row.user_id} row={row} commercial={commercialById.get(row.user_id)} onOpen={() => onSelectMember(row)} />)}</div>
       )}
 
       <Dialog open={!!drilldown} onOpenChange={(openState) => { if (!openState) setDrilldown(null); }}>
@@ -111,7 +118,7 @@ const GroupCard: React.FC<{ title: string; icon: React.ComponentType<{ className
   <button type="button" onClick={onClick} className="h-full text-left"><Card className="h-full transition-colors hover:border-primary/40"><CardContent className="space-y-3 p-3"><div className="flex items-center gap-2"><Icon className="h-4 w-4 text-primary" /><h3 className="text-sm font-semibold">{title}</h3></div><dl className="space-y-2">{items.map(([label, value]) => <div key={label} className="flex items-center justify-between gap-2 text-xs"><dt className="text-muted-foreground">{label}</dt><dd className="text-right font-semibold">{value}</dd></div>)}</dl><p className="text-[11px] font-medium text-primary">Ver colaboradores e registros</p></CardContent></Card></button>
 );
 
-const MemberCard: React.FC<{ row: MyDayTeamRow; onOpen: () => void }> = ({ row, onOpen }) => {
+const MemberCard: React.FC<{ row: MyDayTeamRow; commercial?: CommercialRow; onOpen: () => void }> = ({ row, commercial, onOpen }) => {
   const training = trainingProgressOf(row);
   const summary: [string, number | string][] = [
     ['Visitas pendentes', row.visitas_nao_se_aplica ? 'Não se aplica' : Number(row.visitas_pendencia_semana ?? 0)],
@@ -120,8 +127,9 @@ const MemberCard: React.FC<{ row: MyDayTeamRow; onOpen: () => void }> = ({ row, 
     ['Ações atrasadas', row.acoes_atrasadas],
     ['Treinamentos pendentes', training.pending_count],
   ];
+  const performance = commercial ? commercialPerformance(commercial) : null;
   return (
-    <Card><Collapsible><CollapsibleTrigger asChild><button type="button" className="w-full p-3 text-left"><div className="flex items-start justify-between gap-2"><div className="min-w-0"><p className="truncate font-semibold">{row.name}</p><p className="truncate text-xs text-muted-foreground">{row.filial_nome ?? '—'} · {myDayMemberFunctionLabel(row)}</p></div><ChevronDown className="h-4 w-4 shrink-0 text-muted-foreground" /></div><div className="mt-3 grid grid-cols-2 gap-2 sm:grid-cols-5">{summary.map(([label, value]) => <div key={label} className="rounded-md bg-muted/60 p-2"><p className="text-[10px] leading-tight text-muted-foreground">{label}</p><p className={`mt-1 font-semibold ${typeof value === 'number' && value > 0 ? 'text-destructive' : ''}`}>{value}</p></div>)}</div></button></CollapsibleTrigger><CollapsibleContent><div className="space-y-4 border-t p-3"><div className="grid grid-cols-2 gap-2 text-xs sm:grid-cols-4"><ActivityMetric label="Visitas hoje" value={row.visitas_hoje ?? 0} /><ActivityMetric label="Ligações hoje" value={row.ligacoes_hoje ?? 0} /><ActivityMetric label="Visitas atrasadas" value={row.visitas_atrasadas} /><ActivityMetric label="Total de pendências" value={teamPendingTotal(row)} /></div><TrainingProgressContent progress={training} compact onSelectTraining={onOpen} /><Button variant="outline" size="sm" onClick={onOpen}><CalendarClock className="mr-2 h-4 w-4" /> Abrir atividades do colaborador</Button></div></CollapsibleContent></Collapsible></Card>
+    <Card><div className="space-y-2 border-b p-3"><CommercialMetric label="Desempenho geral" value={performance?.overall ?? null} /><div className="grid grid-cols-1 gap-3 sm:grid-cols-2"><CommercialMetric label="Visitas" value={performance?.visits ?? null} /><CommercialMetric label="Ligações" value={performance?.calls ?? null} /></div></div><Collapsible><CollapsibleTrigger asChild><button type="button" className="w-full p-3 text-left"><div className="flex items-start justify-between gap-2"><div className="min-w-0"><p className="truncate font-semibold">{row.name}</p><p className="truncate text-xs text-muted-foreground">{row.filial_nome ?? '—'} · {myDayMemberFunctionLabel(row)}</p></div><ChevronDown className="h-4 w-4 shrink-0 text-muted-foreground" /></div><div className="mt-3 grid grid-cols-2 gap-2 sm:grid-cols-5">{summary.map(([label, value]) => <div key={label} className="rounded-md bg-muted/60 p-2"><p className="text-[10px] leading-tight text-muted-foreground">{label}</p><p className={`mt-1 font-semibold ${typeof value === 'number' && value > 0 ? 'text-destructive' : ''}`}>{value}</p></div>)}</div></button></CollapsibleTrigger><CollapsibleContent><div className="space-y-4 border-t p-3"><div className="grid grid-cols-2 gap-2 text-xs sm:grid-cols-4"><ActivityMetric label="Visitas hoje" value={row.visitas_hoje ?? 0} /><ActivityMetric label="Ligações hoje" value={row.ligacoes_hoje ?? 0} /><ActivityMetric label="Visitas atrasadas" value={row.visitas_atrasadas} /><ActivityMetric label="Total de pendências" value={teamPendingTotal(row)} /></div><TrainingProgressContent progress={training} compact onSelectTraining={onOpen} /><Button variant="outline" size="sm" onClick={onOpen}><CalendarClock className="mr-2 h-4 w-4" /> Abrir atividades do colaborador</Button></div></CollapsibleContent></Collapsible></Card>
   );
 };
 

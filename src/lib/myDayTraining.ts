@@ -40,7 +40,7 @@ export interface MyDayTeamViewFilters {
   search: string;
 }
 
-export type MyDayTeamSort = 'pendencias' | 'nome' | 'filial' | 'treinamentos';
+export type MyDayTeamSort = 'pendencias' | 'nome' | 'filial' | 'treinamentos' | 'desempenho_asc' | 'desempenho_desc';
 
 export const emptyTrainingProgress = (): MyDayTrainingProgress => ({
   total_hours: 0,
