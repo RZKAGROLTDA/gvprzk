@@ -1081,6 +1081,135 @@ export type Database = {
         }
         Relationships: []
       }
+      notification_dispatch_log: {
+        Row: {
+          channel: string
+          created_at: string
+          email: string | null
+          error: string | null
+          id: string
+          is_test: boolean
+          kind: string
+          notification_id: string | null
+          status: string
+          user_id: string | null
+        }
+        ComputedFields: never
+        Insert: {
+          channel: string
+          created_at?: string
+          email?: string | null
+          error?: string | null
+          id?: string
+          is_test?: boolean
+          kind: string
+          notification_id?: string | null
+          status: string
+          user_id?: string | null
+        }
+        Update: {
+          channel?: string
+          created_at?: string
+          email?: string | null
+          error?: string | null
+          id?: string
+          is_test?: boolean
+          kind?: string
+          notification_id?: string | null
+          status?: string
+          user_id?: string | null
+        }
+        Relationships: []
+      }
+      notification_settings: {
+        Row: {
+          criteria: NonNullable<Json>
+          email_enabled: boolean
+          id: number
+          internal_enabled: boolean
+          recipients: NonNullable<Json>
+          schedules: NonNullable<Json>
+          sender_email: string | null
+          timezone: string
+          updated_at: string
+          updated_by: string | null
+        }
+        ComputedFields: never
+        Insert: {
+          criteria?: NonNullable<Json>
+          email_enabled?: boolean
+          id?: number
+          internal_enabled?: boolean
+          recipients?: NonNullable<Json>
+          schedules?: NonNullable<Json>
+          sender_email?: string | null
+          timezone?: string
+          updated_at?: string
+          updated_by?: string | null
+        }
+        Update: {
+          criteria?: NonNullable<Json>
+          email_enabled?: boolean
+          id?: number
+          internal_enabled?: boolean
+          recipients?: NonNullable<Json>
+          schedules?: NonNullable<Json>
+          sender_email?: string | null
+          timezone?: string
+          updated_at?: string
+          updated_by?: string | null
+        }
+        Relationships: []
+      }
+      notifications: {
+        Row: {
+          created_at: string
+          dedupe_key: string
+          email_status: string | null
+          emailed_at: string | null
+          id: string
+          is_test: boolean
+          kind: string
+          link: string
+          payload: NonNullable<Json>
+          read_at: string | null
+          scope: string
+          title: string
+          user_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          created_at?: string
+          dedupe_key: string
+          email_status?: string | null
+          emailed_at?: string | null
+          id?: string
+          is_test?: boolean
+          kind: string
+          link?: string
+          payload: NonNullable<Json>
+          read_at?: string | null
+          scope?: string
+          title: string
+          user_id: string
+        }
+        Update: {
+          created_at?: string
+          dedupe_key?: string
+          email_status?: string | null
+          emailed_at?: string | null
+          id?: string
+          is_test?: boolean
+          kind?: string
+          link?: string
+          payload?: NonNullable<Json>
+          read_at?: string | null
+          scope?: string
+          title?: string
+          user_id?: string
+        }
+        Relationships: []
+      }
       opportunities: {
         Row: {
           cliente_nome: string
@@ -5064,6 +5193,15 @@ export type Database = {
           total_value: number
         }[]
       }
+      get_report_unique_clients: {
+        Args: {
+          p_end_date: string
+          p_filial_ids?: string[]
+          p_start_date: string
+          p_user_ids?: string[]
+        }
+        Returns: number
+      }
       get_reports_dataset_v2: {
         Args: {
           p_client_code?: string
@@ -6087,6 +6225,71 @@ export type Database = {
         Returns: Json
       }
       normalize_chassis: { Args: { p: string }; Returns: string }
+      notification_dispatch_history: {
+        Args: { p_limit?: number }
+        Returns: {
+          channel: string
+          created_at: string
+          email: string
+          error: string
+          id: string
+          is_test: boolean
+          kind: string
+          status: string
+          user_name: string
+        }[]
+      }
+      notification_preview: {
+        Args: { p_kind: string; p_user_id?: string }
+        Returns: Json
+      }
+      notification_recipients_preview: {
+        Args: Record<PropertyKey, never>
+        Returns: {
+          filial_nome: string
+          name: string
+          operational_function: string
+          scope: string
+          user_id: string
+        }[]
+      }
+      notification_send_test: { Args: { p_kind: string }; Returns: number }
+      notification_settings_get: {
+        Args: Record<PropertyKey, never>
+        Returns: Json
+      }
+      notification_settings_save: { Args: { p: Json }; Returns: Json }
+      notification_users_without_email: {
+        Args: Record<PropertyKey, never>
+        Returns: {
+          email: string
+          filial_nome: string
+          name: string
+          user_id: string
+        }[]
+      }
+      notifications_list: {
+        Args: { p_limit?: number }
+        Returns: {
+          created_at: string
+          id: string
+          is_test: boolean
+          kind: string
+          link: string
+          payload: Json
+          read_at: string
+          scope: string
+          title: string
+        }[]
+      }
+      notifications_mark_read: {
+        Args: { p_all?: boolean; p_ids?: string[] }
+        Returns: number
+      }
+      notifications_unread_count: {
+        Args: Record<PropertyKey, never>
+        Returns: number
+      }
       pops_assign_rac_by_client: {
         Args: {
           p_notes?: string
