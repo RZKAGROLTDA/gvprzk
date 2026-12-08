@@ -16,8 +16,9 @@
 - [x] Publicar se tudo aprovado
 
 ## Metas comerciais por função operacional
-- [ ] Complementar validação de valores esperados por função, metas efetivas das demais funções, equipe mista e performance antes de executar
-- [ ] Ajustar configuração existente e cálculos individuais/equipe sem alterar permissões ou treinamentos
-- [ ] Validar valores, periodicidades, dias úteis, pendências e telas com acesso real
+- [x] Complementar validação de valores esperados por função, metas efetivas das demais funções, equipe mista e performance antes de executar
+- [x] Ajustar configuração existente e cálculos individuais/equipe sem alterar permissões ou treinamentos
+- [x] Validar valores, periodicidades, dias úteis e pendências com dados reais dentro da transação
+- [ ] Conferir as telas com login real — sessão de navegador indisponível para o Supabase externo
 - [ ] Publicar após aprovação das validações
 - [x] Testar valores explícitos por função, metas efetivas das demais funções e equipe com periodicidades mistas em banco isolado (29 verificações)

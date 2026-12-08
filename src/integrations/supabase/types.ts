@@ -18,12 +18,14 @@ export type Database = {
         Row: {
           active: boolean
           activity_type: Database["public"]["Enums"]["goal_activity_type"]
+          applicable: boolean
           created_at: string
           created_by: string | null
           id: string
           notes: string | null
+          operational_function: string | null
           period_type: Database["public"]["Enums"]["goal_period_type"]
-          role: Database["public"]["Enums"]["app_role"]
+          role: Database["public"]["Enums"]["app_role"] | null
           target_value: number
           updated_at: string
           updated_by: string | null
@@ -33,12 +35,14 @@ export type Database = {
         Insert: {
           active?: boolean
           activity_type: Database["public"]["Enums"]["goal_activity_type"]
+          applicable?: boolean
           created_at?: string
           created_by?: string | null
           id?: string
           notes?: string | null
+          operational_function?: string | null
           period_type: Database["public"]["Enums"]["goal_period_type"]
-          role: Database["public"]["Enums"]["app_role"]
+          role?: Database["public"]["Enums"]["app_role"] | null
           target_value?: number
           updated_at?: string
           updated_by?: string | null
@@ -47,12 +51,14 @@ export type Database = {
         Update: {
           active?: boolean
           activity_type?: Database["public"]["Enums"]["goal_activity_type"]
+          applicable?: boolean
           created_at?: string
           created_by?: string | null
           id?: string
           notes?: string | null
+          operational_function?: string | null
           period_type?: Database["public"]["Enums"]["goal_period_type"]
-          role?: Database["public"]["Enums"]["app_role"]
+          role?: Database["public"]["Enums"]["app_role"] | null
           target_value?: number
           updated_at?: string
           updated_by?: string | null
