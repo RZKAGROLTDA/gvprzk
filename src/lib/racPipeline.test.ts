@@ -1,0 +1,39 @@
+import { describe, it, expect } from 'vitest';
+import { applyVisit, computeIndicators, type RacOpportunity, type RacBusiness } from './racPipeline';
+
+const o = (id: string, p: Partial<RacOpportunity> = {}): RacOpportunity => ({
+  id, clientCode: 'C1', clientName: 'X', filial: 'F', machine: 'M', serial: 'S1', origin: 'checklist',
+  need: 'n', family: 'f', technical: 'atencao', stage: 'nova', businessId: null, revisited: false, ...p,
+});
+
+describe('Pipeline RAC', () => {
+  it('não trabalhada continua aguardando e não conta revisita', () => {
+    const [a] = applyVisit([o('1')], [{ opportunityId: '1', outcome: 'nao_trabalhada' }]);
+    expect(a.stage).toBe('nova'); expect(a.revisited).toBe(false);
+  });
+  it('uma visita aplica resultados diferentes a cada oportunidade', () => {
+    const r = applyVisit([o('1'), o('2'), o('3'), o('4')], [
+      { opportunityId: '1', outcome: 'realizada', businessId: 'b1' },
+      { opportunityId: '2', outcome: 'negociacao', businessId: 'b2' },
+      { opportunityId: '3', outcome: 'perdida', lossReason: 'Preço', businessId: 'b3' },
+      { opportunityId: '4', outcome: 'em_atendimento' },
+    ]);
+    expect(r.map((x) => x.stage)).toEqual(['realizada', 'em_negociacao', 'perdida', 'em_atendimento']);
+  });
+  it('venda perdida exige motivo', () => {
+    expect(() => applyVisit([o('1')], [{ opportunityId: '1', outcome: 'perdida' }])).toThrow();
+  });
+  it('venda parcial mantém a necessidade aberta', () => {
+    const [a] = applyVisit([o('1')], [{ opportunityId: '1', outcome: 'realizada', partial: true }]);
+    expect(a.stage).toBe('em_negociacao');
+  });
+  it('valor de um negócio que atende várias oportunidades conta uma vez', () => {
+    const biz: RacBusiness[] = [{ id: 'b1', clientCode: 'C1', title: 't', status: 'venda_total', offered: 1000, sold: 1000, lost: 0, visitId: 'v' }];
+    const i = computeIndicators([o('1', { businessId: 'b1', stage: 'realizada' }), o('2', { businessId: 'b1', stage: 'realizada' })], biz);
+    expect(i.soldValue).toBe(1000);
+  });
+  it('máquina com POP e checklist conta uma vez na revisita', () => {
+    const i = computeIndicators([o('1', { origin: 'pop', revisited: true }), o('2')], []);
+    expect(i.machinesTotal).toBe(1); expect(i.machinesRevisited).toBe(1);
+  });
+});

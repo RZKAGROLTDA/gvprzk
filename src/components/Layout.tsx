@@ -62,6 +62,11 @@ const useNavigationItems = () => {
         path: '/pops',
         icon: Target,
         label: 'POPS 2026'
+      },
+      {
+        path: '/oportunidades-rac',
+        icon: Target,
+        label: 'Oportunidades RAC'
       }
     ],
     managementItems: [

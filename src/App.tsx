@@ -37,6 +37,7 @@ const Users = lazyPage(() => import("./pages/Users").then((m) => ({ default: m.U
 const Filiais = lazyPage(() => import("./pages/Filiais").then((m) => ({ default: m.Filiais })));
 const Equipamentos = lazyPage(() => import("./pages/Equipamentos"));
 const Pops = lazyPage(() => import("./pages/Pops"));
+const RacPipelineDemo = lazyPage(() => import("./pages/RacPipelineDemo"));
 const PerformanceByFilial = lazyPage(() => import("./pages/PerformanceByFilial"));
 const PerformanceBySeller = lazyPage(() => import("./pages/PerformanceBySeller"));
 const Reports = lazyPage(() => import("./pages/Reports"));
@@ -136,6 +137,7 @@ const ProtectedRoutes: React.FC<ProtectedRoutesProps> = ({ user, profile }) => {
       <Route path="/users" element={<Layout><Users /></Layout>} />
       <Route path="/filiais" element={<Layout><Filiais /></Layout>} />
       <Route path="/equipamentos" element={<Layout><Equipamentos /></Layout>} />
+      <Route path="/oportunidades-rac" element={<Layout><ErrorBoundary title="Não foi possível exibir Oportunidades RAC"><RacPipelineDemo /></ErrorBoundary></Layout>} />
       <Route path="/pops" element={<Layout><ErrorBoundary title="Não foi possível exibir o POPS"><Pops /></ErrorBoundary></Layout>} />
       <Route path="/diagnostico-midia" element={<Layout><MediaDiagnostics /></Layout>} />
       <Route path="/versoes-usuarios" element={<Layout><UserVersions /></Layout>} />
