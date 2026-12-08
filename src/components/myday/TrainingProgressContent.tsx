@@ -39,8 +39,8 @@ export const TrainingProgressContent: React.FC<{
         <button
           type="button"
           key={training.id}
-          disabled={!onSelectTraining}
-          onClick={() => onSelectTraining?.(training.id)}
+          disabled={!onSelectTraining || !training.training_id}
+          onClick={() => training.training_id && onSelectTraining?.(training.training_id)}
           className="flex w-full flex-wrap items-center justify-between gap-2 rounded-md border bg-card px-3 py-2 text-left text-sm transition-colors enabled:hover:bg-muted disabled:cursor-default"
         >
           <span className="min-w-0 font-medium">{training.name}</span>

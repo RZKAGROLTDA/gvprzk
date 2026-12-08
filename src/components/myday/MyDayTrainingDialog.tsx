@@ -11,7 +11,7 @@ export const MyDayTrainingDialog: React.FC<{ open: boolean; onOpenChange: (open:
   const { data, isLoading, isError, refetch } = useMyDayTrainingProgress(null, null, open);
   const [detail, setDetail] = React.useState<MyDayItem | null>(null);
   const selectTraining = (id: string) => {
-    const raw = data?.pending_trainings.find((training) => training.id === id);
+    const raw = data?.pending_trainings.find((training) => training.training_id === id);
     if (raw) setDetail(normalizeItem('trainings', raw));
   };
   return (

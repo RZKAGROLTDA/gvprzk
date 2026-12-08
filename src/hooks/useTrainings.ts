@@ -65,6 +65,7 @@ export const useTrainings = (filters: TrainingFilters = {}, enabled = true) => {
       let q = supabase
         .from('trainings')
         .select(TRAINING_COLUMNS)
+        .is('archived_at', null)
         .order('training_date', { ascending: false })
         .order('training_time', { ascending: true })
         .limit(500);
@@ -233,6 +234,7 @@ export const useTrainingCatalog = (enabled = true) =>
         .from('training_catalog')
         .select('id, name, default_hours')
         .eq('active', true)
+        .is('archived_at', null)
         .order('name', { ascending: true })
         .limit(500);
       if (error) throw error;

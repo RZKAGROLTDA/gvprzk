@@ -30,6 +30,8 @@ import {
   Target,
 
   Timer,
+  Upload,
+  Settings2,
   Trash2,
   TrendingUp,
   Users,
@@ -48,11 +50,13 @@ import {
   fetchTrainingCreatorNames,
   useDeleteTraining,
   useTrainingEmployees,
-  useTrainingGoal,
   useTrainingStats,
   useTrainings,
 } from '@/hooks/useTrainings';
 import { TrainingFormDialog } from '@/components/crm/TrainingFormDialog';
+import { TrainingAssignmentDialog, TrainingCycleDialog, TrainingImportDialog } from '@/components/crm/TrainingStructureDialogs';
+import { useTrainingCycles } from '@/hooks/useTrainingStructure';
+import { useFilteredConsultants } from '@/hooks/useFilteredConsultants';
 
 const ALL = 'all';
 
@@ -93,6 +97,7 @@ export const TrainingsPanel: React.FC = () => {
   const { isManager, isSupervisor } = useUserRole();
 
   const canSelectEmployee = isManager || isSupervisor;
+  const canManageStructure = isManager;
 
   // M3 — Etapa 3B: filtros e equipe seguem a Filial Ativa do cabeçalho.
   const {
@@ -112,6 +117,9 @@ export const TrainingsPanel: React.FC = () => {
   const [formOpen, setFormOpen] = useState(false);
   const [editing, setEditing] = useState<TrainingRow | null>(null);
   const [pendingDelete, setPendingDelete] = useState<TrainingRow | null>(null);
+  const [importOpen, setImportOpen] = useState(false);
+  const [assignmentOpen, setAssignmentOpen] = useState(false);
+  const [cycleOpen, setCycleOpen] = useState(false);
 
   const filters = useMemo(() => ({
     startDate: startDate || null,
@@ -143,7 +151,13 @@ export const TrainingsPanel: React.FC = () => {
 
   const { data: trainings = [], isLoading, error } = useTrainings(filters);
   const { data: stats } = useTrainingStats(filters);
-  const { data: goal } = useTrainingGoal();
+  const { data: cycles = [] } = useTrainingCycles();
+  const activeCycle = cycles.find((cycle) => cycle.active) ?? null;
+  const { consultants: importEmployees = [] } = useFilteredConsultants(null);
+  const importDirectory = useMemo(() => ({
+    filiais: filiais.map((filial) => ({ id: filial.id, nome: filial.nome })),
+    employees: importEmployees.map((employee) => ({ user_id: employee.id, name: employee.name })),
+  }), [filiais, importEmployees]);
 
   const rows = useMemo(
     () =>
@@ -201,30 +215,11 @@ const XLSX = await import('xlsx');
 
   return (
     <div className="space-y-4">
-      {goal && (
+      {activeCycle && (
         <Card className="border-primary/30">
-          <CardHeader className="pb-2">
-            <CardTitle className="flex items-center gap-2 text-base">
-              <Target className="h-4 w-4 text-primary" />
-              Meta até {formatDateDisplay(goal.deadline)}
-            </CardTitle>
-            <p className="text-sm text-muted-foreground">
-              Carga horária oficial do catálogo de treinamentos (independente dos filtros).
-            </p>
-          </CardHeader>
-          <CardContent className="space-y-3">
-            <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
-              <GoalStat label="Meta Total" value={`${formatHours(goal.total_hours)} h`} />
-              <GoalStat label="Realizadas" value={`${formatHours(goal.realized_hours)} h`} tone="success" />
-              <GoalStat label="Pendentes" value={`${formatHours(goal.pending_hours)} h`} tone="warning" />
-              <GoalStat label="% Execução" value={`${formatHours(goal.execution_percent)}%`} tone="primary" />
-            </div>
-            <div className="h-2 w-full overflow-hidden rounded-full bg-muted">
-              <div
-                className="h-full rounded-full bg-primary transition-all"
-                style={{ width: `${Math.min(100, Math.max(0, Number(goal.execution_percent) || 0))}%` }}
-              />
-            </div>
+          <CardContent className="flex flex-wrap items-center justify-between gap-2 p-3">
+            <div><p className="flex items-center gap-2 text-sm font-semibold"><Target className="h-4 w-4 text-primary" /> {activeCycle.name}</p><p className="text-xs text-muted-foreground">{formatDateDisplay(activeCycle.start_date)} a {formatDateDisplay(activeCycle.end_date)}</p></div>
+            <Badge variant="secondary">Metas calculadas por colaborador e atribuição</Badge>
           </CardContent>
         </Card>
       )}
@@ -240,6 +235,13 @@ const XLSX = await import('xlsx');
             </p>
           </div>
           <div className="flex flex-wrap gap-2">
+            {canManageStructure && (
+              <>
+                <Button variant="outline" onClick={() => setCycleOpen(true)}><Settings2 className="mr-2 h-4 w-4" /> Ciclos</Button>
+                <Button variant="outline" onClick={() => setImportOpen(true)}><Upload className="mr-2 h-4 w-4" /> Importar Excel</Button>
+                <Button variant="outline" onClick={() => setAssignmentOpen(true)}><Plus className="mr-2 h-4 w-4" /> Novo treinamento</Button>
+              </>
+            )}
             <Button variant="outline" onClick={handleExport} disabled={rows.length === 0 || isLoading}>
               <Download className="mr-2 h-4 w-4" /> Excel
             </Button>
@@ -397,6 +399,10 @@ const XLSX = await import('xlsx');
           </div>
         </CardContent>
       </Card>
+
+      <TrainingImportDialog open={importOpen} onOpenChange={setImportOpen} cycle={activeCycle} directory={importDirectory} />
+      <TrainingAssignmentDialog open={assignmentOpen} onOpenChange={setAssignmentOpen} cycle={activeCycle} directory={importDirectory} />
+      <TrainingCycleDialog open={cycleOpen} onOpenChange={setCycleOpen} cycles={cycles} />
 
       <TrainingFormDialog
         open={formOpen}

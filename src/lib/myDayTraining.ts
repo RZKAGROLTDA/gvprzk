@@ -6,6 +6,7 @@ export type TrainingPaceStatus = 'sem_meta' | 'concluida' | 'adiantado' | 'no_ri
 
 export interface MyDayPendingTraining {
   id: string;
+  training_id: string | null;
   name: string;
   training_date: string;
   training_time: string | null;
@@ -59,7 +60,7 @@ export const trainingProgressOf = (row: Partial<MyDayTeamRow>): MyDayTrainingPro
 });
 
 export const TRAINING_STATUS_LABELS: Record<TrainingPaceStatus, string> = {
-  sem_meta: 'Sem meta anual',
+  sem_meta: 'Meta ainda não definida',
   concluida: 'Meta concluída',
   adiantado: 'Acima do ritmo esperado',
   no_ritmo: 'No ritmo esperado',
