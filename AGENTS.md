@@ -29,3 +29,5 @@
 - Training management stays in CRM while CRM and Meu Dia share the same cycle-scoped assignment/progress RPCs; operational-function assignment follows the CRM classifier rather than authorization roles, and unscheduled required courses never enter the overdue activity block.
 - Training privileged logic lives in private.* SECURITY DEFINER functions behind public SECURITY INVOKER wrappers that require an active, approved caller; closed cycles read goals from training_cycle_frozen_goals so later profile changes never rewrite history.
 - Meu Dia team summary aggregates tasks/visits/returns once per request (member + alias ids join, no per-row resolve_primary_user_id) and materializes per-member training progress; training helpers match trainings by alias-id sets so indexes apply. Keeps Minha equipe under ~1 s for managers.
+
+- Commercial activity goals resolve through private.my_day_activity_goal over the existing configuration table; operational overrides apply to requested functions, while legacy fallbacks preserve other functions' effective goals.

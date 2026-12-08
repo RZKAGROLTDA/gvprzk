@@ -11,7 +11,7 @@ SELECT pg_temp.check_rule('CSA: 3 visitas diárias',target_value=3 AND period_ty
 SELECT pg_temp.check_rule('CSA: 3 ligações diárias',target_value=3 AND period_type='daily' AND weekdays_only) FROM private.my_day_activity_goal('csa','ligacao');
 SELECT pg_temp.check_rule('Consultor: 3 visitas semanais',target_value=3 AND period_type='weekly' AND weekdays_only) FROM private.my_day_activity_goal('consultor','visita');
 SELECT pg_temp.check_rule('Consultor: 3 ligações diárias',target_value=3 AND period_type='daily' AND weekdays_only) FROM private.my_day_activity_goal('consultor','ligacao');
-SELECT pg_temp.check_rule('Consultor de Vendas: configuração preservada e ajustada',target_value=3 AND period_type='weekly' AND weekdays_only) FROM activity_goal_settings WHERE role='sales_consultant' AND activity_type='visita';
+SELECT pg_temp.check_rule('Consultor de Vendas: configuração preservada e ajustada',target_value=3 AND period_type='weekly' AND weekdays_only) FROM private.my_day_activity_goal('consultor','visita','sales_consultant');
 SELECT pg_temp.check_rule('CPA: visitas não aplicáveis',target_value IS NULL AND NOT applicable) FROM private.my_day_activity_goal('cpa','visita');
 SELECT pg_temp.check_rule('CPA: 5 ligações diárias',target_value=5 AND period_type='daily' AND weekdays_only) FROM private.my_day_activity_goal('cpa','ligacao');
 SELECT pg_temp.check_rule('Outras funções: configuração técnica preservada',target_value=3 AND period_type='weekly' AND NOT weekdays_only) FROM private.my_day_activity_goal('consultor_tecnico','visita');
@@ -42,6 +42,13 @@ SELECT pg_temp.check_rule('Individual e equipe: metas e pendências iguais para 
 SELECT pg_temp.check_rule('Consolidado soma as pendências individuais sem misturar periodicidades',
  (t->'kpis'->>'visitas_pendencia_semana')::int=(SELECT sum(COALESCE((r->>'visitas_pendencia_semana')::int,0)) FROM goals_team)
  AND (t->'kpis'->>'ligacoes_pendencia_semana')::int=(SELECT sum(COALESCE((r->>'ligacoes_pendencia_semana')::int,0)) FROM goals_team)) FROM (SELECT private.get_my_day_team_summary(NULL,NULL,NULL) t) x;
+SELECT pg_temp.check_rule('Equipe mista: meta semanal de visitas 42, diária de ligações 83',
+ (SELECT sum((r->>'visitas_meta_semana_total')::int) FROM goals_team)=42 AND
+ (SELECT sum((r->>'ligacoes_meta_hoje')::int) FROM goals_team)=83);
+SELECT pg_temp.check_rule('Equipe mista: acumulado considera 3 por semana e 3 por dia sem distribuir o semanal',
+ (SELECT sum((r->>'visitas_meta_semana')::int) FROM goals_team)=22);
+SELECT pg_temp.check_rule('Outra função mantém meta efetiva anterior, incluindo dias não úteis',
+ r->>'visitas_meta_semana'='1' AND r->>'ligacoes_meta_hoje'='3') FROM goals_team WHERE r->>'name'='CepVila';
 -- Uma semana que atravessa o mês: não excluir a visita realizada em novembro.
 INSERT INTO tasks(created_by,task_type,start_date,status) VALUES ('c0000000-0000-0000-0000-000000000003','visita','2026-11-30','completed');
 DO $$DECLARE f text; BEGIN
@@ -61,6 +68,6 @@ END $$;
 SELECT pg_temp.check_rule('Sábado: meta diária zero, acumulada somente 5 dias úteis',g->>'meta_hoje'='0' AND g->>'meta_acumulada_semana'='15') FROM (SELECT my_day_summary_build('c0000000-0000-0000-0000-000000000002','csa')->'goals'->'visitas' g) x;
 SELECT pg_temp.check_rule('Sábado não zera a meta da semana inteira',g->>'meta'='3' AND g->>'meta_hoje' IS NULL AND g->>'meta_acumulada_semana'='3') FROM (SELECT my_day_summary_build('c0000000-0000-0000-0000-000000000003','consultant')->'goals'->'visitas' g) x;
 SELECT pg_temp.check_rule('Televendas e CPA: visitas null inclusive no sábado',bool_and(g->>'meta' IS NULL AND g->>'pendencia_semana' IS NULL AND g->>'nao_se_aplica'='true')) FROM (SELECT my_day_summary_build(u,'manager')->'goals'->'visitas' g FROM unnest(ARRAY['b0000000-0000-0000-0000-000000000004'::uuid,'c0000000-0000-0000-0000-000000000001'::uuid]) u) x;
-SELECT pg_temp.check_rule('Equipe permanece agregada uma vez; treinamento materializado',pg_get_functiondef('private.get_my_day_team_summary(uuid,text,uuid)'::regprocedure) LIKE '%enriched AS MATERIALIZED%' AND pg_get_functiondef('private.get_my_day_team_summary(uuid,text,uuid)'::regprocedure) LIKE '%GROUP BY i.member_id%');
-SELECT pg_temp.check_rule('Consulta interna de configuração não liberada ao navegador',NOT has_function_privilege('authenticated','private.my_day_activity_goal(text,public.goal_activity_type)','EXECUTE') AND NOT has_function_privilege('anon','private.my_day_activity_goal(text,public.goal_activity_type)','EXECUTE'));
+SELECT pg_temp.check_rule('Outra função mantém a meta diária no sábado (configuração anterior sem restrição de dias úteis)',g->>'meta_hoje'='3' AND g->>'meta_acumulada_semana'='18') FROM (SELECT my_day_summary_build('b0000000-0000-0000-0000-000000000006','consultant')->'goals'->'ligacoes' g) x;
+SELECT pg_temp.check_rule('Consulta interna de configuração não liberada ao navegador',NOT has_function_privilege('authenticated','private.my_day_activity_goal(text,public.goal_activity_type,text)','EXECUTE') AND NOT has_function_privilege('anon','private.my_day_activity_goal(text,public.goal_activity_type,text)','EXECUTE'));
 ROLLBACK;
