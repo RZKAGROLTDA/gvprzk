@@ -15,6 +15,7 @@ interface GoalCardProps {
 
 const GoalCard: React.FC<GoalCardProps> = ({ title, icon: Icon, goal, noGoalLabel }) => {
   const semMetaHoje = !!goal?.sem_meta_hoje;
+  const naoSeAplica = goal?.nao_se_aplica === true;
   const semanal = goal?.period_type === 'weekly';
 
   // HOJE
@@ -55,7 +56,9 @@ const GoalCard: React.FC<GoalCardProps> = ({ title, icon: Icon, goal, noGoalLabe
             <>
               <p className="text-xl sm:text-2xl font-bold leading-none">{feitoHoje}</p>
               <p className="text-xs text-muted-foreground">
-                {semMetaHoje
+                {naoSeAplica
+                  ? 'Não se aplica'
+                  : semMetaHoje
                   ? 'Sem meta hoje'
                   : semanal
                     ? 'Meta apurada na semana'
@@ -88,7 +91,7 @@ const GoalCard: React.FC<GoalCardProps> = ({ title, icon: Icon, goal, noGoalLabe
             Pendência da semana
           </p>
           {!temMeta || pendSemana == null ? (
-            <p className="text-xs text-muted-foreground">Sem meta cadastrada</p>
+            <p className="text-xs text-muted-foreground">{naoSeAplica ? 'Não se aplica' : 'Sem meta cadastrada'}</p>
           ) : pendSemana === 0 ? (
             <p className="flex items-center gap-1 text-sm font-semibold text-primary">
               <CheckCircle2 className="h-4 w-4" /> Em dia
@@ -97,13 +100,13 @@ const GoalCard: React.FC<GoalCardProps> = ({ title, icon: Icon, goal, noGoalLabe
             <p className="text-lg sm:text-xl font-bold leading-none text-destructive">
               {pendSemana}
               <span className="ml-1 text-xs font-medium text-muted-foreground">
-                em atraso na semana
+                {semanal ? 'a realizar na semana' : 'em atraso na semana'}
               </span>
             </p>
           )}
           {temMeta && metaSemana != null && (
             <p className="text-[11px] text-muted-foreground">
-              {feitoSemana} de {metaSemana} até hoje
+              {feitoSemana} de {metaSemana} {semanal ? 'na semana' : 'até hoje'}
             </p>
           )}
         </div>

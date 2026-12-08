@@ -37,6 +37,7 @@ export const emptyMessage = (block: MyDayBlock, bucket: MyDayBucket): string => 
 };
 
 export interface MyDayGoal {
+  nao_se_aplica?: boolean;
   meta: number | null;
   realizado: number;
   faltam: number | null;
@@ -255,6 +256,7 @@ export interface MyDayTeamRow {
   filial_nome: string | null;
   visitas_realizado: number;
   visitas_meta: number | null;
+  visitas_nao_se_aplica?: boolean;
   ligacoes_realizado: number;
   ligacoes_meta: number | null;
   visitas_hoje?: number;

@@ -14,3 +14,8 @@
 - [x] Corrigir "Nenhuma funções" no filtro de funções comerciais
 - [x] Medir treinamentos por colaborador e simular base importada em ambiente isolado
 - [x] Publicar se tudo aprovado
+
+## Metas comerciais por função operacional
+- [ ] Ajustar configuração existente e cálculos individuais/equipe sem alterar permissões ou treinamentos
+- [ ] Validar valores, periodicidades, dias úteis, pendências e telas com acesso real
+- [ ] Publicar após aprovação das validações

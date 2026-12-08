@@ -58,6 +58,30 @@ describe('Meu Dia — filtros comerciais da equipe', () => {
 });
 
 describe('Meu Dia — consolidação sem duplicidade', () => {
+  it('soma metas semanais individuais sem converter a meta semanal de 3 visitas em meta diária', () => {
+    const metrics = summarizeMyDayTeam([
+      row({ user_id: 'rac', visitas_meta_semana_total: 15 }),
+      row({ user_id: 'consultor', visitas_meta_semana_total: 3, visitas_meta_hoje: null }),
+      row({ user_id: 'cpa', visitas_meta_semana_total: null, visitas_pendencia_semana: null }),
+      row({ user_id: 'televendas', visitas_meta_semana_total: null, visitas_pendencia_semana: null }),
+    ]);
+    expect(metrics.visitasMetaSemana).toBe(18);
+  });
+
+  it('consolida ligações diárias de Televendas 20, CPA 5, RAC 3 e consultor 3', () => {
+    const metrics = summarizeMyDayTeam([
+      row({ user_id: 'televendas', ligacoes_meta_hoje: 20 }),
+      row({ user_id: 'cpa', ligacoes_meta_hoje: 5 }),
+      row({ user_id: 'rac', ligacoes_meta_hoje: 3 }),
+      row({ user_id: 'consultor', ligacoes_meta_hoje: 3 }),
+    ]);
+    expect(metrics.ligacoesMetaDiaria).toBe(31);
+  });
+
+  it('não acrescenta penalização de meta de visitas não aplicável', () => {
+    const base = row({ visitas_meta: null, visitas_nao_se_aplica: true, visitas_pendencia_semana: null });
+    expect(teamPendingTotal(base)).toBe(10);
+  });
   it('conta cada pendência uma única vez no total do colaborador', () => {
     expect(teamPendingTotal(row({}))).toBe(11);
   });
