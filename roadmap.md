@@ -13,4 +13,4 @@
 - [x] Otimizar get_my_day_team_summary (agregação única) e validar tempos/indicadores (gerente, supervisores)
 - [x] Corrigir "Nenhuma funções" no filtro de funções comerciais
 - [x] Medir treinamentos por colaborador e simular base importada em ambiente isolado
-- [ ] Publicar se tudo aprovado
+- [x] Publicar se tudo aprovado
