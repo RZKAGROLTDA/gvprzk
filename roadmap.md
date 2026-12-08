@@ -7,3 +7,4 @@
 - [x] Apresentar o diagnóstico das vendas parciais sem valor, sem alterar dados ou cálculos históricos
 - [ ] Correção histórica de status inconsistentes e oportunidades ausentes — aguardando decisão
 - [ ] Cargo do Gabriel — regularizar pelo painel administrativo após confirmar função
+- Treinamentos: migração executada; aguardando a planilha oficial pelo CRM.
