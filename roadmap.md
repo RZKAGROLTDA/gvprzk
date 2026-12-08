@@ -39,3 +39,10 @@
 - [ ] Conteúdos distintos, critérios de desempenho/pendências e treinamentos anuais
 - [ ] Corrigir clientes distintos em resumos multifiliais e validar duplicidades/permissões
 - [ ] Preparar agendamento desligado e Resend sem contratação
+
+## Validação final solicitada
+- [ ] Testar notificação real de outro usuário: leitura e alteração bloqueadas
+- [ ] Testar histórico após perda de função de gestor ou remoção de filial
+- [ ] Unificar identidade de clientes por código/nome sem duplicar
+- [ ] Reverter registros de teste com sentinela exclusiva; erros inesperados devem falhar
+- [ ] Confirmar agendas pausadas e e-mails desligados; apresentar para aprovação sem publicar
