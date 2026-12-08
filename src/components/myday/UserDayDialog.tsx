@@ -14,7 +14,7 @@ import { PendingBlock } from '@/components/myday/PendingBlock';
 import { useMyDayUserSummary } from '@/hooks/useMyDay';
 import { SeeAllDialog } from '@/components/myday/SeeAllDialog';
 import { ActivityDetailDialog } from '@/components/myday/ActivityDetailDialog';
-import { getRoleLabel } from '@/lib/roles';
+import { myDayMemberFunctionLabel } from '@/lib/myDayTraining';
 import type { MyDayBlock, MyDayBucket, MyDayItem, MyDayTeamRow } from '@/lib/myDay';
 
 const BUCKETS: MyDayBucket[] = ['overdue', 'today', 'upcoming'];
@@ -42,7 +42,7 @@ export const UserDayDialog: React.FC<UserDayDialogProps> = ({ open, member, fili
             {member?.name ?? 'Colaborador'}
           </DialogTitle>
           <DialogDescription>
-            {member ? getRoleLabel(member.role) : ''}
+            {member ? myDayMemberFunctionLabel(member) : ''}
             {member?.filial_nome ? ` • ${member.filial_nome}` : ''} — visualização somente leitura
           </DialogDescription>
         </DialogHeader>

@@ -226,46 +226,24 @@ export interface TrainingCatalogItem {
 }
 
 /** Catálogo oficial de treinamentos disponíveis para agendamento. */
-export const useTrainingCatalog = (enabled = true) =>
+export const useTrainingCatalog = (enabled = true, cycleId?: string | null) =>
   useQuery({
-    queryKey: ['training-catalog'],
+    queryKey: ['training-catalog', cycleId ?? null],
     queryFn: async () => {
-      const { data, error } = await supabase
+      let q: any = supabase
         .from('training_catalog')
         .select('id, name, default_hours')
         .eq('active', true)
         .is('archived_at', null)
         .order('name', { ascending: true })
         .limit(500);
+      if (cycleId) q = q.eq('cycle_id', cycleId);
+      const { data, error } = await q;
       if (error) throw error;
       return (data ?? []) as TrainingCatalogItem[];
     },
     enabled,
     staleTime: 30 * 60 * 1000,
     gcTime: 60 * 60 * 1000,
-    refetchOnWindowFocus: false,
-  });
-
-export interface TrainingGoal {
-  total_hours: number;
-  realized_hours: number;
-  pending_hours: number;
-  execution_percent: number;
-  deadline: string;
-}
-
-/** Meta global de horas (independente dos filtros de tela). */
-export const useTrainingGoal = (enabled = true) =>
-  useQuery({
-    queryKey: ['training-goal'],
-    queryFn: async () => {
-      const { data, error } = await supabase.rpc('get_training_goal');
-      if (error) throw error;
-      const row = Array.isArray(data) ? data[0] : data;
-      return (row ?? null) as unknown as TrainingGoal | null;
-    },
-    enabled,
-    staleTime: 5 * 60 * 1000,
-    gcTime: 10 * 60 * 1000,
     refetchOnWindowFocus: false,
   });

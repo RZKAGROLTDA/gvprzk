@@ -1,5 +1,5 @@
 import { divisionalOfFilial, type CrmDivisional } from '@/lib/crmDivisional';
-import { sellerFunctionOf, type SellerFunction } from '@/lib/crmSellerFunction';
+import { sellerFunctionOf, SELLER_FUNCTION_LABELS, type SellerFunction } from '@/lib/crmSellerFunction';
 import type { MyDayTeamRow } from '@/lib/myDay';
 
 export type TrainingPaceStatus = 'sem_meta' | 'concluida' | 'adiantado' | 'no_ritmo' | 'abaixo';
@@ -8,8 +8,9 @@ export interface MyDayPendingTraining {
   id: string;
   training_id: string | null;
   name: string;
-  training_date: string;
+  training_date: string | null;
   training_time: string | null;
+  schedule_status: 'nao_agendado' | 'agendado' | 'atrasado';
   hours: number;
 }
 
@@ -22,6 +23,9 @@ export interface MyDayTrainingProgress {
   expected_percent: number;
   suggested_weekly_hours: number;
   pending_count: number;
+  scheduled_count: number;
+  unscheduled_count: number;
+  overdue_count: number;
   status: TrainingPaceStatus;
   below_expected: boolean;
   deadline: string | null;
@@ -47,6 +51,9 @@ export const emptyTrainingProgress = (): MyDayTrainingProgress => ({
   expected_percent: 0,
   suggested_weekly_hours: 0,
   pending_count: 0,
+  scheduled_count: 0,
+  unscheduled_count: 0,
+  overdue_count: 0,
   status: 'sem_meta',
   below_expected: false,
   deadline: null,
@@ -83,7 +90,7 @@ export function filterMyDayTeamRows(rows: MyDayTeamRow[], filters: MyDayTeamView
   const term = filters.search.trim().toLocaleLowerCase('pt-BR');
   return rows.filter((row) => {
     const divisional = divisionalOfFilial(row.filial_nome);
-    const sellerFunction = sellerFunctionOf(row.role, row.filial_nome);
+    const sellerFunction = sellerFunctionOf(row.operational_role ?? row.role, row.filial_nome);
     return (
       (filters.divisionals === null || (divisional !== null && selected(filters.divisionals, divisional))) &&
       (filters.filialIds === null || (!!row.filial_id && selected(filters.filialIds, row.filial_id))) &&
@@ -93,6 +100,9 @@ export function filterMyDayTeamRows(rows: MyDayTeamRow[], filters: MyDayTeamView
     );
   });
 }
+
+export const myDayMemberFunctionLabel = (row: MyDayTeamRow): string =>
+  SELLER_FUNCTION_LABELS[sellerFunctionOf(row.operational_role ?? row.role, row.filial_nome)];
 
 export function sortMyDayTeamRows(rows: MyDayTeamRow[], sort: MyDayTeamSort): MyDayTeamRow[] {
   return [...rows].sort((a, b) => {
@@ -134,6 +144,9 @@ export function summarizeMyDayTeam(rows: MyDayTeamRow[]) {
     acoesAtrasadas: sum(rows, (row) => row.acoes_atrasadas),
     acoesHoje: sum(rows, (row) => row.acoes_hoje),
     treinamentosPendentes: sum(rows, (row) => trainingProgressOf(row).pending_count),
+    treinamentosAgendados: sum(rows, (row) => trainingProgressOf(row).scheduled_count),
+    treinamentosNaoAgendados: sum(rows, (row) => trainingProgressOf(row).unscheduled_count),
+    treinamentosAtrasados: sum(rows, (row) => trainingProgressOf(row).overdue_count),
     horasPendentes: sum(rows, (row) => trainingProgressOf(row).pending_hours),
     horasRealizadas: realizedHours,
     treinamentosAbaixo: rows.filter((row) => trainingProgressOf(row).below_expected).length,

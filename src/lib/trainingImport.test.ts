@@ -8,7 +8,13 @@ describe('Importação da nova base de treinamentos', () => {
   it('aceita atribuição por função sem criar carga horária fixa para a função', () => {
     const result = parseTrainingImportTable([[...TRAINING_IMPORT_HEADERS], line()], directory);
     expect(result.issues).toEqual([]);
-    expect(result.rows[0]).toMatchObject({ name: 'Operação Segura', hours: 8, role: 'consultant', filial_id: null, user_id: null });
+    expect(result.rows[0]).toMatchObject({ name: 'Operação Segura', hours: 8, operational_function: 'consultor', filial_id: null, user_id: null });
+  });
+
+  it('aceita RAC, CEP e Televendas como funções operacionais', () => {
+    const result = parseTrainingImportTable([[...TRAINING_IMPORT_HEADERS], line('RAC'), line('CEP'), line('Televendas')], directory);
+    expect(result.issues).toEqual([]);
+    expect(result.rows.map((row) => row.operational_function)).toEqual(['rac', 'cep', 'televendas']);
   });
 
   it('resolve filial e colaborador pelos nomes oficiais', () => {

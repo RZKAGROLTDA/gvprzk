@@ -1,4 +1,4 @@
-import { ROLE_LABELS } from '@/lib/roles';
+import { SELLER_FUNCTION_LABELS } from '@/lib/crmSellerFunction';
 
 export const TRAINING_IMPORT_HEADERS = ['Treinamento', 'Horas', 'Obrigatório', 'Conta para meta', 'Tipo de atribuição', 'Atribuição'] as const;
 
@@ -8,7 +8,7 @@ export interface TrainingImportPayloadRow {
   hours: number;
   mandatory: boolean;
   counts_for_goal: boolean;
-  role: string | null;
+  operational_function: string | null;
   filial_id: string | null;
   user_id: string | null;
 }
@@ -42,8 +42,8 @@ export function parseTrainingImportTable(table: unknown[][], directory: Training
   if (!table.length || JSON.stringify(table[0].map((cell) => String(cell ?? '').trim())) !== JSON.stringify([...TRAINING_IMPORT_HEADERS])) {
     return { rows: [] as TrainingImportPayloadRow[], issues: [{ row: 1, message: `Use o modelo com as colunas: ${TRAINING_IMPORT_HEADERS.join(', ')}.` }] };
   }
-  const roleByName = new Map(Object.entries(ROLE_LABELS).map(([role, label]) => [norm(label), role]));
-  Object.entries(ROLE_LABELS).forEach(([role]) => roleByName.set(norm(role), role));
+  const roleByName = new Map(Object.entries(SELLER_FUNCTION_LABELS).map(([role, label]) => [norm(label), role]));
+  Object.entries(SELLER_FUNCTION_LABELS).forEach(([role]) => roleByName.set(norm(role), role));
   const rows: TrainingImportPayloadRow[] = [];
   const seen = new Set<string>();
   const definitions = new Map<string, string>();
@@ -66,13 +66,13 @@ export function parseTrainingImportTable(table: unknown[][], directory: Training
     if (!type) rowIssues.push('Tipo de atribuição deve ser Função, Filial ou Colaborador');
     if (!targetText) rowIssues.push('Informe a atribuição');
 
-    let role: string | null = null;
+    let operationalFunction: string | null = null;
     let filialId: string | null = null;
     let userId: string | null = null;
     if (type && targetText) {
       if (type === 'funcao') {
-        role = roleByName.get(norm(targetText)) ?? null;
-        if (!role) rowIssues.push(`Função não reconhecida: ${targetText}`);
+        operationalFunction = roleByName.get(norm(targetText)) ?? null;
+        if (!operationalFunction) rowIssues.push(`Função não reconhecida: ${targetText}`);
       } else if (type === 'filial') {
         const matches = directory.filiais.filter((filial) => norm(filial.nome) === norm(targetText));
         filialId = matches.length === 1 ? matches[0].id : null;
@@ -94,10 +94,10 @@ export function parseTrainingImportTable(table: unknown[][], directory: Training
       return;
     }
     definitions.set(norm(name), definition);
-    const key = JSON.stringify([norm(name), type, role, filialId, userId]);
+    const key = JSON.stringify([norm(name), type, operationalFunction, filialId, userId]);
     if (seen.has(key)) return;
     seen.add(key);
-    rows.push({ name, hours: duration!, mandatory: mandatory!, counts_for_goal: counts!, role, filial_id: filialId, user_id: userId });
+    rows.push({ name, hours: duration!, mandatory: mandatory!, counts_for_goal: counts!, operational_function: operationalFunction, filial_id: filialId, user_id: userId });
   });
   return { rows, issues };
 }

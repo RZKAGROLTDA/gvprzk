@@ -9,7 +9,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@
 import { Checkbox } from '@/components/ui/checkbox';
 import { Download, FileSpreadsheet, Loader2, Upload } from 'lucide-react';
 import { toast } from 'sonner';
-import { ASSIGNABLE_ROLES } from '@/lib/roles';
+import { SELLER_FUNCTION_LABELS, SELLER_FUNCTION_ORDER } from '@/lib/crmSellerFunction';
 import {
   downloadTrainingImportTemplate,
   readTrainingImportFile,
@@ -65,7 +65,7 @@ export const TrainingImportDialog: React.FC<{
       {(reading || mutation.isPending) && <p className="flex items-center gap-2 text-sm text-muted-foreground"><Loader2 className="h-4 w-4 animate-spin" /> {mutation.isPending ? 'Importando...' : 'Validando planilha...'}</p>}
       {file && !reading && <div className="flex flex-wrap gap-2"><Badge variant="secondary">{rows.length} atribuição(ões) válidas</Badge><Badge variant={issues.length ? 'destructive' : 'secondary'}>{issues.length} pendência(s) de validação</Badge></div>}
       {issues.length > 0 && <div className="max-h-56 space-y-1 overflow-y-auto rounded-md border p-3">{issues.slice(0, 50).map((issue, index) => <p key={`${issue.row}-${index}`} className="text-xs text-destructive">Linha {issue.row}: {issue.message}</p>)}{issues.length > 50 && <p className="text-xs text-muted-foreground">Exibindo as primeiras 50 pendências.</p>}</div>}
-      {rows.length > 0 && issues.length === 0 && <div className="max-h-56 space-y-1 overflow-y-auto rounded-md border p-3">{rows.slice(0, 30).map((row, index) => <p key={`${row.name}-${index}`} className="text-xs"><span className="font-medium">{row.name}</span> · {row.hours} h · {row.role ? 'Função' : row.filial_id ? 'Filial' : 'Colaborador'}</p>)}{rows.length > 30 && <p className="text-xs text-muted-foreground">Exibindo as primeiras 30 linhas válidas.</p>}</div>}
+      {rows.length > 0 && issues.length === 0 && <div className="max-h-56 space-y-1 overflow-y-auto rounded-md border p-3">{rows.slice(0, 30).map((row, index) => <p key={`${row.name}-${index}`} className="text-xs"><span className="font-medium">{row.name}</span> · {row.hours} h · {row.operational_function ? 'Função' : row.filial_id ? 'Filial' : 'Colaborador'}</p>)}{rows.length > 30 && <p className="text-xs text-muted-foreground">Exibindo as primeiras 30 linhas válidas.</p>}</div>}
       <DialogFooter><Button variant="outline" onClick={() => onOpenChange(false)}>Cancelar</Button><Button onClick={() => void submit()} disabled={!cycle || !rows.length || !!issues.length || reading || mutation.isPending}><Upload className="mr-2 h-4 w-4" /> Importar base</Button></DialogFooter>
     </DialogContent></Dialog>
   );
@@ -82,12 +82,12 @@ export const TrainingAssignmentDialog: React.FC<{
   const [type, setType] = React.useState<'funcao' | 'filial' | 'colaborador'>('funcao');
   const [target, setTarget] = React.useState('');
   React.useEffect(() => { if (open) { setName(''); setHours(''); setMandatory(true); setCounts(true); setType('funcao'); setTarget(''); } }, [open]);
-  const targets = type === 'funcao' ? ASSIGNABLE_ROLES.map((role) => ({ id: role.value, name: role.label })) : type === 'filial' ? directory.filiais.map((f) => ({ id: f.id, name: f.nome })) : directory.employees;
+  const targets = type === 'funcao' ? SELLER_FUNCTION_ORDER.map((fn) => ({ id: fn, name: SELLER_FUNCTION_LABELS[fn] })) : type === 'filial' ? directory.filiais.map((f) => ({ id: f.id, name: f.nome })) : directory.employees;
   const submit = async () => {
     const parsedHours = Number(hours.replace(',', '.'));
     if (!cycle || !name.trim() || !target || !Number.isFinite(parsedHours) || parsedHours <= 0) return toast.error('Preencha treinamento, horas e atribuição.');
     try {
-      await mutation.mutateAsync({ cycleId: cycle.id, row: { name: name.trim(), hours: parsedHours, mandatory, counts_for_goal: counts, role: type === 'funcao' ? target : null, filial_id: type === 'filial' ? target : null, user_id: type === 'colaborador' ? target : null } });
+      await mutation.mutateAsync({ cycleId: cycle.id, row: { name: name.trim(), hours: parsedHours, mandatory, counts_for_goal: counts, operational_function: type === 'funcao' ? target : null, filial_id: type === 'filial' ? target : null, user_id: type === 'colaborador' ? target : null } });
       toast.success('Treinamento e atribuição salvos.'); onOpenChange(false);
     } catch (error: unknown) { toast.error(error instanceof Error ? error.message : 'Não foi possível salvar.'); }
   };

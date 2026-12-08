@@ -12,7 +12,8 @@ export const TrainingProgressContent: React.FC<{
   progress: MyDayTrainingProgress;
   compact?: boolean;
   onSelectTraining?: (id: string) => void;
-}> = ({ progress, compact = false, onSelectTraining }) => (
+  showList?: boolean;
+}> = ({ progress, compact = false, onSelectTraining, showList = true }) => (
   <div className="space-y-3">
     <div className={`grid gap-2 ${compact ? 'grid-cols-2 sm:grid-cols-4' : 'grid-cols-2 sm:grid-cols-3'}`}>
       <Metric label="Meta anual" value={hours(progress.total_hours)} />
@@ -22,6 +23,12 @@ export const TrainingProgressContent: React.FC<{
       <Metric label="Esperado até hoje" value={`${number(progress.expected_percent)}%`} />
       <Metric label="Sugestão semanal" value={hours(progress.suggested_weekly_hours)} />
     </div>
+    <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
+      <Metric label="Obrigatórios pendentes" value={String(progress.pending_count)} />
+      <Metric label="Agendados pendentes" value={String(progress.scheduled_count)} />
+      <Metric label="Não agendados" value={String(progress.unscheduled_count)} />
+      <Metric label="Atrasados" value={String(progress.overdue_count)} />
+    </div>
     <Progress value={Math.max(0, Math.min(100, progress.execution_percent))} className="h-2" />
     <div className="flex flex-wrap items-center gap-2">
       <Badge variant={progress.below_expected ? 'destructive' : 'secondary'}>
@@ -29,7 +36,7 @@ export const TrainingProgressContent: React.FC<{
       </Badge>
       {progress.deadline && <span className="text-xs text-muted-foreground">Prazo: {formatDateDisplay(progress.deadline)}</span>}
     </div>
-    <div className="space-y-2">
+    {showList && <div className="space-y-2">
       <p className="flex items-center gap-2 text-xs font-semibold uppercase tracking-wide text-muted-foreground">
         <GraduationCap className="h-4 w-4" /> Treinamentos pendentes ({progress.pending_count})
       </p>
@@ -45,11 +52,11 @@ export const TrainingProgressContent: React.FC<{
         >
           <span className="min-w-0 font-medium">{training.name}</span>
           <span className="shrink-0 text-xs text-muted-foreground">
-            {formatDateDisplay(training.training_date)} · {number(training.hours)} h
+            {training.training_date ? formatDateDisplay(training.training_date) : 'Não agendado'} · {number(training.hours)} h
           </span>
         </button>
       ))}
-    </div>
+    </div>}
   </div>
 );
 

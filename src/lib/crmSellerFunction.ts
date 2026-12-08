@@ -2,10 +2,10 @@
  * Função comercial do colaborador nos filtros do CRM (não é cargo de permissão).
  * Base: profiles.role (cadastro operacional) + filial Tele Vendas => "Televendas".
  */
-export type SellerFunction = 'televendas' | 'consultor' | 'consultor_tecnico' | 'rac' | 'cpa' | 'csa' | 'supervisor' | 'gerente' | 'outra';
+export type SellerFunction = 'televendas' | 'consultor' | 'consultor_tecnico' | 'rac' | 'cpa' | 'csa' | 'cep' | 'supervisor' | 'gerente' | 'outra';
 
 export const SELLER_FUNCTION_LABELS: Record<SellerFunction, string> = {
-  consultor: 'Consultor', rac: 'RAC', televendas: 'Televendas', cpa: 'CPA', csa: 'CSA',
+  consultor: 'Consultor', rac: 'RAC', televendas: 'Televendas', cpa: 'CPA', csa: 'CSA', cep: 'CEP',
   consultor_tecnico: 'Consultor Técnico', supervisor: 'Supervisor', gerente: 'Gerente', outra: 'Outras',
 };
 export const SELLER_FUNCTION_ORDER = Object.keys(SELLER_FUNCTION_LABELS) as SellerFunction[];
@@ -21,6 +21,7 @@ export const sellerFunctionOf = (role: string | null | undefined, filialNome?: s
     case 'rac': return 'rac';
     case 'cpa': return 'cpa';
     case 'csa': return 'csa';
+    case 'cep': return 'cep';
     case 'supervisor': return 'supervisor';
     case 'manager': case 'admin': return 'gerente';
     default: return 'outra';

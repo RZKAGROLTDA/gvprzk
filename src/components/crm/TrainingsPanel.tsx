@@ -57,11 +57,9 @@ import { TrainingFormDialog } from '@/components/crm/TrainingFormDialog';
 import { TrainingAssignmentDialog, TrainingCycleDialog, TrainingImportDialog } from '@/components/crm/TrainingStructureDialogs';
 import { useTrainingCycles } from '@/hooks/useTrainingStructure';
 import { useFilteredConsultants } from '@/hooks/useFilteredConsultants';
+import { TrainingCrmProgress } from '@/components/crm/TrainingCrmProgress';
 
 const ALL = 'all';
-
-const formatHours = (value: number) =>
-  Number(value || 0).toLocaleString('pt-BR', { minimumFractionDigits: 1, maximumFractionDigits: 1 });
 
 const STATUS_LABELS: Record<TrainingStatus, string> = {
   pendente: 'Pendente',
@@ -223,6 +221,12 @@ const XLSX = await import('xlsx');
           </CardContent>
         </Card>
       )}
+
+      <TrainingCrmProgress
+        employeeId={canSelectEmployee && employeeFilter !== ALL ? employeeFilter : null}
+        filialId={scopeFilialId}
+        canSelectEmployee={canSelectEmployee}
+      />
 
       <Card>
         <CardHeader className="flex flex-row flex-wrap items-center justify-between gap-2">
@@ -417,6 +421,7 @@ const XLSX = await import('xlsx');
         filialNames={filialNames}
         selfUserId={user?.id ?? null}
         selfName={profile?.name ?? ''}
+        cycleId={activeCycle?.id ?? null}
       />
 
       <AlertDialog open={!!pendingDelete} onOpenChange={(open) => !open && setPendingDelete(null)}>
@@ -463,25 +468,5 @@ const Kpi: React.FC<{
         <div className="mt-1 text-2xl font-semibold">{value.toLocaleString('pt-BR')}</div>
       </CardContent>
     </Card>
-  );
-};
-
-const GoalStat: React.FC<{
-  label: string;
-  value: string;
-  tone?: 'primary' | 'success' | 'warning';
-}> = ({ label, value, tone }) => {
-  const cls = tone
-    ? {
-        primary: 'text-primary',
-        success: 'text-emerald-600 dark:text-emerald-400',
-        warning: 'text-amber-600 dark:text-amber-400',
-      }[tone]
-    : 'text-muted-foreground';
-  return (
-    <div className="rounded-lg border bg-card p-3">
-      <div className={cn('text-xs font-medium', cls)}>{label}</div>
-      <div className="mt-1 text-2xl font-semibold">{value}</div>
-    </div>
   );
 };

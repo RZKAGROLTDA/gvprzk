@@ -250,6 +250,7 @@ export interface MyDayTeamRow {
   user_id: string;
   name: string;
   role: string;
+  operational_role?: string | null;
   filial_id: string | null;
   filial_nome: string | null;
   visitas_realizado: number;

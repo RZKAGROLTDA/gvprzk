@@ -28,6 +28,7 @@ interface TrainingFormDialogProps {
   filialNames: Record<string, string>;
   selfUserId: string | null;
   selfName: string;
+  cycleId?: string | null;
 }
 
 const STATUS_LABELS: Record<TrainingStatus, string> = {
@@ -46,6 +47,7 @@ export const TrainingFormDialog: React.FC<TrainingFormDialogProps> = ({
   filialNames,
   selfUserId,
   selfName,
+  cycleId,
 }) => {
   const isEdit = !!training;
   const createMutation = useCreateTraining();
@@ -62,7 +64,7 @@ export const TrainingFormDialog: React.FC<TrainingFormDialogProps> = ({
   const [catalogId, setCatalogId] = useState<string>('');
   const [catalogOpen, setCatalogOpen] = useState(false);
 
-  const { data: catalog = [], isLoading: catalogLoading } = useTrainingCatalog(open);
+  const { data: catalog = [], isLoading: catalogLoading } = useTrainingCatalog(open, cycleId);
   const fromCatalog = !!catalogId;
 
   useEffect(() => {

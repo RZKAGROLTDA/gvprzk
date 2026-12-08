@@ -9,12 +9,12 @@ import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } f
 import { Label } from '@/components/ui/label';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { AlertCircle, CalendarClock, ChevronDown, GraduationCap, MapPin, PhoneCall, RotateCcw, Users } from 'lucide-react';
-import { getRoleLabel } from '@/lib/roles';
 import type { MyDayTeamRow, MyDayTeamSummary } from '@/lib/myDay';
 import {
   summarizeMyDayTeam,
   teamPendingTotal,
   trainingProgressOf,
+  myDayMemberFunctionLabel,
   type MyDayTeamSort,
 } from '@/lib/myDayTraining';
 import { TrainingProgressContent } from '@/components/myday/TrainingProgressContent';
@@ -48,7 +48,6 @@ export const TeamOverview: React.FC<TeamOverviewProps> = ({
   );
 
   const metrics = summarizeMyDayTeam(rows);
-  const withValue = (read: (row: MyDayTeamRow) => number) => rows.filter((row) => read(row) > 0);
   const open = (title: string, selectedRows = rows) => setDrilldown({ title, rows: selectedRows });
 
   return (
@@ -73,8 +72,9 @@ export const TeamOverview: React.FC<TeamOverviewProps> = ({
           ['Próximas ações atrasadas', metrics.acoesAtrasadas], ['Próximas ações de hoje', metrics.acoesHoje],
         ]} />
         <GroupCard title="Treinamentos" icon={GraduationCap} onClick={() => open('Treinamentos da equipe')} items={[
-          ['Treinamentos pendentes', metrics.treinamentosPendentes], ['Horas pendentes', hours(metrics.horasPendentes)],
-          ['Horas realizadas', hours(metrics.horasRealizadas)], ['Abaixo do ritmo esperado', metrics.treinamentosAbaixo],
+          ['Obrigatórios pendentes', metrics.treinamentosPendentes], ['Agendados pendentes', metrics.treinamentosAgendados],
+          ['Não agendados', metrics.treinamentosNaoAgendados], ['Atrasados', metrics.treinamentosAtrasados],
+          ['Horas restantes', hours(metrics.horasPendentes)], ['Horas realizadas', hours(metrics.horasRealizadas)], ['Abaixo do ritmo esperado', metrics.treinamentosAbaixo],
           ['Execução da meta anual', `${format(metrics.execucaoAnual)}%`],
         ]} />
       </div>
@@ -93,7 +93,7 @@ export const TeamOverview: React.FC<TeamOverviewProps> = ({
           <DialogHeader><DialogTitle>{drilldown?.title}</DialogTitle><DialogDescription>Selecione um colaborador para consultar os registros no Meu Dia.</DialogDescription></DialogHeader>
           <div className="space-y-2">{drilldown?.rows.length === 0 ? <p className="text-sm text-muted-foreground">Nenhum colaborador neste recorte.</p> : drilldown?.rows.map((row) => (
             <button key={row.user_id} type="button" className="flex w-full flex-wrap items-center justify-between gap-2 rounded-md border p-3 text-left hover:bg-muted" onClick={() => { setDrilldown(null); onSelectMember(row); }}>
-              <span><span className="block font-medium">{row.name}</span><span className="text-xs text-muted-foreground">{row.filial_nome ?? '—'} · {getRoleLabel(row.role)}</span></span>
+              <span><span className="block font-medium">{row.name}</span><span className="text-xs text-muted-foreground">{row.filial_nome ?? '—'} · {myDayMemberFunctionLabel(row)}</span></span>
               <Badge variant={teamPendingTotal(row) > 0 ? 'destructive' : 'secondary'}>{teamPendingTotal(row)} pendência(s)</Badge>
             </button>
           ))}</div>
@@ -121,7 +121,7 @@ const MemberCard: React.FC<{ row: MyDayTeamRow; onOpen: () => void }> = ({ row, 
     ['Treinamentos pendentes', training.pending_count],
   ];
   return (
-    <Card><Collapsible><CollapsibleTrigger asChild><button type="button" className="w-full p-3 text-left"><div className="flex items-start justify-between gap-2"><div className="min-w-0"><p className="truncate font-semibold">{row.name}</p><p className="truncate text-xs text-muted-foreground">{row.filial_nome ?? '—'} · {getRoleLabel(row.role)}</p></div><ChevronDown className="h-4 w-4 shrink-0 text-muted-foreground" /></div><div className="mt-3 grid grid-cols-2 gap-2 sm:grid-cols-5">{summary.map(([label, value]) => <div key={label} className="rounded-md bg-muted/60 p-2"><p className="text-[10px] leading-tight text-muted-foreground">{label}</p><p className={`mt-1 font-semibold ${value > 0 ? 'text-destructive' : ''}`}>{value}</p></div>)}</div></button></CollapsibleTrigger><CollapsibleContent><div className="space-y-4 border-t p-3"><div className="grid grid-cols-2 gap-2 text-xs sm:grid-cols-4"><ActivityMetric label="Visitas hoje" value={row.visitas_hoje ?? 0} /><ActivityMetric label="Ligações hoje" value={row.ligacoes_hoje ?? 0} /><ActivityMetric label="Visitas atrasadas" value={row.visitas_atrasadas} /><ActivityMetric label="Total de pendências" value={teamPendingTotal(row)} /></div><TrainingProgressContent progress={training} compact onSelectTraining={onOpen} /><Button variant="outline" size="sm" onClick={onOpen}><CalendarClock className="mr-2 h-4 w-4" /> Abrir atividades do colaborador</Button></div></CollapsibleContent></Collapsible></Card>
+    <Card><Collapsible><CollapsibleTrigger asChild><button type="button" className="w-full p-3 text-left"><div className="flex items-start justify-between gap-2"><div className="min-w-0"><p className="truncate font-semibold">{row.name}</p><p className="truncate text-xs text-muted-foreground">{row.filial_nome ?? '—'} · {myDayMemberFunctionLabel(row)}</p></div><ChevronDown className="h-4 w-4 shrink-0 text-muted-foreground" /></div><div className="mt-3 grid grid-cols-2 gap-2 sm:grid-cols-5">{summary.map(([label, value]) => <div key={label} className="rounded-md bg-muted/60 p-2"><p className="text-[10px] leading-tight text-muted-foreground">{label}</p><p className={`mt-1 font-semibold ${value > 0 ? 'text-destructive' : ''}`}>{value}</p></div>)}</div></button></CollapsibleTrigger><CollapsibleContent><div className="space-y-4 border-t p-3"><div className="grid grid-cols-2 gap-2 text-xs sm:grid-cols-4"><ActivityMetric label="Visitas hoje" value={row.visitas_hoje ?? 0} /><ActivityMetric label="Ligações hoje" value={row.ligacoes_hoje ?? 0} /><ActivityMetric label="Visitas atrasadas" value={row.visitas_atrasadas} /><ActivityMetric label="Total de pendências" value={teamPendingTotal(row)} /></div><TrainingProgressContent progress={training} compact onSelectTraining={onOpen} /><Button variant="outline" size="sm" onClick={onOpen}><CalendarClock className="mr-2 h-4 w-4" /> Abrir atividades do colaborador</Button></div></CollapsibleContent></Collapsible></Card>
   );
 };
 

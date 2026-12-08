@@ -27,7 +27,7 @@ export const TeamFilters: React.FC<TeamFiltersProps> = ({ filiais, rows, filters
   const availableFiliais = filiais.filter((filial) =>
     filters.divisionals === null || filters.divisionals.includes(divisionalOfFilial(filial.nome) as never));
   const functionOptions = SELLER_FUNCTION_ORDER
-    .filter((fn) => rows.some((row) => sellerFunctionOf(row.role, row.filial_nome) === fn))
+    .filter((fn) => rows.some((row) => sellerFunctionOf(row.operational_role ?? row.role, row.filial_nome) === fn))
     .map((value) => ({ value, label: SELLER_FUNCTION_LABELS[value] }));
   const collaboratorRows = filterMyDayTeamRows(rows, { ...filters, userId: null, search: '' });
   const collaborators = [...collaboratorRows].sort((a, b) => a.name.localeCompare(b.name, 'pt-BR'));
