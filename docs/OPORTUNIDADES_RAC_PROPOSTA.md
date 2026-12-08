@@ -19,3 +19,9 @@
 - Checklists: apenas finalizados (status closed) = 14; nenhum tem itens marcados. Os 2.744 restantes estão "pending" (inclui os 9.397 itens).
 - Clientes em comum: 0. Oportunidades geráveis hoje pelos critérios: 0 POP, 0 checklist.
 - Pendências de decisão: onde registrar o resultado das análises POP; se "pending" de checklist significa ficha incompleta ou apenas não encerrada.
+
+## Aprofundamento (POPs e checklists)
+- POPs: o módulo (carteira, metas, resultados por executor, Excel/PDF de servicadas, importação) não possui análise de oportunidade, produto, família nem valor; nenhuma função do banco ligada a POPs calcula oportunidade. Importação traz só cliente, série, modelo, plataforma, ano, local.
+- Análise comercial existente: "Oportunidades de Serviços" (Análise Gerencial, aba Serviços) — get_service_opportunities_summary/details; itens de checklist com response_status atencao (média) ou nao_conforme (alta), classificados por map_checklist_item_to_service (Limpeza Geral excluída). Sem valor.
+- Status do checklist: todo checklist nasce "pending" na criação (CreateTask/useTasksOptimized); só vira "closed" ao salvar o resultado comercial pelo TaskEditModal. Logo "pendente" = resultado comercial não tratado, não formulário incompleto. A própria análise existente ignora o status.
+- Volume aproveitável hoje: 1.310 necessidades (113 alta), 829 checklists, 372 clientes, 816 máquinas; 401 dessas máquinas são servicadas no POP (cruzamento por série).
