@@ -38,3 +38,19 @@
 - Prospect/venda/perda: usa a oportunidade CRM da própria visita (produtos, valores, status existentes); várias RAC no mesmo negócio apontam para a mesma oportunidade CRM, valor contado uma vez.
 - Continuidade: "Atualizar negociação" abre o TaskEditModal da atividade dona da oportunidade CRM (fluxo Tratar pendência); ligação/retorno/nova visita pelos fluxos existentes, sem nova visita obrigatória.
 - Geração automática não cria atividade nem venda. Revisita e conclusão comercial são indicadores separados.
+
+## Etapa: vários negócios por atividade — impactos no CRM atual (levantamento, nada alterado)
+
+Situação real: 3.240 atividades com oportunidade, nenhuma com mais de uma; o banco já não impede várias (só a chave própria é única).
+
+Pontos que hoje assumem uma oportunidade por atividade:
+- Abrir/editar atividade (`useTaskEditData`: busca única por atividade) → formulário original, Tratar pendência, PDFs.
+- Gravação (`useOpportunityManager`, `ensureOpportunityForTask`): atualiza "a" oportunidade da atividade.
+- Funil/CRM em tela (`SalesFunnel`, `useInfiniteSalesData`): mapa por atividade, a última sobrescreve.
+- Relatórios e exportação de atividades (`get_reports_dataset_v2`, `get_management_activity_export`): pegam 1 oportunidade por atividade.
+- Análise Gerencial e Dashboard (`get_management_seller_summary`, `get_management_client_details`, `get_management_product_analysis`, `get_clients_overview_v2`): juntam direto → com várias, a atividade se repetiria e contaria visitas a mais.
+- `get_funnel_metrics_v2` (Meu Dia, resumos, Funil): conta atividades e valores; precisa separar contagem de atividade (uma) da soma de negócios (cada um).
+
+Solução proposta: oportunidade "principal" = a mais antiga da atividade (comportamento atual idêntico para os registros antigos); negócios adicionais marcados com origem RAC; atividades sempre contadas por `DISTINCT task_id`; valores somados por oportunidade; telas de edição mostram a lista de negócios da visita. Metas e score inalterados (contam atividades). Nenhum registro histórico alterado.
+
+Acesso ao menu: RAC/CPA/CSA, supervisor, gerente e administrador (regra em `canAccessRacPipeline`); escopo de dados por filial será aplicado no servidor na implementação definitiva.

@@ -78,3 +78,9 @@ export function computeIndicators(opps: RacOpportunity[], businesses: RacBusines
     conclusionPct: pct(won + lost, opps.length), conversionPct: pct(won, won + lost),
   };
 }
+
+/** Quem pode ver o menu Oportunidades RAC: RAC (= CPA/CSA), supervisor, gerente e administrador. */
+export const RAC_PIPELINE_ROLES = ['rac', 'cpa', 'csa', 'supervisor', 'manager', 'admin'] as const;
+export function canAccessRacPipeline(roles: readonly string[]): boolean {
+  return roles.some((r) => (RAC_PIPELINE_ROLES as readonly string[]).includes(String(r).toLowerCase()));
+}

@@ -11,6 +11,7 @@ import { useSessionSecurity } from '@/hooks/useSessionSecurity';
 import { getVersionInfo, formatVersion } from '@/config/version';
 import { ForceUpdateButton } from '@/components/ForceUpdateButton';
 import { getRoleLabel, isRacEquivalentRole } from '@/lib/roles';
+import { canAccessRacPipeline } from '@/lib/racPipeline';
 import { NotificationBell } from '@/components/notifications/NotificationBell';
 import { Bell } from 'lucide-react';
 import { FilialSelector } from '@/components/FilialSelector';
@@ -134,7 +135,8 @@ export const Layout: React.FC<LayoutProps> = memo(({ children }) => {
   // Initialize session security monitoring
   useSessionSecurity();
   
-  const { navItems, managementItems, adminItems } = useNavigationItems();
+  const { navItems: allNavItems, managementItems, adminItems } = useNavigationItems();
+  const navItems = useMemo(() => allNavItems.filter(i => i.path !== '/oportunidades-rac' || canAccessRacPipeline(rawRoles as string[])), [allNavItems, rawRoles]);
   // All roles can access Management - simplified view for consultants/RAC
   const canSeeManagement = !!profile;
   const canSeeVacations = hasAdminRole || isManager || isSupervisor || rawRoles.some(r => isRacEquivalentRole(r as string));

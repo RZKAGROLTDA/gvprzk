@@ -37,3 +37,15 @@ describe('Pipeline RAC', () => {
     expect(i.machinesTotal).toBe(1); expect(i.machinesRevisited).toBe(1);
   });
 });
+
+import { canAccessRacPipeline } from './racPipeline';
+describe('acesso ao menu Oportunidades RAC', () => {
+  it('libera RAC, CPA, CSA, supervisor, gerente e admin', () => {
+    for (const r of ['rac', 'cpa', 'csa', 'supervisor', 'manager', 'admin']) expect(canAccessRacPipeline([r])).toBe(true);
+  });
+  it('bloqueia consultores e quem não tem cargo', () => {
+    expect(canAccessRacPipeline(['consultant'])).toBe(false);
+    expect(canAccessRacPipeline(['sales_consultant', 'technical_consultant'])).toBe(false);
+    expect(canAccessRacPipeline([])).toBe(false);
+  });
+});

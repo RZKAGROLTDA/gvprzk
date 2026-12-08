@@ -1,3 +1,5 @@
+import { useUserRole } from '@/hooks/useUserRole';
+import { canAccessRacPipeline } from '@/lib/racPipeline';
 import React, { useMemo, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
@@ -7,6 +9,7 @@ import { Checkbox } from '@/components/ui/checkbox';
 import { Input } from '@/components/ui/input';
 import { Progress } from '@/components/ui/progress';
 import { Alert, AlertDescription } from '@/components/ui/alert';
+import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Info, ClipboardCheck, Wrench, Users, Tractor, Handshake } from 'lucide-react';
@@ -68,6 +71,14 @@ const Indicators: React.FC<{ opps: RacOpportunity[]; biz: RacBusiness[] }> = ({ 
 };
 
 const RacPipelineDemo: React.FC = () => {
+  const { rawRoles, isLoading: rolesLoading } = useUserRole();
+  if (!rolesLoading && !canAccessRacPipeline((rawRoles ?? []) as string[])) {
+    return <div className="p-6 text-sm text-muted-foreground">Você não tem acesso a Oportunidades RAC.</div>;
+  }
+  return <RacPipelineDemoInner />;
+};
+
+const RacPipelineDemoInner: React.FC = () => {
   const [params, setParams] = useSearchParams();
   const tab = params.get('tab') ?? 'inicio';
   const go = (t: string) => setParams((p) => { p.set('tab', t); return p; });
@@ -90,8 +101,10 @@ const RacPipelineDemo: React.FC = () => {
     return [...m.values()];
   }, [opps]);
 
-  const startVisit = () => {
-    setDraft(Object.fromEntries(selected.map((id) => [id, { opportunityId: id, outcome: 'nao_trabalhada', bizChoice: 'novo', value: '' }])));
+  const [detail, setDetail] = useState<string | null>(null);
+  const startVisit = (ids: string[] = selected) => {
+    setDetail(null);
+    setDraft(Object.fromEntries(ids.map((id) => [id, { opportunityId: id, outcome: 'nao_trabalhada', bizChoice: 'novo', value: '' }])));
     setError(null); go('visita');
   };
   const setLine = (id: string, p: Partial<DraftLine>) => setDraft((d) => ({ ...d, [id]: { ...d[id], ...p } }));
@@ -163,7 +176,7 @@ const RacPipelineDemo: React.FC = () => {
               <div className="flex flex-wrap items-center gap-2">
                 <Button variant="outline" size="sm" onClick={() => setClient(null)}>Voltar</Button>
                 <span className="font-semibold">{clientOpps[0]?.clientName}</span>
-                <Button size="sm" className="ml-auto" disabled={!selected.length} onClick={startVisit}>Iniciar visita ({selected.length})</Button>
+                <Button size="sm" className="ml-auto" disabled={!selected.length} onClick={() => startVisit()}>Iniciar visita ({selected.length})</Button>
               </div>
               {(['pop', 'checklist'] as const).map((origin) => (
                 <Card key={origin}>
@@ -177,7 +190,7 @@ const RacPipelineDemo: React.FC = () => {
                           <div className="text-xs text-muted-foreground"><Tractor className="mr-1 inline h-3 w-3" />{o.machine} · {o.serial} · {o.family} · Técnico: {TECH[o.technical]}</div>
                           {o.openBalanceNote && <div className="text-xs">{o.openBalanceNote}</div>}
                         </div>
-                        <div className="flex flex-col items-end gap-1"><Badge variant="outline">{STAGE[o.stage]}</Badge>{o.revisited && <Badge variant="secondary">Revisitada</Badge>}</div>
+                        <div className="flex flex-col items-end gap-1"><Button size="sm" variant="secondary" onClick={(e) => { e.preventDefault(); setDetail(o.id); }}>Abrir</Button><Badge variant="outline">{STAGE[o.stage]}</Badge>{o.revisited && <Badge variant="secondary">Revisitada</Badge>}</div>
                       </label>
                     ))}
                   </CardContent>
@@ -247,6 +260,39 @@ const RacPipelineDemo: React.FC = () => {
           </div>
         </TabsContent>
       </Tabs>
+      {(() => {
+        const o = opps.find((x) => x.id === detail);
+        if (!o) return null;
+        const b = biz.find((x) => x.id === o.businessId);
+        const done = isConcluded(o.stage);
+        return (
+          <Dialog open onOpenChange={(v) => !v && setDetail(null)}>
+            <DialogContent className="max-h-[90vh] overflow-y-auto sm:max-w-lg">
+              <DialogHeader><DialogTitle>{o.need}</DialogTitle></DialogHeader>
+              <div className="space-y-3 text-sm">
+                <section><div className="text-xs font-semibold uppercase text-muted-foreground">Cliente</div>{o.clientCode} — {o.clientName} · {o.filial}</section>
+                <section><div className="text-xs font-semibold uppercase text-muted-foreground">Máquina</div>{o.machine} · Série {o.serial}</section>
+                <section><div className="text-xs font-semibold uppercase text-muted-foreground">Origem</div>{o.origin === 'pop' ? 'POP — serviço executado' : 'Checklist'} · {o.family} · Situação técnica: {TECH[o.technical]}</section>
+                <section><div className="text-xs font-semibold uppercase text-muted-foreground">Histórico de atendimento</div>
+                  <div>Etapa atual: <b>{STAGE[o.stage]}</b>{o.revisited ? ' · já revisitada' : ' · ainda não revisitada'}</div>
+                  {b && <div>Negócio vinculado: {b.title} — vendido {brl(b.sold)}{b.lost ? `, perdido ${brl(b.lost)}` : ''}</div>}
+                  {o.openBalanceNote && <div>{o.openBalanceNote}</div>}
+                </section>
+                <div className="flex flex-wrap gap-2 pt-2">
+                  <Button size="sm" disabled={done} onClick={() => { setClient(o.clientCode); startVisit([o.id]); }}>Iniciar visita</Button>
+                  <Button size="sm" variant="outline" disabled={done} onClick={() => { setDetail(null); setError(null); }}>Agendar visita</Button>
+                  <Button size="sm" variant="outline" disabled={done} onClick={() => { setClient(o.clientCode); startVisit([o.id]); }}>{b ? 'Atualizar negociação' : 'Gerar ou vincular negócio'}</Button>
+                  {b && b.status === 'prospect' && <>
+                    <Button size="sm" variant="outline" onClick={() => { conclude(b.id, 'realizada', b.offered); setDetail(null); }}>Concluir como venda realizada</Button>
+                    <Button size="sm" variant="destructive" onClick={() => { conclude(b.id, 'perdida', b.offered); setDetail(null); }}>Concluir como perdida</Button>
+                  </>}
+                </div>
+                <p className="text-xs text-muted-foreground">No sistema real, Agendar usa a Programação de Visitas e Atualizar negociação abre o formulário original da atividade.</p>
+              </div>
+            </DialogContent>
+          </Dialog>
+        );
+      })()}
     </div>
   );
 };
