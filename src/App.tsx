@@ -1,3 +1,4 @@
+import { TaskEditorProvider } from '@/components/tasks/TaskEditorProvider';
 import React from 'react';
 import { retryPageImport } from '@/lib/appUpdate';
 
@@ -112,6 +113,7 @@ const ProtectedRoutes: React.FC<ProtectedRoutesProps> = ({ user, profile }) => {
 
   // Approved: show main app routes
   return (
+    <TaskEditorProvider>
     <React.Suspense fallback={<RouteFallback />}>
     <Routes>
       <Route path="/" element={<Layout><MyDayLanding /></Layout>} />
@@ -142,6 +144,7 @@ const ProtectedRoutes: React.FC<ProtectedRoutesProps> = ({ user, profile }) => {
       <Route path="*" element={<NotFound />} />
     </Routes>
     </React.Suspense>
+    </TaskEditorProvider>
   );
 };
 

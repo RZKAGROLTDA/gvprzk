@@ -48,3 +48,8 @@
 - [x] Confirmar agendas pausadas e e-mails desligados; apresentar para aprovação sem publicar
 
 - [ ] Conferir central e administração com login real — sessão indisponível no Supabase externo
+
+## Tratar pendências pelo formulário original
+- [x] Histórico do cliente clicável, botão Tratar pendência no CRM, retornos vencidos e Meu Dia (Minha visão/Minha equipe)
+- [ ] Notificações com atividade específica — hoje só há resumos, sem atividade vinculada
+- [ ] Conferência com login real

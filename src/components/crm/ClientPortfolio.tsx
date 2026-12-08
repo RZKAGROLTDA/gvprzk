@@ -2,6 +2,8 @@ import React, { useEffect, useMemo, useState } from 'react';
 import { ClientFilter, matchesClient, type SelectedClient } from '@/components/ClientFilter';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { TaskEditModal } from '@/components/TaskEditModal';
+import { useTaskEditor } from '@/components/tasks/TaskEditorProvider';
+import { Wrench } from 'lucide-react';
 import { Input } from '@/components/ui/input';
 import { Badge } from '@/components/ui/badge';
 import { Card, CardContent } from '@/components/ui/card';
@@ -130,6 +132,7 @@ export const ClientPortfolio: React.FC = () => {
   const [client, setClient] = useState<SelectedClient | null>(null);
   const [seller, setSeller] = useState<string>('all');
   const [status, setStatus] = useState<string>('all');
+  const { openTask } = useTaskEditor();
   const [priority, setPriority] = useState<string>('all');
   const [temperature, setTemperature] = useState<string>('all');
   const [from, setFrom] = useState<Date | undefined>();
@@ -533,7 +536,15 @@ export const ClientPortfolio: React.FC = () => {
                 <div className="text-sm font-semibold mb-2">Histórico</div>
                 <div className="space-y-2">
                   {detailClient.items.map((it) => (
-                    <div key={it.id} className="rounded-md border p-3 text-xs">
+                    <div
+                      key={it.id}
+                      role={it.task_id ? 'button' : undefined}
+                      tabIndex={it.task_id ? 0 : undefined}
+                      onClick={it.task_id ? () => openTask(it.task_id!) : undefined}
+                      onKeyDown={it.task_id ? (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); openTask(it.task_id!); } } : undefined}
+                      title={it.task_id ? 'Abrir formulário original' : 'Atividade sem formulário vinculado'}
+                      className={cn('rounded-md border p-3 text-xs', it.task_id && 'cursor-pointer transition-colors hover:bg-accent focus:outline-none focus-visible:ring-2 focus-visible:ring-ring')}
+                    >
                       <div className="flex items-center justify-between">
                         <div className="flex items-center gap-2">
                           <Badge variant="outline" className="text-[10px]">{it.activity_type}</Badge>
@@ -556,6 +567,11 @@ export const ClientPortfolio: React.FC = () => {
                         </div>
                       )}
                       {it.notes && <div className="mt-1 text-muted-foreground italic">{it.notes}</div>}
+                      {it.task_id && it.followup_status === 'pendente' && (
+                        <Button size="sm" className="mt-2 h-7 text-xs" onClick={(e) => { e.stopPropagation(); openTask(it.task_id!); }}>
+                          <Wrench className="mr-1 h-3 w-3" /> Tratar pendência
+                        </Button>
+                      )}
                     </div>
                   ))}
                 </div>

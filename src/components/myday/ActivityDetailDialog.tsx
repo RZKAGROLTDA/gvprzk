@@ -2,7 +2,9 @@ import React from 'react';
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { Skeleton } from '@/components/ui/skeleton';
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
-import { AlertCircle } from 'lucide-react';
+import { AlertCircle, ExternalLink, Wrench } from 'lucide-react';
+import { Button } from '@/components/ui/button';
+import { useTaskEditor } from '@/components/tasks/TaskEditorProvider';
 import { useMyDayActivityDetail } from '@/hooks/useMyDay';
 import { BLOCK_LABELS, type MyDayItem } from '@/lib/myDay';
 import { formatDateDisplay } from '@/lib/utils';
@@ -47,13 +49,19 @@ export const ActivityDetailDialog: React.FC<Props> = ({ item, userId, filialId, 
   const rows = data
     ? Object.keys(LABELS).map((k) => [LABELS[k], fmt(k, data[k])] as const).filter(([, v]) => v)
     : [];
+  const { openTask } = useTaskEditor();
+  const taskId: string | null = !data ? null
+    : item?.block === 'open_tasks' ? (data.id ?? null)
+    : item?.block === 'returns' ? (data.task_id ?? null) : null;
+  const isPending = String(data?.status ?? '').toLowerCase() === 'pendente' || item?.block === 'open_tasks';
+  const openOriginal = () => { if (!taskId) return; onOpenChange(false); openTask(taskId); };
 
   return (
     <Dialog open={!!item} onOpenChange={onOpenChange}>
       <DialogContent className="max-w-lg max-h-[85vh] overflow-y-auto">
         <DialogHeader>
           <DialogTitle className="text-base">{item ? BLOCK_LABELS[item.block] : ''}</DialogTitle>
-          <DialogDescription>{item?.clientLabel} — somente leitura</DialogDescription>
+          <DialogDescription>{item?.clientLabel}</DialogDescription>
         </DialogHeader>
         {isLoading ? (
           <div className="space-y-2">{[0, 1, 2, 3].map((i) => <Skeleton key={i} className="h-8 w-full" />)}</div>
@@ -72,6 +80,12 @@ export const ActivityDetailDialog: React.FC<Props> = ({ item, userId, filialId, 
               </React.Fragment>
             ))}
           </dl>
+        )}
+        {taskId && (
+          <Button onClick={openOriginal} variant={isPending ? 'default' : 'outline'} className="w-full">
+            {isPending ? <Wrench className="mr-2 h-4 w-4" /> : <ExternalLink className="mr-2 h-4 w-4" />}
+            {isPending ? 'Tratar pendência' : 'Abrir formulário original'}
+          </Button>
         )}
       </DialogContent>
     </Dialog>

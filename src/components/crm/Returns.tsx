@@ -1,3 +1,5 @@
+import { useTaskEditor } from '@/components/tasks/TaskEditorProvider';
+import { Wrench, ExternalLink } from 'lucide-react';
 import React, { useMemo, useState } from 'react';
 import { ClientFilter, matchesClient, type SelectedClient } from '@/components/ClientFilter';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
@@ -493,6 +495,7 @@ const ReturnCard: React.FC<{
       : diff === 0 ? 'Vence hoje'
       : `Vence em ${diff} ${diff === 1 ? 'dia' : 'dias'}`;
 
+  const { openTask } = useTaskEditor();
   const temp = tempStyle(row.client_temperature);
   const isClosed = row.followup_status === 'concluido' || row.followup_status === 'cancelado';
 
@@ -566,6 +569,16 @@ const ReturnCard: React.FC<{
           >
             <History className="mr-1 h-3 w-3" /> Histórico
           </Button>
+          {row.task_id && row.followup_status === 'pendente' && (
+            <Button size="sm" onClick={() => openTask(row.task_id!)}>
+              <Wrench className="mr-1 h-3 w-3" /> Tratar pendência
+            </Button>
+          )}
+          {row.task_id && row.followup_status !== 'pendente' && (
+            <Button size="sm" variant="outline" onClick={() => openTask(row.task_id!)}>
+              <ExternalLink className="mr-1 h-3 w-3" /> Abrir atividade
+            </Button>
+          )}
           {!isClosed && (
             <>
               <Button size="sm" variant="outline" onClick={() => onReschedule(row)}>
