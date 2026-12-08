@@ -9,9 +9,9 @@ SELECT pg_temp.check_rule('RAC: 3 visitas diárias',target_value=3 AND period_ty
 SELECT pg_temp.check_rule('RAC: 3 ligações diárias',target_value=3 AND period_type='daily' AND weekdays_only) FROM private.my_day_activity_goal('rac','ligacao');
 SELECT pg_temp.check_rule('CSA: 3 visitas diárias',target_value=3 AND period_type='daily' AND weekdays_only) FROM private.my_day_activity_goal('csa','visita');
 SELECT pg_temp.check_rule('CSA: 3 ligações diárias',target_value=3 AND period_type='daily' AND weekdays_only) FROM private.my_day_activity_goal('csa','ligacao');
-SELECT pg_temp.check_rule('Consultor: 3 visitas semanais',target_value=3 AND period_type='weekly' AND weekdays_only) FROM private.my_day_activity_goal('consultor','visita');
+SELECT pg_temp.check_rule('Consultor: 3 visitas semanais',target_value=3 AND period_type='weekly' AND NOT weekdays_only) FROM private.my_day_activity_goal('consultor','visita');
 SELECT pg_temp.check_rule('Consultor: 3 ligações diárias',target_value=3 AND period_type='daily' AND weekdays_only) FROM private.my_day_activity_goal('consultor','ligacao');
-SELECT pg_temp.check_rule('Consultor de Vendas: configuração preservada e ajustada',target_value=3 AND period_type='weekly' AND weekdays_only) FROM private.my_day_activity_goal('consultor','visita','sales_consultant');
+SELECT pg_temp.check_rule('Consultor de Vendas: configuração preservada e ajustada',target_value=3 AND period_type='weekly' AND NOT weekdays_only) FROM private.my_day_activity_goal('consultor','visita','sales_consultant');
 SELECT pg_temp.check_rule('CPA: visitas não aplicáveis',target_value IS NULL AND NOT applicable) FROM private.my_day_activity_goal('cpa','visita');
 SELECT pg_temp.check_rule('CPA: 5 ligações diárias',target_value=5 AND period_type='daily' AND weekdays_only) FROM private.my_day_activity_goal('cpa','ligacao');
 SELECT pg_temp.check_rule('Outras funções: configuração técnica preservada',target_value=3 AND period_type='weekly' AND NOT weekdays_only) FROM private.my_day_activity_goal('consultor_tecnico','visita');

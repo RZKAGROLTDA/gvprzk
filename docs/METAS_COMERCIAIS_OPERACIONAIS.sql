@@ -25,7 +25,7 @@ INSERT INTO public.activity_goal_settings(role,operational_function,activity_typ
 VALUES (NULL,'televendas','visita',0,'daily',true,true,false),(NULL,'televendas','ligacao',20,'daily',true,true,true),
 (NULL,'rac','visita',3,'daily',true,true,true),(NULL,'rac','ligacao',3,'daily',true,true,true),
 (NULL,'csa','visita',3,'daily',true,true,true),(NULL,'csa','ligacao',3,'daily',true,true,true),
-(NULL,'consultor','visita',3,'weekly',true,true,true),(NULL,'consultor','ligacao',3,'daily',true,true,true),
+(NULL,'consultor','visita',3,'weekly',false,true,true),(NULL,'consultor','ligacao',3,'daily',true,true,true),
 (NULL,'cpa','visita',0,'daily',true,true,false),(NULL,'cpa','ligacao',5,'daily',true,true,true)
 ON CONFLICT(operational_function,activity_type) WHERE operational_function IS NOT NULL DO UPDATE SET target_value=excluded.target_value,period_type=excluded.period_type,weekdays_only=excluded.weekdays_only,active=excluded.active,applicable=excluded.applicable,updated_at=now();
 -- Uma fonte de configuração para visão individual e equipe; não contém valores de metas.
