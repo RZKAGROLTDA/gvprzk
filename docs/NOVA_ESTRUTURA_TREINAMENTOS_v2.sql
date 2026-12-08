@@ -119,6 +119,18 @@ RETURNS boolean LANGUAGE sql STABLE SECURITY DEFINER SET search_path = public, p
 $$;
 REVOKE ALL ON FUNCTION private.training_cycle_closed(uuid) FROM PUBLIC, anon, authenticated;
 
+-- Toda interface exige usuário autenticado, aprovado e ativo, inclusive em chamadas diretas.
+CREATE OR REPLACE FUNCTION private.assert_active_approved_caller()
+RETURNS void LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path = public, pg_temp AS $$
+BEGIN
+  IF auth.uid() IS NULL THEN RAISE EXCEPTION 'Acesso negado: usuário não autenticado' USING ERRCODE = '42501'; END IF;
+  IF NOT EXISTS (SELECT 1 FROM public.profiles p WHERE p.user_id = auth.uid() AND p.approval_status = 'approved' AND p.employment_status = 'active') THEN
+    RAISE EXCEPTION 'Acesso negado: usuário não aprovado ou inativo' USING ERRCODE = '42501';
+  END IF;
+END;
+$$;
+REVOKE ALL ON FUNCTION private.assert_active_approved_caller() FROM PUBLIC, anon, authenticated;
+
 CREATE OR REPLACE FUNCTION private.guard_closed_training_cycle()
 RETURNS trigger LANGUAGE plpgsql SECURITY DEFINER SET search_path = public, pg_temp AS $$
 BEGIN
@@ -156,6 +168,22 @@ FOR EACH ROW EXECUTE FUNCTION private.guard_closed_training_cycle();
 CREATE TRIGGER trg_training_assignments_closed_guard BEFORE INSERT OR UPDATE OR DELETE ON public.training_assignments
 FOR EACH ROW EXECUTE FUNCTION private.guard_closed_training_cycle();
 
+-- Metas congeladas: ao encerrar, o ciclo guarda a meta de cada colaborador; mudanças futuras
+-- de função, filial ou vínculo não alteram ciclos encerrados.
+CREATE TABLE public.training_cycle_frozen_goals (
+  cycle_id uuid NOT NULL REFERENCES public.training_cycles(id),
+  user_id uuid NOT NULL,
+  training_catalog_id uuid NOT NULL REFERENCES public.training_catalog(id),
+  name text NOT NULL,
+  hours numeric NOT NULL,
+  frozen_at timestamptz NOT NULL DEFAULT now(),
+  PRIMARY KEY (cycle_id, user_id, training_catalog_id)
+);
+GRANT ALL ON public.training_cycle_frozen_goals TO service_role;
+REVOKE ALL ON public.training_cycle_frozen_goals FROM PUBLIC, anon, authenticated;
+ALTER TABLE public.training_cycle_frozen_goals ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.training_cycles ADD COLUMN frozen_at timestamptz;
+
 -- Mesma classificação do CRM (src/lib/crmSellerFunction.ts): Tele Vendas pela filial principal
 -- ou vínculo adicional ativo, independentemente do cargo de acesso; demais pelo cadastro operacional.
 CREATE OR REPLACE FUNCTION private.my_day_operational_function(p_user_id uuid)
@@ -185,6 +213,10 @@ REVOKE ALL ON FUNCTION private.my_day_operational_function(uuid) FROM PUBLIC, an
 CREATE OR REPLACE FUNCTION private.my_day_assigned_catalog(p_user_id uuid, p_cycle_id uuid)
 RETURNS TABLE(training_catalog_id uuid, name text, hours numeric)
 LANGUAGE sql STABLE SECURITY DEFINER SET search_path = public, pg_temp AS $$
+  SELECT g.training_catalog_id, g.name, g.hours FROM public.training_cycle_frozen_goals g
+  WHERE g.cycle_id = p_cycle_id AND g.user_id = p_user_id
+    AND EXISTS (SELECT 1 FROM public.training_cycles c WHERE c.id = p_cycle_id AND c.frozen_at IS NOT NULL)
+  UNION ALL
   SELECT DISTINCT c.id, c.name, c.default_hours
   FROM public.training_assignments a
   JOIN public.training_catalog c ON c.id = a.training_catalog_id
@@ -196,9 +228,43 @@ LANGUAGE sql STABLE SECURITY DEFINER SET search_path = public, pg_temp AS $$
       OR a.operational_function = private.my_day_operational_function(p_user_id)
       OR a.filial_id = p.filial_id
       OR EXISTS (SELECT 1 FROM public.user_filiais uf WHERE uf.user_id = p_user_id AND uf.filial_id = a.filial_id AND uf.active)
-    );
+    )
+    AND NOT EXISTS (SELECT 1 FROM public.training_cycles cy WHERE cy.id = p_cycle_id AND cy.frozen_at IS NOT NULL);
 $$;
 REVOKE ALL ON FUNCTION private.my_day_assigned_catalog(uuid, uuid) FROM PUBLIC, anon, authenticated;
+
+-- Congela todos os ciclos encerrados ainda não congelados (idempotente).
+CREATE OR REPLACE FUNCTION private.freeze_closed_training_cycles()
+RETURNS void LANGUAGE plpgsql SECURITY DEFINER SET search_path = public, pg_temp AS $$
+DECLARE v_cycle uuid;
+BEGIN
+  FOR v_cycle IN SELECT c.id FROM public.training_cycles c WHERE c.frozen_at IS NULL
+      AND c.end_date < (now() AT TIME ZONE 'America/Sao_Paulo')::date FOR UPDATE LOOP
+    INSERT INTO public.training_cycle_frozen_goals(cycle_id, user_id, training_catalog_id, name, hours)
+    SELECT v_cycle, p.user_id, a.training_catalog_id, a.name, a.hours
+    FROM public.profiles p CROSS JOIN LATERAL private.my_day_assigned_catalog(p.user_id, v_cycle) a
+    ON CONFLICT DO NOTHING;
+    UPDATE public.training_cycles SET frozen_at = now() WHERE id = v_cycle;
+  END LOOP;
+END;
+$$;
+REVOKE ALL ON FUNCTION private.freeze_closed_training_cycles() FROM PUBLIC, anon, authenticated;
+
+-- Antes de qualquer mudança de função, filial ou vínculo, os ciclos encerrados são congelados.
+CREATE OR REPLACE FUNCTION private.freeze_before_assignment_basis_change()
+RETURNS trigger LANGUAGE plpgsql SECURITY DEFINER SET search_path = public, pg_temp AS $$
+BEGIN
+  IF EXISTS (SELECT 1 FROM public.training_cycles c WHERE c.frozen_at IS NULL AND c.end_date < (now() AT TIME ZONE 'America/Sao_Paulo')::date) THEN
+    PERFORM private.freeze_closed_training_cycles();
+  END IF;
+  RETURN NULL;
+END;
+$$;
+REVOKE ALL ON FUNCTION private.freeze_before_assignment_basis_change() FROM PUBLIC, anon, authenticated;
+CREATE TRIGGER trg_profiles_freeze_training_goals BEFORE UPDATE OF role, filial_id, approval_status, employment_status ON public.profiles
+FOR EACH STATEMENT EXECUTE FUNCTION private.freeze_before_assignment_basis_change();
+CREATE TRIGGER trg_user_filiais_freeze_training_goals BEFORE INSERT OR UPDATE OR DELETE ON public.user_filiais
+FOR EACH STATEMENT EXECUTE FUNCTION private.freeze_before_assignment_basis_change();
 
 -- Uma linha por curso obrigatório ainda não concluído. Só conta como realizado o que tem data até hoje;
 -- registro "realizado" com data futura é tratado como agendado. Data NULL = não agendado.
@@ -305,7 +371,7 @@ CREATE OR REPLACE FUNCTION private.get_my_day_training_progress(p_user_id uuid D
 RETURNS jsonb LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path = public, pg_temp AS $$
 DECLARE t record;
 BEGIN
-  IF auth.uid() IS NULL THEN RAISE EXCEPTION 'Acesso negado: usuário não autenticado' USING ERRCODE = '42501'; END IF;
+  PERFORM private.assert_active_approved_caller();
   SELECT user_id, role INTO t FROM public.my_day_assert_target(p_user_id, p_filial_id) LIMIT 1;
   RETURN private.my_day_training_progress(t.user_id);
 END;
@@ -315,7 +381,7 @@ CREATE OR REPLACE FUNCTION private.get_my_day_summary()
 RETURNS jsonb LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path = public, pg_temp AS $$
 DECLARE c record; v_result jsonb;
 BEGIN
-  IF auth.uid() IS NULL THEN RAISE EXCEPTION 'Acesso negado: usuário não autenticado' USING ERRCODE = '42501'; END IF;
+  PERFORM private.assert_active_approved_caller();
   SELECT user_id, role INTO c FROM public.my_day_context() LIMIT 1;
   v_result := public.my_day_summary_build(c.user_id, c.role);
   RETURN jsonb_set(v_result, '{trainings}', private.my_day_scheduled_training_block(c.user_id), true);
@@ -326,7 +392,7 @@ CREATE OR REPLACE FUNCTION private.get_my_day_user_summary(p_user_id uuid, p_fil
 RETURNS jsonb LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path = public, pg_temp AS $$
 DECLARE t record; v_result jsonb;
 BEGIN
-  IF auth.uid() IS NULL THEN RAISE EXCEPTION 'Acesso negado: usuário não autenticado' USING ERRCODE = '42501'; END IF;
+  PERFORM private.assert_active_approved_caller();
   SELECT user_id, role INTO t FROM public.my_day_assert_target(p_user_id, p_filial_id) LIMIT 1;
   v_result := public.my_day_summary_build(t.user_id, t.role);
   RETURN jsonb_set(v_result, '{trainings}', private.my_day_scheduled_training_block(t.user_id), true);
@@ -337,7 +403,9 @@ CREATE OR REPLACE FUNCTION private.save_training_cycle(p_id uuid DEFAULT NULL, p
 RETURNS uuid LANGUAGE plpgsql SECURITY DEFINER SET search_path = public, pg_temp AS $$
 DECLARE v_id uuid;
 BEGIN
+  PERFORM private.assert_active_approved_caller();
   IF auth.uid() IS NULL OR NOT (public.has_role(auth.uid(),'admin') OR public.has_role(auth.uid(),'manager')) THEN RAISE EXCEPTION 'Acesso negado' USING ERRCODE='42501'; END IF;
+  PERFORM private.freeze_closed_training_cycles();
   IF NULLIF(btrim(COALESCE(p_name,'')),'') IS NULL OR p_start_date IS NULL OR p_end_date IS NULL OR p_start_date > p_end_date THEN RAISE EXCEPTION 'Informe nome e período válidos'; END IF;
   IF p_active THEN UPDATE public.training_cycles SET active=false WHERE active AND (p_id IS NULL OR id<>p_id); END IF;
   IF p_id IS NULL THEN
@@ -358,6 +426,7 @@ DECLARE
   v_function text := NULLIF(lower(btrim(COALESCE(p_row->>'operational_function',''))),''); v_filial uuid := NULLIF(p_row->>'filial_id','')::uuid; v_user uuid := NULLIF(p_row->>'user_id','')::uuid;
   v_catalog uuid;
 BEGIN
+  PERFORM private.assert_active_approved_caller();
   IF auth.uid() IS NULL OR NOT (public.has_role(auth.uid(),'admin') OR public.has_role(auth.uid(),'manager')) THEN RAISE EXCEPTION 'Acesso negado' USING ERRCODE='42501'; END IF;
   IF NOT EXISTS(SELECT 1 FROM public.training_cycles WHERE id=p_cycle_id) THEN RAISE EXCEPTION 'Ciclo não encontrado'; END IF;
   IF private.training_cycle_closed(p_cycle_id) THEN RAISE EXCEPTION 'Ciclo encerrado: metas e cargas horárias não podem ser alteradas' USING ERRCODE='42501'; END IF;
@@ -377,6 +446,7 @@ CREATE OR REPLACE FUNCTION private.import_training_base(p_cycle_id uuid, p_file_
 RETURNS jsonb LANGUAGE plpgsql SECURITY DEFINER SET search_path = public, pg_temp AS $$
 DECLARE v_batch uuid; v_row jsonb; v_count integer:=0; v_assignments integer:=0;
 BEGIN
+  PERFORM private.assert_active_approved_caller();
   IF auth.uid() IS NULL OR NOT (public.has_role(auth.uid(),'admin') OR public.has_role(auth.uid(),'manager')) THEN RAISE EXCEPTION 'Acesso negado' USING ERRCODE='42501'; END IF;
   IF private.training_cycle_closed(p_cycle_id) THEN RAISE EXCEPTION 'Ciclo encerrado: metas e cargas horárias não podem ser alteradas' USING ERRCODE='42501'; END IF;
   IF jsonb_typeof(p_rows)<>'array' OR jsonb_array_length(p_rows)=0 THEN RAISE EXCEPTION 'A planilha não possui linhas válidas'; END IF;
@@ -397,7 +467,7 @@ DECLARE
   v_month_start date; v_month_end date; v_win_start date; v_win_end date; v_elapsed_wd integer; v_elapsed_all integer; v_total_wd integer; v_total_all integer;
   v_filial uuid:=p_filial_id; v_filiais uuid[]; v_role text:=NULLIF(btrim(COALESCE(p_role,'')),''); v_rows jsonb; v_kpi jsonb;
 BEGIN
-  IF auth.uid() IS NULL THEN RAISE EXCEPTION 'Acesso negado: usuário não autenticado' USING ERRCODE = '42501'; END IF;
+  PERFORM private.assert_active_approved_caller();
   SELECT user_id, role, filial_id, scope INTO s FROM public.my_day_scope() LIMIT 1;
   IF s.scope='self' THEN RAISE EXCEPTION 'Acesso negado: sem permissão para visão de equipe' USING ERRCODE='42501'; END IF;
   IF s.scope='global' THEN v_filiais:=CASE WHEN p_filial_id IS NULL THEN NULL ELSE ARRAY[p_filial_id] END;
@@ -408,8 +478,13 @@ BEGIN
   SELECT count(*) FILTER(WHERE EXTRACT(ISODOW FROM d)::int<=5)::int,count(*)::int INTO v_total_wd,v_total_all FROM generate_series(v_win_start::timestamp,v_win_end::timestamp,interval '1 day') d;
   WITH membros AS (
     SELECT p.user_id,p.name,p.filial_id,fi.nome AS filial_nome,private.my_day_operational_function(p.user_id) AS operational_role,public.my_day_role_of(p.user_id) AS role FROM public.profiles p LEFT JOIN public.filiais fi ON fi.id=p.filial_id
-    WHERE p.approval_status='approved' AND p.employment_status='active' AND (v_filiais IS NULL OR p.filial_id=ANY(v_filiais)) AND (p_user_id IS NULL OR p.user_id=p_user_id) AND p.user_id<>s.user_id
-      AND NOT EXISTS(SELECT 1 FROM public.user_account_links l WHERE l.alias_user_id=p.user_id) AND public.my_day_role_of(p.user_id) IN('supervisor','sales_consultant','consultant','technical_consultant','rac','cpa','csa')
+    WHERE p.approval_status='approved' AND p.employment_status='active' AND (p_user_id IS NULL OR p.user_id=p_user_id) AND p.user_id<>s.user_id
+      -- Filial principal autorizada, ou vínculo ativo com Tele Vendas autorizada (Televendas independe do cargo de acesso).
+      AND (v_filiais IS NULL OR p.filial_id=ANY(v_filiais) OR EXISTS(SELECT 1 FROM public.user_filiais uf JOIN public.filiais tf ON tf.id=uf.filial_id
+            WHERE uf.user_id=p.user_id AND uf.active AND uf.filial_id=ANY(v_filiais) AND regexp_replace(lower(tf.nome),'\s','','g') LIKE '%televendas%'))
+      AND NOT EXISTS(SELECT 1 FROM public.user_account_links l WHERE l.alias_user_id=p.user_id)
+      AND (public.my_day_role_of(p.user_id) IN('supervisor','sales_consultant','consultant','technical_consultant','rac','cpa','csa')
+           OR private.my_day_operational_function(p.user_id)='televendas')
   ), filtrados AS (SELECT user_id, name, filial_id, filial_nome, operational_role, role FROM membros WHERE v_role IS NULL OR role=v_role), metas AS (
     SELECT f.*,gv.target_value AS meta_visitas,gv.period_type AS visitas_period,gv.weekdays_only AS visitas_weekdays_only,gl.target_value AS meta_ligacoes,gl.period_type AS ligacoes_period,gl.weekdays_only AS ligacoes_weekdays_only
     FROM filtrados f LEFT JOIN public.activity_goal_settings gv ON gv.active AND gv.activity_type='visita' AND gv.role::text=f.role LEFT JOIN public.activity_goal_settings gl ON gl.active AND gl.activity_type='ligacao' AND gl.role::text=f.role
