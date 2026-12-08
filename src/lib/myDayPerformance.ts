@@ -7,7 +7,8 @@ export interface CommercialRow {
   calls: CommercialActivity;
 }
 export interface CommercialWindow { start: string; end: string; elapsed_weekdays: number }
-export interface CommercialData { commercial_rows?: CommercialRow[]; commercial_window?: CommercialWindow }
+export interface CommercialSlice { commercial_rows?: CommercialRow[]; commercial_window?: CommercialWindow }
+export interface CommercialData extends CommercialSlice { commercial_periods?: Partial<Record<CommercialPeriod, CommercialSlice>> }
 export interface CommercialPerformance { visits: number | null; calls: number | null; overall: number | null }
 
 export const commercialPercent = ({ realized, goal }: CommercialActivity): number | null =>
@@ -25,6 +26,14 @@ export function teamCommercialPerformance(rows: CommercialRow[]): number | null 
   const unique = [...new Map(rows.map((row) => [row.user_id, row])).values()];
   const applicable = unique.map((row) => commercialPerformance(row).overall).filter((value): value is number => value !== null);
   return applicable.length ? applicable.reduce((sum, value) => sum + value, 0) / applicable.length : null;
+}
+
+export const selectCommercialPeriod = <T extends CommercialData>(data: T, period: CommercialPeriod): T & CommercialSlice =>
+  data.commercial_periods ? { ...data, commercial_rows: [], commercial_window: undefined, ...data.commercial_periods[period] } : data;
+
+export function filteredCommercialRows(rows: CommercialRow[], members: { user_id: string }[]): CommercialRow[] {
+  const ids = new Set(members.map((member) => member.user_id));
+  return [...new Map(rows.filter((row) => ids.has(row.user_id)).map((row) => [row.user_id, row])).values()];
 }
 
 export type PerformanceBand = 'low' | 'attention' | 'moderate' | 'high';

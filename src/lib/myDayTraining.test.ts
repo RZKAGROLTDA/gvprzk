@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { MyDayTeamRow } from '@/lib/myDay';
+import { filteredCommercialRows, teamCommercialPerformance, type CommercialRow } from './myDayPerformance';
 import {
   filterMyDayTeamRows,
   sortMyDayTeamRows,
@@ -41,6 +42,21 @@ const row = (patch: Partial<MyDayTeamRow>): MyDayTeamRow => ({
 });
 
 describe('Meu Dia — filtros comerciais da equipe', () => {
+  const members = [row({ user_id: 'u1', role: 'rac', filial_nome: 'Mineiros', filial_id: 'f1' }), row({ user_id: 'u2', role: 'cpa', filial_nome: 'Vila Rica', filial_id: 'f2' })];
+  const performance: CommercialRow[] = [{ user_id: 'u1', visits: { realized: 3, goal: 3 }, calls: { realized: 3, goal: 3 } }, { user_id: 'u2', visits: { realized: 0, goal: null }, calls: { realized: 0, goal: 5 } }];
+  it.each([
+    { divisionals: ['GO'] as const }, { filialIds: ['f1'] }, { functions: ['rac'] as const }, { userId: 'u1' },
+    { divisionals: ['GO'] as const, filialIds: ['f1'], functions: ['rac'] as const, userId: 'u1' },
+  ])('recalcula o desempenho exclusivamente sobre filtros %j', (patch) => {
+    const filters = { divisionals: null, filialIds: null, functions: null, userId: null, search: '', ...patch };
+    const selected = filterMyDayTeamRows(members, { ...filters, divisionals: filters.divisionals ? [...filters.divisionals] : null, functions: filters.functions ? [...filters.functions] : null });
+    expect(teamCommercialPerformance(filteredCommercialRows(performance, selected))).toBe(100);
+  });
+  it('filtros combinados incompatíveis retornam vazio e nunca percentual global', () => {
+    const selected = filterMyDayTeamRows(members, { divisionals: ['GO'], filialIds: ['f2'], functions: null, userId: null, search: '' });
+    expect(selected).toEqual([]);
+    expect(teamCommercialPerformance(filteredCommercialRows(performance, selected))).toBeNull();
+  });
   it('classifica Televendas pela filial operacional, mesmo com cargo de consultor', () => {
     const rows = [row({ filial_nome: 'Tele Vendas' }), row({ user_id: 'u2', filial_nome: 'Mineiros' })];
     const result = filterMyDayTeamRows(rows, { divisionals: null, filialIds: null, functions: ['televendas'], userId: null, search: '' });

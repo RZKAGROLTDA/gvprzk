@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { commercialPerformance, commercialPercent, performanceBand, teamCommercialPerformance, type CommercialRow } from './myDayPerformance';
+import { commercialPerformance, commercialPercent, filteredCommercialRows, performanceBand, selectCommercialPeriod, teamCommercialPerformance, type CommercialRow } from './myDayPerformance';
 const row = (id: string, visits: number, visitGoal: number | null, calls: number, callGoal: number | null): CommercialRow => ({ user_id: id, visits: { realized: visits, goal: visitGoal }, calls: { realized: calls, goal: callGoal } });
 describe('Desempenho comercial', () => {
   it('RAC/CSA: 50% cada, excesso não compensa visitas', () => expect(commercialPerformance(row('rac', 0, 3, 30, 3))).toEqual({ visits: 0, calls: 100, overall: 50 }));
@@ -14,4 +14,13 @@ describe('Desempenho comercial', () => {
   it('vazio e metas não aplicáveis não viram zero global', () => { expect(teamCommercialPerformance([])).toBeNull(); expect(commercialPerformance(row('a', 0, null, 0, null)).overall).toBeNull(); });
   it('não penaliza meta zero em dia sem trabalho', () => expect(commercialPercent({ realized: 0, goal: 0 })).toBeNull());
   it('limites de classificação exatos', () => expect([0, 49.9, 50, 69.9, 70, 89.9, 90, 100].map(performanceBand)).toEqual(['low','low','attention','attention','moderate','moderate','high','high']));
+  it('consolidado usa somente os colaboradores já filtrados', () => expect(teamCommercialPerformance(filteredCommercialRows([row('a', 3, 3, 3, 3), row('b', 0, 3, 0, 3)], [{ user_id: 'b' }]))).toBe(0));
+  it('filtro sem resultados nunca retorna informações globais', () => expect(filteredCommercialRows([row('a', 3, 3, 3, 3)], [])).toEqual([]));
+  it('seleciona período sem misturar realizado nem alterar o resumo existente', () => {
+    const source = { goals: 'preservadas', commercial_periods: { current_week: { commercial_rows: [row('a', 3, 3, 6, 6)] }, previous_week: { commercial_rows: [row('a', 0, 3, 0, 15)] } } };
+    const selected = selectCommercialPeriod(source, 'previous_week');
+    expect(teamCommercialPerformance(selected.commercial_rows ?? [])).toBe(0);
+    expect(selected.goals).toBe('preservadas');
+    expect(teamCommercialPerformance(source.commercial_periods.current_week.commercial_rows)).toBe(100);
+  });
 });

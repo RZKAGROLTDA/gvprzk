@@ -11,6 +11,7 @@ import type {
 } from '@/lib/myDay';
 import type { MyDayTrainingProgress } from '@/lib/myDayTraining';
 import type { CommercialData, CommercialPeriod } from '@/lib/myDayPerformance';
+import { selectCommercialPeriod } from '@/lib/myDayPerformance';
 
 
 const STALE_TIME = 5 * 60 * 1000; // 5 minutos
@@ -21,13 +22,19 @@ export const useMyDaySummary = (period: CommercialPeriod = 'current_week') => {
   const { user } = useAuth();
 
   const query = useQuery({
-    queryKey: ['my-day-summary', user?.id ?? null, period],
+    queryKey: ['my-day-summary', user?.id ?? null, 'commercial'],
     queryFn: async (): Promise<MyDaySummary & CommercialData> => {
-      const { data, error } = await supabase.rpc('get_my_day_commercial_panel' as never, { p_period: period, p_team: false } as never);
+      const { data, error } = await supabase.rpc('get_my_day_commercial_panel' as never, { p_period: 'current_week', p_team: false } as never);
+      if (error?.code === 'PGRST202') {
+        const existing = await supabase.rpc('get_my_day_summary');
+        if (existing.error) throw existing.error;
+        return existing.data as unknown as MyDaySummary & CommercialData;
+      }
       if (error) throw error;
       return data as unknown as MyDaySummary & CommercialData;
     },
     enabled: !!user?.id,
+    select: (data) => selectCommercialPeriod(data, period),
     staleTime: STALE_TIME,
     gcTime: GC_TIME,
     refetchOnWindowFocus: false,
@@ -77,13 +84,19 @@ export const useMyDayDetails = (
 export const useMyDayTeamSummary = (filters: MyDayTeamFilters, enabled: boolean, period: CommercialPeriod = 'current_week') => {
   const { user } = useAuth();
   return useQuery({
-    queryKey: ['my-day-team-summary', user?.id, filters.filialId, filters.role, filters.userId, period],
+    queryKey: ['my-day-team-summary', user?.id, filters.filialId, filters.role, filters.userId, 'commercial'],
     queryFn: async (): Promise<MyDayTeamSummary & CommercialData> => {
-      const { data, error } = await supabase.rpc('get_my_day_commercial_panel' as never, { p_period: period, p_team: true } as never);
+      const { data, error } = await supabase.rpc('get_my_day_commercial_panel' as never, { p_period: 'current_week', p_team: true } as never);
+      if (error?.code === 'PGRST202') {
+        const existing = await supabase.rpc('get_my_day_team_summary' as never, { p_filial_id: filters.filialId, p_role: filters.role, p_user_id: filters.userId } as never);
+        if (existing.error) throw existing.error;
+        return existing.data as unknown as MyDayTeamSummary & CommercialData;
+      }
       if (error) throw error;
       return data as unknown as MyDayTeamSummary & CommercialData;
     },
     enabled,
+    select: (data) => selectCommercialPeriod(data, period),
     staleTime: STALE_TIME,
     gcTime: GC_TIME,
     refetchOnWindowFocus: false,

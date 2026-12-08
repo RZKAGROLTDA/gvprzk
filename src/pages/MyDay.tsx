@@ -140,7 +140,7 @@ const MyDay: React.FC = () => {
         </div>
       ) : (
         <>
-          <CommercialHeadline value={data.commercial_rows?.[0] ? commercialPerformance(data.commercial_rows[0]).overall : null} />
+          {data.commercial_rows && <CommercialHeadline value={data.commercial_rows[0] ? commercialPerformance(data.commercial_rows[0]).overall : null} />}
           <section className="space-y-2">
             <h2 className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">
               Minha execução
@@ -211,7 +211,7 @@ const MyDay: React.FC = () => {
         </Button>
       </div>
 
-      <CommercialPeriodFilter period={period} onChange={setPeriod} window={tab === 'team' ? team.data?.commercial_window : data?.commercial_window} />
+      {(tab === 'team' ? team.data?.commercial_periods : data?.commercial_periods) && <CommercialPeriodFilter period={period} onChange={setPeriod} window={tab === 'team' ? team.data?.commercial_window : data?.commercial_window} />}
 
       {showTeam && !rolesLoading ? (
         <Tabs value={tab} onValueChange={(v) => setTab(v as 'me' | 'team')} className="space-y-4">
@@ -244,7 +244,7 @@ const MyDay: React.FC = () => {
               onSelectMember={setMember}
               sort={sort}
               onSortChange={setSort}
-              commercialRows={team.data?.commercial_rows ?? []}
+              commercialRows={team.data?.commercial_rows}
             />
           </TabsContent>
         </Tabs>

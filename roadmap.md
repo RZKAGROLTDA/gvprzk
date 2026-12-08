@@ -24,6 +24,8 @@
 - [x] Testar valores explícitos por função, metas efetivas das demais funções e equipe com periodicidades mistas em banco isolado (29 verificações)
 
 ## Percentuais de desempenho comercial
-- [ ] Centralizar percentuais limitados por atividade e média individual/equipe sem alterar metas
-- [ ] Integrar semana atual/anterior e mês atual aos filtros e cartões do Meu Dia
-- [ ] Validar funções reais, filtros combinados, segurança e desempenho; sem notificações
+- [x] Centralizar percentuais limitados por atividade e média individual/equipe sem alterar metas
+- [x] Preparar semana atual/anterior e mês atual nos filtros e cartões; habilitação depende da migração
+- [x] Validar filtros combinados e metas por período (205 testes do app e 15 verificações SQL de metas)
+- [ ] Definir critério de realizadas — aguardando escolha: Meu Dia atual inclui status pendente, nova exigência os exclui
+- [ ] Executar migração e validar consulta completa, consistência e acessos reais — bloqueado pelo critério acima; login real não disponível no Supabase externo
