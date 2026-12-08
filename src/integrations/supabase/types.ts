@@ -4858,6 +4858,10 @@ export type Database = {
         }
         Returns: Json
       }
+      get_my_day_commercial_panel: {
+        Args: { p_period?: string; p_team?: boolean }
+        Returns: Json
+      }
       get_my_day_details: {
         Args: {
           p_block: string

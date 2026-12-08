@@ -27,5 +27,6 @@
 - [x] Centralizar percentuais limitados por atividade e média individual/equipe sem alterar metas
 - [x] Preparar semana atual/anterior e mês atual nos filtros e cartões; habilitação depende da migração
 - [x] Validar filtros combinados e metas por período (205 testes do app e 15 verificações SQL de metas)
-- [ ] Definir critério de realizadas — aguardando escolha: Meu Dia atual inclui status pendente, nova exigência os exclui
-- [ ] Executar migração e validar consulta completa, consistência e acessos reais — bloqueado pelo critério acima; login real não disponível no Supabase externo
+- [x] Critério de realizadas: somente concluídas, em todas as contagens de realizadas (pendências preservadas)
+- [x] Migração atômica executada com validação real (equipe, Minha visão, 3 períodos, RAC/CSA/CPA/Consultor/Televendas)
+- [ ] Conferência visual com login real — indisponível no Supabase externo
