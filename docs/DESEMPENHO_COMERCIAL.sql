@@ -1,4 +1,17 @@
--- Preparado, NÃO executado. Critério de status aguarda decisão do usuário.
+
+DO $patch$
+DECLARE d text; n int;
+BEGIN
+ d:=pg_get_functiondef('private.get_my_day_team_summary(uuid,text,uuid)'::regprocedure);
+ n:=(length(d)-length(replace(d,'count(*) FILTER(WHERE t.task_type IN(','')))/length('count(*) FILTER(WHERE t.task_type IN(');
+ IF n<>5 THEN RAISE EXCEPTION 'equipe: esperado 5 contagens, encontrado %',n; END IF;
+ EXECUTE replace(d,'count(*) FILTER(WHERE t.task_type IN(','count(*) FILTER(WHERE COALESCE(t.status,''pending'') IN(''closed'',''completed'') AND t.task_type IN(');
+ d:=pg_get_functiondef('public.my_day_summary_build(uuid,text)'::regprocedure);
+ n:=(length(d)-length(replace(d,'AND t.task_type IN (','')))/length('AND t.task_type IN (');
+ IF n<>6 THEN RAISE EXCEPTION 'individual: esperado 6 contagens, encontrado %',n; END IF;
+ EXECUTE replace(d,'AND t.task_type IN (','AND COALESCE(t.status,''pending'') IN(''closed'',''completed'') AND t.task_type IN (');
+END $patch$;
+-- Critério aprovado: realizadas = status closed/completed (pendentes excluídas) em todas as contagens comerciais do Meu Dia.
 -- Sem alterações em metas, registros, permissões existentes ou treinamentos.
 CREATE OR REPLACE FUNCTION private.my_day_commercial_period_goal(p_function text,p_role text,p_activity public.goal_activity_type,p_start date,p_end date,p_period text)
 RETURNS numeric LANGUAGE sql STABLE SET search_path=public,pg_temp AS $$
@@ -51,7 +64,7 @@ BEGIN
    SELECT i.member_id,t.id,t.start_date,t.task_type FROM ids i JOIN public.tasks t ON t.created_by=i.raw_id
    WHERE t.start_date>=LEAST(v_week-7,date_trunc('month',v_today)::date) AND t.start_date<=v_today
      AND t.task_type IN('visita','technical_visit','ligacao','prospection')
-   -- DECISÃO PENDENTE: o Meu Dia atual conta todos os status.
+     AND COALESCE(t.status,'pending') IN('closed','completed')
  ), counts AS (
    SELECT a.member_id,p.period,
      count(*) FILTER(WHERE a.task_type IN('visita','technical_visit')) AS visits,
@@ -78,3 +91,23 @@ CREATE OR REPLACE FUNCTION public.get_my_day_commercial_panel(p_period text DEFA
 RETURNS jsonb LANGUAGE sql STABLE SECURITY INVOKER SET search_path=public,pg_temp AS $$ SELECT private.get_my_day_commercial_panel(p_period,p_team); $$;
 REVOKE ALL ON FUNCTION public.get_my_day_commercial_panel(text,boolean) FROM PUBLIC,anon;
 GRANT EXECUTE ON FUNCTION public.get_my_day_commercial_panel(text,boolean) TO authenticated,service_role;
+
+DO $check$
+DECLARE u uuid; team jsonb; panel jsonb; r jsonb; p jsonb; t0 timestamptz; ms numeric; mism int:=0;
+BEGIN
+ FOR u IN SELECT unnest(ARRAY['b6543a7f-3b83-42dc-aa69-930dcb56b21d']::uuid[]) LOOP
+  PERFORM set_config('request.jwt.claim.sub',u::text,true), set_config('request.jwt.claims',json_build_object('sub',u,'role','authenticated')::text,true);
+  team:=private.get_my_day_team_summary(NULL,NULL,NULL);
+  t0:=clock_timestamp(); panel:=private.get_my_day_commercial_panel('current_week',true); ms:=extract(epoch FROM clock_timestamp()-t0)*1000;
+  RAISE NOTICE 'painel equipe: % colaboradores em % ms', jsonb_array_length(panel->'commercial_rows'), round(ms);
+  FOR r IN SELECT * FROM jsonb_array_elements(team->'rows') LOOP
+   SELECT x INTO p FROM jsonb_array_elements(panel->'commercial_periods'->'current_week'->'commercial_rows') x WHERE x->>'user_id'=r->>'user_id';
+   IF p IS NULL THEN mism:=mism+1; CONTINUE; END IF;
+   -- ligações da semana: mesma janela quando a semana não cruza o mês
+   IF (team->'week_window'->>'start')::date=(team->>'week_start')::date AND (p->'calls'->>'realized')::int<>(r->>'ligacoes_semana')::int THEN mism:=mism+1; END IF;
+  END LOOP;
+  IF mism>0 THEN RAISE EXCEPTION 'Divergência entre painel e Minha equipe: %',mism; END IF;
+  IF EXISTS(SELECT 1 FROM jsonb_array_elements(team->'rows') x WHERE (x->>'visitas_realizado')::int<0) THEN RAISE EXCEPTION 'inválido'; END IF;
+  IF ms>3000 THEN RAISE EXCEPTION 'Painel lento: % ms',ms; END IF;
+ END LOOP;
+END $check$;
