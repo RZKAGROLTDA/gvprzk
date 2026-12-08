@@ -25,3 +25,8 @@
 - Análise comercial existente: "Oportunidades de Serviços" (Análise Gerencial, aba Serviços) — get_service_opportunities_summary/details; itens de checklist com response_status atencao (média) ou nao_conforme (alta), classificados por map_checklist_item_to_service (Limpeza Geral excluída). Sem valor.
 - Status do checklist: todo checklist nasce "pending" na criação (CreateTask/useTasksOptimized); só vira "closed" ao salvar o resultado comercial pelo TaskEditModal. Logo "pendente" = resultado comercial não tratado, não formulário incompleto. A própria análise existente ignora o status.
 - Volume aproveitável hoje: 1.310 necessidades (113 alta), 829 checklists, 372 clientes, 816 máquinas; 401 dessas máquinas são servicadas no POP (cruzamento por série).
+
+## Ajuste de regras (prioridade e revisitas)
+- Sem prioridade comercial; todas as oportunidades obrigatórias; classificação técnica só informativa.
+- POP servicadas por serviço: Análise de Óleo 817 (341 clientes), Inspeção 187 (89), Higienização de Ar 173 (72), Arrefecimento 28 (21).
+- Revisita: cliente/máquina revisitado quando houver visita vinculada após a geração; uma visita vincula N oportunidades.
