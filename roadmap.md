@@ -10,7 +10,7 @@
 - Treinamentos: migração executada; aguardando a planilha oficial pelo CRM.
 
 ## Meu Dia > Minha equipe — performance
-- [ ] Otimizar get_my_day_team_summary (agregação única) e validar tempos/indicadores (gerente, supervisores)
-- [ ] Corrigir "Nenhuma funções" no filtro de funções comerciais
-- [ ] Medir treinamentos por colaborador e simular base importada em ambiente isolado
+- [x] Otimizar get_my_day_team_summary (agregação única) e validar tempos/indicadores (gerente, supervisores)
+- [x] Corrigir "Nenhuma funções" no filtro de funções comerciais
+- [x] Medir treinamentos por colaborador e simular base importada em ambiente isolado
 - [ ] Publicar se tudo aprovado

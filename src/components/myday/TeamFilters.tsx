@@ -26,8 +26,10 @@ export const TeamFilters: React.FC<TeamFiltersProps> = ({ filiais, rows, filters
     .map((value) => ({ value, label: value }));
   const availableFiliais = filiais.filter((filial) =>
     filters.divisionals === null || filters.divisionals.includes(divisionalOfFilial(filial.nome) as never));
-  const functionOptions = SELLER_FUNCTION_ORDER
-    .filter((fn) => rows.some((row) => sellerFunctionOf(row.operational_role ?? row.role, row.filial_nome) === fn))
+  // Enquanto a equipe carrega (ou se vier vazia), oferece todas as funções em vez de uma lista vazia.
+  const presentFunctions = SELLER_FUNCTION_ORDER
+    .filter((fn) => rows.some((row) => sellerFunctionOf(row.operational_role ?? row.role, row.filial_nome) === fn));
+  const functionOptions = (presentFunctions.length > 0 ? presentFunctions : SELLER_FUNCTION_ORDER)
     .map((value) => ({ value, label: SELLER_FUNCTION_LABELS[value] }));
   const collaboratorRows = filterMyDayTeamRows(rows, { ...filters, userId: null, search: '' });
   const collaborators = [...collaboratorRows].sort((a, b) => a.name.localeCompare(b.name, 'pt-BR'));
