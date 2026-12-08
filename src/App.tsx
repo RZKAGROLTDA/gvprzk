@@ -20,6 +20,7 @@ import { useSupabaseHealth } from '@/hooks/useSupabaseHealth';
 import { clearAllActiveFiliais } from '@/lib/activeFilial';
 const Dashboard = lazyPage(() => import("./pages/Dashboard"));
 const SalesFunnel = lazyPage(() => import("./components/SalesFunnel").then((m) => ({ default: m.SalesFunnel })));
+const NotificationsAdmin = lazyPage(() => import("./pages/NotificationsAdmin"));
 const MyDay = lazyPage(() => import("./pages/MyDay"));
 const Projecao = lazyPage(() => import("./pages/Projecao"));
 const MyDayLanding = lazyPage(() => import("@/components/myday/MyDayLanding").then((m) => ({ default: m.MyDayLanding })));
@@ -115,6 +116,7 @@ const ProtectedRoutes: React.FC<ProtectedRoutesProps> = ({ user, profile }) => {
     <Routes>
       <Route path="/" element={<Layout><MyDayLanding /></Layout>} />
       <Route path="/meu-dia" element={<Layout><ErrorBoundary title="Não foi possível exibir o Meu Dia"><MyDay /></ErrorBoundary></Layout>} />
+      <Route path="/admin/notificacoes" element={<Layout><ErrorBoundary title="Não foi possível exibir as notificações"><NotificationsAdmin /></ErrorBoundary></Layout>} />
       <Route path="/dashboard" element={<Layout><SalesFunnel /></Layout>} />
       <Route path="/create-task" element={<Layout><CreateTask /></Layout>} />
       <Route path="/create-field-visit" element={<Layout><CreateFieldVisit /></Layout>} />

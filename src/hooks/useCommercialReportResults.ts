@@ -26,16 +26,21 @@ async function inBatches<T, R>(items: T[], size: number, fn: (item: T) => Promis
 export const useCommercialReportResults = (scope: ReportResultsScope | null, enabled: boolean) => useQuery({
   queryKey: ['commercial-report-results', scope],
   queryFn: async (): Promise<CommercialResults> => {
-    const s = scope!;
+    const s = scope;
+    if (!s) throw new Error('Período não definido');
+    let result: CommercialResults;
     if (s.userIds) {
-      if (s.userIds.length === 1) return resultsFromFunnel(await call(s, null, s.userIds[0]));
-      return sumResults(await inBatches(s.userIds, 6, (id) => call(s, null, id)));
-    }
-    if (s.filialIds && s.filialIds.length > 0) {
-      if (s.filialIds.length === 1) return resultsFromFunnel(await call(s, s.filialIds[0], null));
-      return sumResults(await inBatches(s.filialIds, 6, (id) => call(s, id, null)));
-    }
-    return resultsFromFunnel(await call(s, null, null));
+      result = s.userIds.length === 1 ? resultsFromFunnel(await call(s, null, s.userIds[0]))
+        : sumResults(await inBatches(s.userIds, 3, (id) => call(s, null, id)));
+    } else if (s.filialIds && s.filialIds.length > 0) {
+      result = s.filialIds.length === 1 ? resultsFromFunnel(await call(s, s.filialIds[0], null))
+        : sumResults(await inBatches(s.filialIds, 3, (id) => call(s, id, null)));
+    } else result = resultsFromFunnel(await call(s, null, null));
+    const { data: clients, error: clientsError } = await supabase.rpc('get_report_unique_clients' as never, {
+      p_start_date: s.start, p_end_date: s.end, p_filial_ids: s.filialIds, p_user_ids: s.userIds,
+    } as never);
+    if (clientsError) throw clientsError;
+    return { ...result, uniqueClients: Number(clients ?? 0), clientsMayRepeat: false };
   },
   enabled: enabled && !!scope,
   staleTime: 5 * 60 * 1000,

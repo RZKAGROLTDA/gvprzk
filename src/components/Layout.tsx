@@ -11,6 +11,8 @@ import { useSessionSecurity } from '@/hooks/useSessionSecurity';
 import { getVersionInfo, formatVersion } from '@/config/version';
 import { ForceUpdateButton } from '@/components/ForceUpdateButton';
 import { getRoleLabel, isRacEquivalentRole } from '@/lib/roles';
+import { NotificationBell } from '@/components/notifications/NotificationBell';
+import { Bell } from 'lucide-react';
 import { FilialSelector } from '@/components/FilialSelector';
 
 interface LayoutProps {
@@ -164,6 +166,7 @@ export const Layout: React.FC<LayoutProps> = memo(({ children }) => {
             
             <div className="flex items-center space-x-2 sm:space-x-4">
               <FilialSelector />
+              <NotificationBell />
               <div className="flex items-center space-x-3">
                 <div className="w-8 h-8 bg-primary rounded-full flex items-center justify-center">
                   <User className="h-4 w-4 text-primary-foreground" />
@@ -259,6 +262,7 @@ export const Layout: React.FC<LayoutProps> = memo(({ children }) => {
                   />
                 )}
 
+                {hasAdminRole && <NavLink item={{ path: '/admin/notificacoes', icon: Bell, label: 'Notificações' }} isActive={isActive('/admin/notificacoes')} className="flex items-center space-x-3 px-3 py-2 rounded-md text-sm font-medium" />}
               </nav>
             </Card>
           </aside>
@@ -305,6 +309,7 @@ export const Layout: React.FC<LayoutProps> = memo(({ children }) => {
 
 
 
+                {hasAdminRole && <NavLink item={{ path: '/admin/notificacoes', icon: Bell, label: 'Notificações' }} isActive={isActive('/admin/notificacoes')} className="flex flex-col items-center space-y-1 px-3 py-2 rounded-md text-xs font-medium whitespace-nowrap" />}
                 {canSeeVacations && (
                   <NavLink
                     key={vacationItem.path}

@@ -186,7 +186,7 @@ export function pendingOfRows(rows: MyDayTeamRow[]): ReportPending {
   const s = (read: (r: MyDayTeamRow) => unknown) => rows.reduce((t, r) => t + num(read(r)), 0);
   return {
     visits: s((r) => r.visitas_pendencia_semana), calls: s((r) => r.ligacoes_pendencia_semana),
-    returns: s((r) => r.retornos_atrasados), actions: s((r) => r.acoes_atrasadas), total: s(teamPendingTotal),
+    returns: s((r) => r.retornos_atrasados), actions: s((r) => r.acoes_atrasadas), total: s((r) => num(r.visitas_pendencia_semana) + num(r.ligacoes_pendencia_semana) + num(r.retornos_atrasados) + num(r.acoes_atrasadas)),
   };
 }
 
@@ -340,7 +340,7 @@ export function notificationHeadline(kind: NotificationKind, r: CommercialReport
   };
 }
 
-const esc = (s: string) => s.replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]!));
+const esc = (s: string) => s.replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c] ?? c));
 const BAND_HEX: Record<PerformanceBand, string> = { low: '#b81e1e', attention: '#ba4e08', moderate: '#9b7008', high: '#127850' };
 const hex = (v: number | null) => (v === null ? '#6e6e6e' : BAND_HEX[performanceBand(v)]);
 

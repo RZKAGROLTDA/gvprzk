@@ -36,16 +36,16 @@ export function MyDayShareTeam({ rows, allRows, commercialRows, window: w, perio
 }) {
   const single = rows.length === 1 && !!filters.userId ? rows[0] : null;
   const onlyFiliais = !filters.userId && !filters.search.trim() && !filters.functions?.length && !filters.divisionals?.length && !!filters.filialIds?.length;
-  const unfiltered = rows.length === allRows.length && !filters.userId && !filters.search.trim();
+  const unfiltered = rows.length === allRows.length && !filters.userId && !filters.search.trim() && !filters.functions?.length && !filters.divisionals?.length && !filters.filialIds?.length;
   const scope: ReportResultsScope | null = !w || rows.length === 0 ? null : {
     start: w.start, end: w.end,
-    userIds: single ? [single.user_id] : onlyFiliais || unfiltered ? null : [...new Set(rows.map((r) => r.user_id))],
+    userIds: single ? [single.user_id] : onlyFiliais ? null : [...new Set(rows.map((r) => r.user_id))],
     filialIds: onlyFiliais ? filters.filialIds : null,
   };
   const results = useCommercialReportResults(scope, !!scope);
   const report = React.useMemo(() => {
     if (rows.length === 0) return null;
-    const names = filters.filialIds?.length ? filiais.filter((f) => filters.filialIds!.includes(f.id)).map((f) => f.nome) : [];
+    const names = filters.filialIds?.length ? filiais.filter((f) => filters.filialIds?.includes(f.id)).map((f) => f.nome) : [];
     const title = single ? single.name : names.length === 1 ? `Filial ${names[0]}` : names.length > 1 ? `${names.length} filiais` : 'Equipe';
     const subtitle = single ? (single.filial_nome ? `Filial ${single.filial_nome}` : 'Colaborador')
       : [names.length > 1 ? names.join(', ') : '', `${new Set(rows.map((r) => r.user_id)).size} colaboradores`].filter(Boolean).join(' · ');
