@@ -30,3 +30,11 @@
 - Sem prioridade comercial; todas as oportunidades obrigatórias; classificação técnica só informativa.
 - POP servicadas por serviço: Análise de Óleo 817 (341 clientes), Inspeção 187 (89), Higienização de Ar 173 (72), Arrefecimento 28 (21).
 - Revisita: cliente/máquina revisitado quando houver visita vinculada após a geração; uma visita vincula N oportunidades.
+
+## Fluxo operacional proposto (aguardando aprovação)
+- Oportunidade RAC (nova tabela de pipeline) ≠ oportunidade CRM (`opportunities`, 1 por atividade). A RAC aponta para a origem (checklist+item / máquina POP) e, quando houver negócio, para a oportunidade CRM.
+- Iniciar visita: abre o formulário de Visita existente com cliente/filial preenchidos e uma seção "Oportunidades vinculadas" (as selecionadas), cada uma com resultado: não trabalhada / em atendimento / prospect / venda / perdida.
+- Salvar a visita: 1 atividade (1 visita na meta); só as oportunidades com resultado diferente de "não trabalhada" contam como trabalhadas; máquinas/clientes dessas contam como revisitados.
+- Prospect/venda/perda: usa a oportunidade CRM da própria visita (produtos, valores, status existentes); várias RAC no mesmo negócio apontam para a mesma oportunidade CRM, valor contado uma vez.
+- Continuidade: "Atualizar negociação" abre o TaskEditModal da atividade dona da oportunidade CRM (fluxo Tratar pendência); ligação/retorno/nova visita pelos fluxos existentes, sem nova visita obrigatória.
+- Geração automática não cria atividade nem venda. Revisita e conclusão comercial são indicadores separados.
