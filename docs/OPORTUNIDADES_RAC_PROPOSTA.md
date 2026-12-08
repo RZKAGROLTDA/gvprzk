@@ -54,3 +54,15 @@ Pontos que hoje assumem uma oportunidade por atividade:
 Solução proposta: oportunidade "principal" = a mais antiga da atividade (comportamento atual idêntico para os registros antigos); negócios adicionais marcados com origem RAC; atividades sempre contadas por `DISTINCT task_id`; valores somados por oportunidade; telas de edição mostram a lista de negócios da visita. Metas e score inalterados (contam atividades). Nenhum registro histórico alterado.
 
 Acesso ao menu: RAC/CPA/CSA, supervisor, gerente e administrador (regra em `canAccessRacPipeline`); escopo de dados por filial será aplicado no servidor na implementação definitiva.
+
+
+## Fluxo simplificado vigente — demonstração para aprovação (08/12/2026)
+Esta seção substitui as propostas anteriores de telas próprias de atendimento/negociação.
+- Carteira RAC: ações principais Registrar ligação, Registrar visita e Agendar visita.
+- A demonstração renderiza o CreateTask existente (ligação/visita) e o VisitScheduleForm existente, com gravação interceptada em memória. Não existe formulário ou funil RAC paralelo.
+- Cliente/código, filial, máquinas/séries, origem, necessidade/serviço, família e referência seguem junto das oportunidades selecionadas. Uma seleção só admite o mesmo cliente e filial.
+- Programação simulada preserva os vínculos ao abrir Realizar visita. Não insere nada na agenda, programação ou Meu Dia reais. Na implementação definitiva, esses destinos serão os já existentes.
+- Ligação pode gerar negociação sem revisita. Programação não conta visita; uma visita com várias oportunidades soma um atendimento. Revisita e conclusão continuam independentes.
+- Resultados da demonstração vêm do funil do formulário original; a carteira reflete a simulação em memória. O botão de funil abre o CRM real existente, sem inserir os dados fictícios. Sincronização persistente e continuidade de negócios no CRM aguardam a implementação definitiva.
+- Elegibilidade: checklist Atenção/Não conforme, excluindo Limpeza Geral; POP apenas máquinas serviçadas. Sem prioridade comercial.
+- Sem carga histórica, migração, publicação, alterações de metas/score/permissões ou mudanças na central/Resend.

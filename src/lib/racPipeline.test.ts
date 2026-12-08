@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { applyVisit, computeIndicators, type RacOpportunity, type RacBusiness } from './racPipeline';
+import { applyVisit, applyRacContact, racOriginEligible, racContactContext, computeIndicators, type RacOpportunity, type RacBusiness } from './racPipeline';
 
 const o = (id: string, p: Partial<RacOpportunity> = {}): RacOpportunity => ({
   id, clientCode: 'C1', clientName: 'X', filial: 'F', machine: 'M', serial: 'S1', origin: 'checklist',
@@ -7,6 +7,35 @@ const o = (id: string, p: Partial<RacOpportunity> = {}): RacOpportunity => ({
 });
 
 describe('Pipeline RAC', () => {
+  it('ligação inicia negociação sem substituir revisita obrigatória', () => {
+    const result = applyRacContact([o('1')], [{ opportunityId: '1', outcome: 'negociacao', businessId: 'b1' }], 'call');
+    expect(result[0].stage).toBe('em_negociacao');
+    expect(computeIndicators(result, []).machinesRevisited).toBe(0);
+  });
+  it('agendamento não conta visita nem atendimento realizado', () => {
+    const result = applyRacContact([o('1')], [{ opportunityId: '1', outcome: 'realizada' }], 'schedule');
+    expect(result[0].stage).toBe('nova');
+    expect(computeIndicators(result, []).clientsRevisited).toBe(0);
+  });
+  it('programação mantém cliente, filial e várias máquinas na mesma visita', () => {
+    const context = racContactContext([o('1', { sourceReference: 'CHK-1' }), o('2', { serial: 'S2', origin: 'pop', sourceReference: 'POP-2' })], ['1', '2']);
+    expect(context.clientCode).toBe('C1'); expect(context.filial).toBe('F');
+    expect(context.opportunities.map(x => [x.serial, x.sourceReference])).toEqual([['S1', 'CHK-1'], ['S2', 'POP-2']]);
+    expect(racContactContext(context.opportunities, ['1', '2'])).toEqual(context);
+  });
+  it('não mistura clientes no mesmo atendimento', () => {
+    expect(() => racContactContext([o('1'), o('2', { clientCode: 'C2' })], ['1', '2'])).toThrow();
+  });
+  it('checklists somente Atenção ou Não conforme, excluindo Limpeza Geral', () => {
+    expect(racOriginEligible('checklist', 'atencao', 'Pneus')).toBe(true);
+    expect(racOriginEligible('checklist', 'nao_conforme', 'Bateria')).toBe(true);
+    expect(racOriginEligible('checklist', 'conforme', 'Pneus')).toBe(false);
+    expect(racOriginEligible('checklist', 'atencao', 'Limpeza Geral')).toBe(false);
+  });
+  it('POPs somente máquinas serviçadas', () => {
+    expect(racOriginEligible('pop', 'pop', 'Análise de óleo', true)).toBe(true);
+    expect(racOriginEligible('pop', 'pop', 'Análise de óleo', false)).toBe(false);
+  });
   it('não trabalhada continua aguardando e não conta revisita', () => {
     const [a] = applyVisit([o('1')], [{ opportunityId: '1', outcome: 'nao_trabalhada' }]);
     expect(a.stage).toBe('nova'); expect(a.revisited).toBe(false);

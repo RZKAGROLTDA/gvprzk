@@ -15,6 +15,7 @@ export interface RacOpportunity {
   stage: RacStage; businessId: string | null; revisited: boolean;
   /** Saldo em aberto quando atendida parcialmente. */
   openBalanceNote?: string | null; lossReason?: string | null;
+  sourceReference?: string;
 }
 export interface RacBusiness {
   id: string; clientCode: string; title: string; status: BusinessStatus;
@@ -45,6 +46,31 @@ export function applyVisit(opps: RacOpportunity[], lines: VisitLine[]): RacOppor
           : { ...base, stage: 'realizada', openBalanceNote: null };
     }
   });
+}
+
+/** Calls change commercial progress only; scheduling changes neither progress nor revisits. */
+export function applyRacContact(opps: RacOpportunity[], lines: VisitLine[], action: 'call' | 'visit' | 'schedule'): RacOpportunity[] {
+  if (action === 'schedule') return opps;
+  const updated = applyVisit(opps, lines);
+  return action === 'visit' ? updated : updated.map((o, index) => ({ ...o, revisited: opps[index]?.revisited ?? false }));
+}
+
+
+export function racOriginEligible(origin: RacOrigin, technical: string, need: string, serviced = false): boolean {
+  if (origin === 'pop') return serviced;
+  return ['atencao', 'nao_conforme'].includes(technical) && need.trim().toLocaleLowerCase('pt-BR') !== 'limpeza geral';
+}
+
+/** Keep the full selection intact when a scheduled visit becomes an activity. */
+export function racContactContext(opps: RacOpportunity[], ids: readonly string[]) {
+  const selected = ids.map(id => opps.find(o => o.id === id));
+  if (!selected.length || selected.some(o => !o)) throw new Error('Selecione oportunidades válidas');
+  const linked = selected.filter((o): o is RacOpportunity => !!o);
+  const first = linked[0];
+  if (!first || linked.some(o => o.clientCode !== first.clientCode || o.filial !== first.filial)) {
+    throw new Error('Selecione oportunidades do mesmo cliente e filial');
+  }
+  return { clientCode: first.clientCode, clientName: first.clientName, filial: first.filial, opportunities: linked };
 }
 
 export interface RacIndicators {

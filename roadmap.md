@@ -53,3 +53,10 @@
 - [x] Histórico do cliente clicável, botão Tratar pendência no CRM, retornos vencidos e Meu Dia (Minha visão/Minha equipe)
 - [ ] Notificações com atividade específica — hoje só há resumos, sem atividade vinculada
 - [ ] Conferência com login real
+
+## Pipeline RAC — demonstração simplificada
+- [x] Substituir atendimento e negociação paralelos pelas três ações com formulários existentes em modo demonstrativo
+- [x] Preencher cliente, filial, máquinas e referências; manter vínculos ao realizar programação simulada
+- [x] Testar ligação sem revisita, agendamento sem visita e uma visita para várias oportunidades; 18 testes aprovados; sem carga ou publicação
+
+- [ ] Conferir demonstração RAC com login real — sessão indisponível para o Supabase externo; integração persistente aguarda aprovação das telas

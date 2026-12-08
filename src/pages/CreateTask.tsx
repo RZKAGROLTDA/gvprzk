@@ -51,9 +51,11 @@ import { User as UserIcon, Tractor, MessageSquare } from 'lucide-react';
 
 interface CreateTaskProps {
   taskType?: 'field-visit' | 'call' | 'workshop-checklist';
+  /** Isolated RAC demonstration: never enters the live save or offline queue. */
+  demonstration?: { initial: Partial<Task>; content: React.ReactNode; onSave: (task: Partial<Task>) => void; onClose: () => void };
 }
 const CreateTask: React.FC<CreateTaskProps> = ({
-  taskType: propTaskType
+  taskType: propTaskType, demonstration
 }) => {
   const [searchParams] = useSearchParams();
   const navigate = useNavigate();
@@ -212,18 +214,19 @@ const CreateTask: React.FC<CreateTaskProps> = ({
     photos: [],
     documents: [],
     isProspect: true,
-    salesConfirmed: undefined
+    salesConfirmed: undefined,
+    ...demonstration?.initial
   });
 
   // Definir filial automaticamente quando o perfil carregar
   useEffect(() => {
-    if (profile) {
+    if (profile && !demonstration) {
       setTask(prev => ({
         ...prev,
         filial: creationFilial.nome || 'Não informado' // Usar nome da filial, não ID
       }));
     }
-  }, [profile, creationFilial.nome]);
+  }, [profile, creationFilial.nome, demonstration]);
 
   // Inicializar lista de equipamentos vazia
   const initializeEquipmentList = () => {
@@ -850,6 +853,10 @@ ${taskData.observations ? `📝 *Observações:* ${taskData.observations}` : ''}
   };
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (demonstration) {
+      demonstration.onSave({ ...task, taskType: getTaskTypeFromCategory(taskCategory), checklist: checklist.filter(item => item.selected), reminders, equipmentList });
+      return;
+    }
 
     // Botão bloqueado durante todo o pipeline
     if (submissionLockRef.current || isSubmitting) {
@@ -1088,6 +1095,7 @@ ${taskData.observations ? `📝 *Observações:* ${taskData.observations}` : ''}
     }
   };
   const handleSaveDraft = async () => {
+    if (demonstration) return;
     const draftData = {
       ...task,
       taskType: getTaskTypeFromCategory(taskCategory),
@@ -1215,7 +1223,7 @@ ${taskData.observations ? `📝 *Observações:* ${taskData.observations}` : ''}
 
         {(selectedTaskType || propTaskType) && <>
             <h2 className="text-xl sm:text-2xl font-semibold text-foreground mb-2">
-              {getTaskTitle(selectedTaskType || propTaskType!)}
+              {getTaskTitle(selectedTaskType || propTaskType || 'field-visit')}
             </h2>
             <p className="text-muted-foreground text-sm sm:text-base mb-4">
               {(selectedTaskType || propTaskType) === 'field-visit' ? 'Criar uma nova visita à fazenda' : (selectedTaskType || propTaskType) === 'call' ? 'Registrar uma nova ligação para cliente' : 'Criar um novo checklist da oficina'}
@@ -1248,7 +1256,7 @@ ${taskData.observations ? `📝 *Observações:* ${taskData.observations}` : ''}
             property={task.property || ''}
             onPropertyChange={(v) => setTask(prev => ({ ...prev, property: v }))}
             vendedor={profile?.name || ''}
-            filial={creationFilial.nome || 'Não informado'}
+            filial={demonstration ? task.filial || '' : creationFilial.nome || 'Não informado'}
             showFilialAtendida={taskCategory === 'call'}
             filialAtendidaRequired={taskCategory === 'call'}
             filialAtendida={task.filialAtendida || ''}
@@ -1261,8 +1269,10 @@ ${taskData.observations ? `📝 *Observações:* ${taskData.observations}` : ''}
 
           />
 
+          {demonstration?.content}
+
           {/* Parque de Máquinas — wrapper padronizado (igual Visita Técnica) */}
-          {(taskCategory === 'field-visit' || taskCategory === 'call') && (
+          {!demonstration && (taskCategory === 'field-visit' || taskCategory === 'call') && (
             <EquipmentParkSection>
               {taskCategory === 'field-visit' && (
                 <div className="space-y-2">
@@ -1910,14 +1920,14 @@ ${taskData.observations ? `📝 *Observações:* ${taskData.observations}` : ''}
           </Card>
         )}
 
-        <PhotoUpload photos={task.photos || []} onPhotosChange={photos => setTask(prev => ({
+        {!demonstration && <PhotoUpload photos={task.photos || []} onPhotosChange={photos => setTask(prev => ({
         ...prev,
         photos
-      }))} maxPhotos={10} hidePhotoUpload={taskCategory === 'call'} />
+      }))} maxPhotos={10} hidePhotoUpload={taskCategory === 'call'} />}
 
 
         {/* Check-in de Localização - visita a campo e checklist da oficina */}
-        {(taskCategory === 'field-visit' || taskCategory === 'workshop-checklist') && (
+        {!demonstration && (taskCategory === 'field-visit' || taskCategory === 'workshop-checklist') && (
           <CheckInLocation checkInLocation={task.checkInLocation} onCheckIn={handleCheckIn} />
         )}
 
@@ -1925,9 +1935,9 @@ ${taskData.observations ? `📝 *Observações:* ${taskData.observations}` : ''}
             <div className="flex flex-col sm:flex-row gap-2 sm:gap-4">
               <Button type="submit" className="flex-1 order-1" variant="gradient" disabled={isSubmitting}>
                 <CheckSquare className="h-4 w-4 mr-2" />
-                {isSubmitting ? 'Criando...' : 'Criar Tarefa'}
+                {demonstration ? 'Simular registro' : isSubmitting ? 'Criando...' : 'Criar Tarefa'}
               </Button>
-              <Button type="button" variant="outline" className="flex-1 order-2" onClick={handleSaveDraft}>
+              <Button type="button" variant="outline" className="flex-1 order-2" disabled={!!demonstration} onClick={handleSaveDraft}>
                 <FileText className="h-4 w-4 mr-2" />
                 <span className="hidden sm:inline">Salvar Rascunho</span>
                 <span className="sm:hidden">Rascunho</span>
@@ -1962,13 +1972,13 @@ ${taskData.observations ? `📝 *Observações:* ${taskData.observations}` : ''}
                   </AlertDialogFooter>
                 </AlertDialogContent>
               </AlertDialog>
-              <Button type="button" variant="outline" className="flex-1 order-4" onClick={() => navigate('/create-task')}>
+              <Button type="button" variant="outline" className="flex-1 order-4" onClick={() => demonstration ? demonstration.onClose() : navigate('/create-task')}>
                 Sair
               </Button>
             </div>
            
            {/* Botões de Exportar Relatório */}
-           <div className="border-t pt-4">
+           {!demonstration && <div className="border-t pt-4">
              <div className="flex items-center justify-between mb-4">
                <div>
                  <h3 className="text-lg font-semibold">Relatórios de Visitas</h3>
@@ -1976,7 +1986,7 @@ ${taskData.observations ? `📝 *Observações:* ${taskData.observations}` : ''}
                </div>
              </div>
              <ReportExporter variant="outline" className="w-auto" />
-           </div>
+           </div>}
          </div>
        </form>}
      </div>;

@@ -19,6 +19,7 @@ import {
   useUpsertVisitSchedule,
   VisitSchedule,
   VisitScheduleStatus,
+  UpsertVisitSchedule,
 } from '@/hooks/useVisitSchedules';
 
 interface Props {
@@ -26,6 +27,7 @@ interface Props {
   onOpenChange: (v: boolean) => void;
   initial?: VisitSchedule | null;
   defaultDate?: string;
+  demonstration?: { initial: Partial<VisitSchedule>; content: React.ReactNode; onSave: (schedule: UpsertVisitSchedule) => void };
 }
 
 const todayISO = () => {
@@ -33,7 +35,8 @@ const todayISO = () => {
   return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
 };
 
-export const VisitScheduleForm: React.FC<Props> = ({ open, onOpenChange, initial, defaultDate }) => {
+export const VisitScheduleForm: React.FC<Props> = ({ open, onOpenChange, initial: savedInitial, defaultDate, demonstration }) => {
+  const initial = savedInitial ?? demonstration?.initial;
   const { user } = useAuth();
   const { profile } = useProfile();
   const { isManager, isAdmin, isSupervisor } = useUserRole() as any;
@@ -56,7 +59,7 @@ export const VisitScheduleForm: React.FC<Props> = ({ open, onOpenChange, initial
   const [client_property, setClientProperty] = useState(initial?.client_property || '');
   const [client_phone, setClientPhone] = useState(initial?.client_phone || '');
   const [client_email, setClientEmail] = useState(initial?.client_email || '');
-  const [filial_id, setFilialId] = useState<string | null>(initial?.filial_id || profile?.filial_id || null);
+  const [filial_id, setFilialId] = useState<string | null>(initial?.filial_id || (demonstration ? null : profile?.filial_id) || null);
   const [filial, setFilial] = useState(initial?.filial || profile?.filial_nome || '');
   const [seller_id, setSellerId] = useState<string>(initial?.seller_id || user?.id || '');
   const [observation, setObservation] = useState(initial?.observation || '');
@@ -78,6 +81,12 @@ export const VisitScheduleForm: React.FC<Props> = ({ open, onOpenChange, initial
       if (f) setFilial(f.nome);
     }
   }, [filial_id, filiais]);
+
+  useEffect(() => {
+    if (!demonstration || filial_id) return;
+    const match = filiais.find(f => f.nome.trim().toLowerCase() === initial?.filial?.trim().toLowerCase());
+    if (match) setFilialId(match.id);
+  }, [demonstration, filiais, filial_id, initial?.filial]);
 
   // Seller name snapshot
   const sellerName = useMemo(() => {
@@ -107,9 +116,9 @@ export const VisitScheduleForm: React.FC<Props> = ({ open, onOpenChange, initial
     if (!client_code.trim() || !client_name.trim()) {
       return;
     }
-    if (!user?.id) return;
+    if (!demonstration && !user?.id) return;
 
-    await upsert.mutateAsync({
+    const payload = {
       id: initial?.id,
       planned_date,
       client_code: client_code.trim(),
@@ -119,24 +128,27 @@ export const VisitScheduleForm: React.FC<Props> = ({ open, onOpenChange, initial
       client_email: client_email.trim() || null,
       filial: filial.trim() || (profile?.filial_nome ?? ''),
       filial_id: filial_id,
-      seller_id: seller_id || user.id,
-      seller_name: sellerName || (profile?.name ?? user.email ?? ''),
+      seller_id: seller_id || user?.id || 'demo-rac',
+      seller_name: sellerName || (profile?.name ?? user?.email ?? ''),
       observation: observation.trim() || null,
       status,
-      created_by: initial?.created_by || user.id,
-    } as any);
+      created_by: initial?.created_by || user?.id || 'demo-rac',
+    };
+    if (demonstration) demonstration.onSave(payload);
+    else await upsert.mutateAsync(payload);
 
     onOpenChange(false);
   };
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="max-w-2xl max-h-[90vh] overflow-y-auto">
+      <DialogContent aria-describedby={undefined} className="max-w-2xl max-h-[90vh] overflow-y-auto">
         <DialogHeader>
-          <DialogTitle>{initial ? 'Editar Programação' : 'Nova Programação de Visita'}</DialogTitle>
+          <DialogTitle>{savedInitial ? 'Editar Programação' : 'Nova Programação de Visita'}</DialogTitle>
         </DialogHeader>
 
         <form onSubmit={handleSubmit} className="space-y-4">
+          {demonstration?.content}
           {/* Busca de cliente */}
           <div className="space-y-2">
             <Label>Buscar Cliente (código ou nome)</Label>
@@ -266,7 +278,7 @@ export const VisitScheduleForm: React.FC<Props> = ({ open, onOpenChange, initial
               Cancelar
             </Button>
             <Button type="submit" disabled={upsert.isPending}>
-              {upsert.isPending ? 'Salvando...' : 'Salvar'}
+              {demonstration ? 'Simular agendamento' : upsert.isPending ? 'Salvando...' : 'Salvar'}
             </Button>
           </DialogFooter>
         </form>
