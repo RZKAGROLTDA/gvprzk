@@ -16,6 +16,9 @@ import { SeeAllDialog } from '@/components/myday/SeeAllDialog';
 import { TeamFilters } from '@/components/myday/TeamFilters';
 import { TeamOverview } from '@/components/myday/TeamOverview';
 import { UserDayDialog } from '@/components/myday/UserDayDialog';
+import { TrainingCard } from '@/components/myday/TrainingCard';
+import { MyDayTrainingDialog } from '@/components/myday/MyDayTrainingDialog';
+import { filterMyDayTeamRows, sortMyDayTeamRows, type MyDayTeamSort, type MyDayTeamViewFilters } from '@/lib/myDayTraining';
 import {
   bucketTotal,
   canSeeTeam,
@@ -23,7 +26,6 @@ import {
   type MyDayBlock,
   type MyDayBucket,
   type MyDayItem,
-  type MyDayTeamFilters,
   type MyDayTeamRow,
 } from '@/lib/myDay';
 import { parseLocalDate } from '@/lib/utils';
@@ -39,51 +41,36 @@ const MyDay: React.FC = () => {
 
   const roles = (rawRoles ?? []) as string[];
   const showTeam = canSeeTeam(roles);
-  const isSupervisorOnly =
-    showTeam && !roles.some((r) => ['admin', 'manager'].includes(String(r).toLowerCase()));
-
   const [tab, setTab] = React.useState<'me' | 'team'>('me');
-  const [search, setSearch] = React.useState('');
   const [member, setMember] = React.useState<MyDayTeamRow | null>(null);
-
-  // M3 — Etapa 3B: a equipe segue a Filial Ativa do cabeçalho.
-  const {
-    setFilial,
-    filialId: activeScopeFilialId,
-    allowedFiliais,
-    isGlobal,
-    isMultiFilial,
-    isScopeReady,
-  } = useActiveFilialFilter();
-
-  const [localFilters, setLocalFilters] = React.useState<MyDayTeamFilters>({
-    filialId: null,
-    role: null,
+  const [trainingOpen, setTrainingOpen] = React.useState(false);
+  const [sort, setSort] = React.useState<MyDayTeamSort>('pendencias');
+  const [viewFilters, setViewFilters] = React.useState<MyDayTeamViewFilters>({
+    divisionals: null,
+    filialIds: null,
+    functions: null,
     userId: null,
+    search: '',
   });
 
-  const teamFilters = React.useMemo<MyDayTeamFilters>(
-    () => ({ ...localFilters, filialId: activeScopeFilialId }),
-    [localFilters, activeScopeFilialId],
-  );
-
-  // Ao trocar de filial, o colaborador selecionado é limpo.
-  React.useEffect(() => {
-    setLocalFilters((prev) => (prev.userId ? { ...prev, userId: null } : prev));
-  }, [activeScopeFilialId]);
-
+  const { allowedFiliais, isGlobal, isScopeReady } = useActiveFilialFilter();
   const { data: filiais = [] } = useFiliaisList();
   const filialOptions = isGlobal
     ? (filiais as { id: string; nome: string }[])
     : allowedFiliais.map((f) => ({ id: f.id, nome: f.nome }));
-  const team = useMyDayTeamSummary(teamFilters, showTeam && tab === 'team' && isScopeReady);
+  const team = useMyDayTeamSummary(
+    { filialId: null, role: null, userId: null },
+    showTeam && tab === 'team' && isScopeReady,
+  );
 
-  const teamRows = React.useMemo(() => {
-    const rows = team.data?.rows ?? [];
-    const term = search.trim().toLowerCase();
-    if (!term) return rows;
-    return rows.filter((r) => r.name.toLowerCase().includes(term));
-  }, [team.data?.rows, search]);
+  const filteredTeamRows = React.useMemo(
+    () => filterMyDayTeamRows(team.data?.rows ?? [], viewFilters),
+    [team.data?.rows, viewFilters],
+  );
+  const teamRows = React.useMemo(
+    () => sortMyDayTeamRows(filteredTeamRows, sort),
+    [filteredTeamRows, sort],
+  );
 
   const [dialog, setDialog] = React.useState<{
     open: boolean;
@@ -142,7 +129,12 @@ const MyDay: React.FC = () => {
             <h2 className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">
               Minha execução
             </h2>
-            <ExecutionCards visitas={data.goals?.visitas} ligacoes={data.goals?.ligacoes} />
+            <div className="grid grid-cols-1 gap-3 xl:grid-cols-3">
+              <div className="xl:col-span-2">
+                <ExecutionCards visitas={data.goals?.visitas} ligacoes={data.goals?.ligacoes} />
+              </div>
+              <TrainingCard onClick={() => setTrainingOpen(true)} />
+            </div>
           </section>
 
           <section className="space-y-2">
@@ -220,19 +212,10 @@ const MyDay: React.FC = () => {
 
           <TabsContent value="team" className="space-y-4">
             <TeamFilters
-              showFilialFilter={isGlobal || isMultiFilial}
-              allowAllFiliais={isGlobal}
               filiais={filialOptions}
-              filters={teamFilters}
-              onChange={(next) => {
-                if (next.filialId !== teamFilters.filialId) {
-                  setFilial(next.filialId ?? 'all');
-                }
-                setLocalFilters({ ...next, filialId: null });
-              }}
+              filters={viewFilters}
+              onChange={setViewFilters}
               rows={team.data?.rows ?? []}
-              search={search}
-              onSearchChange={setSearch}
             />
             <TeamOverview
               data={team.data}
@@ -241,6 +224,8 @@ const MyDay: React.FC = () => {
               isError={team.isError}
               onRetry={() => void team.refetch()}
               onSelectMember={setMember}
+              sort={sort}
+              onSortChange={setSort}
             />
           </TabsContent>
         </Tabs>
@@ -259,10 +244,12 @@ const MyDay: React.FC = () => {
         }}
       />
 
+      <MyDayTrainingDialog open={trainingOpen} onOpenChange={setTrainingOpen} />
+
       <UserDayDialog
         open={!!member}
         member={member}
-        filialId={activeScopeFilialId}
+        filialId={member?.filial_id ?? null}
         onOpenChange={(open) => {
           if (!open) setMember(null);
         }}

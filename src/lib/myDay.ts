@@ -7,6 +7,7 @@
  */
 
 import { formatDateDisplay } from '@/lib/utils';
+import type { MyDayTrainingProgress } from '@/lib/myDayTraining';
 
 export type MyDayBlock = 'visit_schedules' | 'returns' | 'trainings' | 'open_tasks';
 export type MyDayBucket = 'overdue' | 'today' | 'upcoming';
@@ -261,16 +262,20 @@ export interface MyDayTeamRow {
   ligacoes_meta_hoje?: number | null;
   visitas_semana?: number;
   visitas_meta_semana?: number | null;
+  visitas_meta_semana_total?: number | null;
   ligacoes_semana?: number;
   ligacoes_meta_semana?: number | null;
   visitas_pendencia_semana?: number | null;
   ligacoes_pendencia_semana?: number | null;
   visitas_atrasadas: number;
   retornos_atrasados: number;
+  retornos_hoje?: number;
   treinamentos_pendentes: number;
   acoes_atrasadas: number;
+  acoes_hoje?: number;
   total_pendencias: number;
   meta_atingida: boolean | null;
+  training_progress?: MyDayTrainingProgress;
 }
 
 export interface MyDayTeamSummary {

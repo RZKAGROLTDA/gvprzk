@@ -1,0 +1,143 @@
+import { divisionalOfFilial, type CrmDivisional } from '@/lib/crmDivisional';
+import { sellerFunctionOf, type SellerFunction } from '@/lib/crmSellerFunction';
+import type { MyDayTeamRow } from '@/lib/myDay';
+
+export type TrainingPaceStatus = 'sem_meta' | 'concluida' | 'adiantado' | 'no_ritmo' | 'abaixo';
+
+export interface MyDayPendingTraining {
+  id: string;
+  name: string;
+  training_date: string;
+  training_time: string | null;
+  hours: number;
+}
+
+export interface MyDayTrainingProgress {
+  total_hours: number;
+  realized_hours: number;
+  pending_hours: number;
+  scheduled_pending_hours: number;
+  execution_percent: number;
+  expected_percent: number;
+  suggested_weekly_hours: number;
+  pending_count: number;
+  status: TrainingPaceStatus;
+  below_expected: boolean;
+  deadline: string | null;
+  pending_trainings: MyDayPendingTraining[];
+}
+
+export interface MyDayTeamViewFilters {
+  divisionals: CrmDivisional[] | null;
+  filialIds: string[] | null;
+  functions: SellerFunction[] | null;
+  userId: string | null;
+  search: string;
+}
+
+export type MyDayTeamSort = 'pendencias' | 'nome' | 'filial' | 'treinamentos';
+
+export const emptyTrainingProgress = (): MyDayTrainingProgress => ({
+  total_hours: 0,
+  realized_hours: 0,
+  pending_hours: 0,
+  scheduled_pending_hours: 0,
+  execution_percent: 0,
+  expected_percent: 0,
+  suggested_weekly_hours: 0,
+  pending_count: 0,
+  status: 'sem_meta',
+  below_expected: false,
+  deadline: null,
+  pending_trainings: [],
+});
+
+export const trainingProgressOf = (row: Partial<MyDayTeamRow>): MyDayTrainingProgress => ({
+  ...emptyTrainingProgress(),
+  ...row.training_progress,
+  pending_trainings: row.training_progress?.pending_trainings ?? [],
+});
+
+export const TRAINING_STATUS_LABELS: Record<TrainingPaceStatus, string> = {
+  sem_meta: 'Sem meta anual',
+  concluida: 'Meta concluída',
+  adiantado: 'Acima do ritmo esperado',
+  no_ritmo: 'No ritmo esperado',
+  abaixo: 'Abaixo do ritmo esperado',
+};
+
+const selected = <T extends string>(values: T[] | null, value: T): boolean =>
+  values === null || values.includes(value);
+
+/** Uma linha por colaborador; nenhum cálculo soma novamente registros já agregados pela RPC. */
+export const teamPendingTotal = (row: MyDayTeamRow): number =>
+  Number(row.visitas_atrasadas || 0) +
+  Number(row.retornos_atrasados || 0) +
+  Number(row.acoes_atrasadas || 0) +
+  Number(row.training_progress?.pending_count ?? row.treinamentos_pendentes ?? 0) +
+  Number(row.visitas_pendencia_semana ?? 0) +
+  Number(row.ligacoes_pendencia_semana ?? 0);
+
+export function filterMyDayTeamRows(rows: MyDayTeamRow[], filters: MyDayTeamViewFilters): MyDayTeamRow[] {
+  const term = filters.search.trim().toLocaleLowerCase('pt-BR');
+  return rows.filter((row) => {
+    const divisional = divisionalOfFilial(row.filial_nome);
+    const sellerFunction = sellerFunctionOf(row.role, row.filial_nome);
+    return (
+      (filters.divisionals === null || (divisional !== null && selected(filters.divisionals, divisional))) &&
+      (filters.filialIds === null || (!!row.filial_id && selected(filters.filialIds, row.filial_id))) &&
+      selected(filters.functions, sellerFunction) &&
+      (!filters.userId || row.user_id === filters.userId) &&
+      (!term || row.name.toLocaleLowerCase('pt-BR').includes(term))
+    );
+  });
+}
+
+export function sortMyDayTeamRows(rows: MyDayTeamRow[], sort: MyDayTeamSort): MyDayTeamRow[] {
+  return [...rows].sort((a, b) => {
+    if (sort === 'nome') return a.name.localeCompare(b.name, 'pt-BR');
+    if (sort === 'filial') {
+      return (a.filial_nome ?? '').localeCompare(b.filial_nome ?? '', 'pt-BR') || a.name.localeCompare(b.name, 'pt-BR');
+    }
+    if (sort === 'treinamentos') {
+      const trainingA = trainingProgressOf(a);
+      const trainingB = trainingProgressOf(b);
+      return Number(trainingB.below_expected) - Number(trainingA.below_expected) ||
+        trainingA.execution_percent - trainingB.execution_percent ||
+        a.name.localeCompare(b.name, 'pt-BR');
+    }
+    return teamPendingTotal(b) - teamPendingTotal(a) || a.name.localeCompare(b.name, 'pt-BR');
+  });
+}
+
+const sum = (rows: MyDayTeamRow[], read: (row: MyDayTeamRow) => number | null | undefined): number =>
+  rows.reduce((total, row) => total + Number(read(row) ?? 0), 0);
+
+export function summarizeMyDayTeam(rows: MyDayTeamRow[]) {
+  const annualGoal = sum(rows, (row) => trainingProgressOf(row).total_hours);
+  const realizedHours = sum(rows, (row) => trainingProgressOf(row).realized_hours);
+  return {
+    colaboradores: rows.length,
+    comPendencias: rows.filter((row) => teamPendingTotal(row) > 0).length,
+    totalPendencias: sum(rows, teamPendingTotal),
+    visitasHoje: sum(rows, (row) => row.visitas_hoje),
+    visitasMetaSemana: sum(rows, (row) => row.visitas_meta_semana_total),
+    visitasPendentesSemana: sum(rows, (row) => row.visitas_pendencia_semana),
+    visitasAtrasadas: sum(rows, (row) => row.visitas_atrasadas),
+    ligacoesHoje: sum(rows, (row) => row.ligacoes_hoje),
+    ligacoesMetaDiaria: sum(rows, (row) => row.ligacoes_meta_hoje),
+    ligacoesPendentesSemana: sum(rows, (row) => row.ligacoes_pendencia_semana),
+    ligacoesAbaixoMeta: rows.filter((row) => Number(row.ligacoes_pendencia_semana ?? 0) > 0).length,
+    retornosAtrasados: sum(rows, (row) => row.retornos_atrasados),
+    retornosHoje: sum(rows, (row) => row.retornos_hoje),
+    acoesAtrasadas: sum(rows, (row) => row.acoes_atrasadas),
+    acoesHoje: sum(rows, (row) => row.acoes_hoje),
+    treinamentosPendentes: sum(rows, (row) => trainingProgressOf(row).pending_count),
+    horasPendentes: sum(rows, (row) => trainingProgressOf(row).pending_hours),
+    horasRealizadas: realizedHours,
+    treinamentosAbaixo: rows.filter((row) => trainingProgressOf(row).below_expected).length,
+    execucaoAnual: annualGoal > 0 ? Math.min(100, (realizedHours / annualGoal) * 100) : 0,
+  };
+}
+
+export type MyDayTeamMetrics = ReturnType<typeof summarizeMyDayTeam>;

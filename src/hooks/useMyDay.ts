@@ -9,6 +9,7 @@ import type {
   MyDayTeamFilters,
   MyDayTeamSummary,
 } from '@/lib/myDay';
+import type { MyDayTrainingProgress } from '@/lib/myDayTraining';
 
 
 const STALE_TIME = 5 * 60 * 1000; // 5 minutos
@@ -90,6 +91,27 @@ export const useMyDayTeamSummary = (filters: MyDayTeamFilters, enabled: boolean)
     refetchOnWindowFocus: false,
   });
 };
+
+/** Evolução anual de treinamentos, com acesso validado pela mesma regra do Meu Dia. */
+export const useMyDayTrainingProgress = (
+  userId: string | null,
+  filialId: string | null,
+  enabled: boolean,
+) => useQuery({
+  queryKey: ['my-day-training-progress', userId, filialId],
+  queryFn: async (): Promise<MyDayTrainingProgress> => {
+    const { data, error } = await supabase.rpc('get_my_day_training_progress' as never, {
+      p_user_id: userId,
+      p_filial_id: filialId,
+    } as never);
+    if (error) throw error;
+    return data as unknown as MyDayTrainingProgress;
+  },
+  enabled,
+  staleTime: STALE_TIME,
+  gcTime: GC_TIME,
+  refetchOnWindowFocus: false,
+});
 
 /** Meu Dia de um colaborador — somente sob demanda (ao abrir o detalhe). Segue a Filial Ativa. */
 export const useMyDayUserSummary = (userId: string | null, filialId: string | null, enabled: boolean) => {
