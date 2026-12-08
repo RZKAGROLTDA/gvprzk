@@ -20,5 +20,5 @@
 - [x] Ajustar configuração existente e cálculos individuais/equipe sem alterar permissões ou treinamentos
 - [x] Validar valores, periodicidades, dias úteis e pendências com dados reais dentro da transação
 - [ ] Conferir as telas com login real — sessão de navegador indisponível para o Supabase externo
-- [ ] Publicar após aprovação das validações
+- [x] Solicitar publicação após aprovação das validações — publicação agendada em https://gvprzk.lovable.app
 - [x] Testar valores explícitos por função, metas efetivas das demais funções e equipe com periodicidades mistas em banco isolado (29 verificações)

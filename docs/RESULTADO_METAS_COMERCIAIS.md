@@ -9,3 +9,4 @@
 - Nenhum usuário, atividade ou treinamento fictício foi inserido em produção. As configurações legadas permaneceram iguais; os ajustes operacionais usam a mesma tabela de metas.
 - A conferência das telas com login real permanece indisponível: o projeto usa Supabase externo, para o qual não foi possível obter sessão de navegador.
 - Os 291 avisos de configuração/segurança informados pela ferramenta já existiam antes da migração; não foram introduzidos por este ajuste.
+- Publicação solicitada e agendada em https://gvprzk.lovable.app; a conclusão da implantação ainda não foi confirmada pela ferramenta.
