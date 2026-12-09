@@ -70,3 +70,7 @@
 - [ ] Garantir exclusão dos testes dos indicadores/metas reais antes de qualquer gravação — isolamento ainda não implementado
 - [ ] Validar CRM/Programação/Meu Dia, ligação/visita/relatórios/indicadores, Prospect/venda total/parcial/perdida, carteira automática, N oportunidades por visita, cadastro e permissões — depende da integração persistente e de sessão de teste
 - [ ] Apresentar evidências antes da limpeza e conferir resíduos por IDs — nenhum teste real executado ou registro criado
+
+## Oportunidades RAC — filtros
+- [ ] Migração revisada do escopo de filiais/divisionais — aguardando aprovação
+- [ ] Filtros Divisional, Filiais múltiplas, RAC, Origem, Situações, busca e Limpar filtros nas abas — após aprovação
