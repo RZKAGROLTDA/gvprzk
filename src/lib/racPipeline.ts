@@ -16,6 +16,7 @@ export interface RacOpportunity {
   /** Saldo em aberto quando atendida parcialmente. */
   openBalanceNote?: string | null; lossReason?: string | null;
   sourceReference?: string;
+  racName?: string;
 }
 export interface RacBusiness {
   id: string; clientCode: string; title: string; status: BusinessStatus;
@@ -110,3 +111,34 @@ export const RAC_PIPELINE_ROLES = ['rac', 'cpa', 'csa', 'supervisor', 'manager',
 export function canAccessRacPipeline(roles: readonly string[]): boolean {
   return roles.some((r) => (RAC_PIPELINE_ROLES as readonly string[]).includes(String(r).toLowerCase()));
 }
+
+/** Filtros de Oportunidades RAC — escopo vem de get_rac_filial_scope (servidor é a autoridade). */
+export interface RacFilialScope { filial_id: string; filial_nome: string; divisional: string | null }
+export interface RacFilters { divisionals: string[]; filialIds: string[]; rac: string; origin: string; stage: string; revisit: string; search: string }
+export const SEM_DIVISIONAL = 'Sem divisional';
+export const EMPTY_RAC_FILTERS: RacFilters = { divisionals: [], filialIds: [], rac: 'all', origin: 'all', stage: 'all', revisit: 'all', search: '' };
+const divOf = (s: RacFilialScope) => s.divisional?.trim() || SEM_DIVISIONAL;
+export const racDivisionals = (scope: RacFilialScope[]) => [...new Set(scope.map(divOf))].sort((a, b) => a.localeCompare(b, 'pt-BR'));
+/** Filiais autorizadas dentro das divisionais escolhidas (nenhuma escolhida = todas). Sem duplicidade. */
+export function racFiliaisForDivisionals(scope: RacFilialScope[], divisionals: string[]) {
+  const seen = new Set<string>();
+  return scope.filter(s => (!divisionals.length || divisionals.includes(divOf(s))) && !seen.has(s.filial_id) && seen.add(s.filial_id));
+}
+/** Nomes das filiais efetivas: interseção de escopo, divisional e seleção; nunca amplia além do escopo. */
+export function racEffectiveFiliais(scope: RacFilialScope[], f: Pick<RacFilters, 'divisionals' | 'filialIds'>) {
+  const base = racFiliaisForDivisionals(scope, f.divisionals);
+  return new Set(base.filter(s => !f.filialIds.length || f.filialIds.includes(s.filial_id)).map(s => s.filial_nome.trim().toLocaleLowerCase('pt-BR')));
+}
+export const racRevisitOf = (o: RacOpportunity) => (o.revisited ? 'revisitada' : 'pendente');
+export function filterRacOpportunities(opps: RacOpportunity[], scope: RacFilialScope[], f: RacFilters, opts: { skipSearch?: boolean; skipRac?: boolean } = {}) {
+  const filiais = racEffectiveFiliais(scope, f);
+  const term = f.search.trim().toLocaleLowerCase('pt-BR');
+  return opps.filter(o => filiais.has(o.filial.trim().toLocaleLowerCase('pt-BR'))
+    && (opts.skipRac || f.rac === 'all' || o.racName === f.rac)
+    && (f.origin === 'all' || o.origin === f.origin) && (f.stage === 'all' || o.stage === f.stage)
+    && (f.revisit === 'all' || racRevisitOf(o) === f.revisit)
+    && (opts.skipSearch || !term || o.clientCode.toLocaleLowerCase('pt-BR').includes(term) || o.clientName.toLocaleLowerCase('pt-BR').includes(term)));
+}
+/** RACs presentes nas filiais selecionadas. */
+export const racResponsibles = (opps: RacOpportunity[], scope: RacFilialScope[], f: RacFilters) =>
+  [...new Set(filterRacOpportunities(opps, scope, { ...f, rac: 'all', origin: 'all', stage: 'all', revisit: 'all', search: '' }).map(o => o.racName).filter(Boolean) as string[])].sort((a, b) => a.localeCompare(b, 'pt-BR'));

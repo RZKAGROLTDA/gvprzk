@@ -16,7 +16,7 @@ vi.mock('@/hooks/useUserRole', () => ({ useUserRole: () => ({ rawRoles: ['rac'],
 vi.mock('@/hooks/useAuth', () => ({ useAuth: () => ({ user: { id: 'user', email: 'test@example.invalid' } }) }));
 vi.mock('@/hooks/useFilteredConsultants', () => ({ useFilteredConsultants: () => ({ consultants: [] }) }));
 vi.mock('@/hooks/useVisitSchedules', () => ({ useClientSearch: () => ({ data: [], isFetching: false }), useUpsertVisitSchedule: () => ({ mutateAsync: spies.upsert }) }));
-vi.mock('@/integrations/supabase/client', () => ({ supabase: { from: () => ({ select: () => ({ order: async () => ({ data: [{ id: 'branch', nome: 'Canarana' }], error: null }) }) }) } }));
+vi.mock('@/integrations/supabase/client', () => ({ supabase: { rpc: async () => ({ data: [{ filial_id: 'f1', filial_nome: 'Canarana', divisional: 'MT' }, { filial_id: 'f2', filial_nome: 'Água Boa', divisional: 'MT' }], error: null }), from: () => ({ select: () => ({ order: async () => ({ data: [{ id: 'branch', nome: 'Canarana' }], error: null }) }) }) } }));
 
 function mount(node: React.ReactNode) {
   return render(<QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}><MemoryRouter>{node}</MemoryRouter></QueryClientProvider>);
@@ -25,27 +25,30 @@ function mount(node: React.ReactNode) {
 beforeEach(() => { cleanup(); vi.clearAllMocks(); });
 
 describe('Formulários existentes na demonstração RAC', () => {
-  it('busca por código restringe a carteira ao cliente correspondente e não grava dados', () => {
+  it('busca por código restringe a carteira ao cliente correspondente e não grava dados', async () => {
     mount(<RacPipelineDemo />);
     fireEvent.click(screen.getByRole('button', { name: 'Abrir carteira' }));
+    await screen.findAllByRole('button', { name: 'Abrir cliente' });
     fireEvent.change(screen.getByRole('textbox', { name: 'Buscar cliente' }), { target: { value: '59055' } });
     expect(screen.getAllByRole('button', { name: 'Abrir cliente' })).toHaveLength(1);
     expect(screen.getByRole('heading', { name: '59055 — Fazenda Exemplo B' })).toBeTruthy();
     expect(screen.queryByRole('heading', { name: '50466 — Fazenda Exemplo A' })).toBeNull();
     expect(spies.create).not.toHaveBeenCalled();
   });
-  it('busca por nome ignora maiúsculas e não mantém clientes fora do filtro', () => {
+  it('busca por nome ignora maiúsculas e não mantém clientes fora do filtro', async () => {
     mount(<RacPipelineDemo />);
     fireEvent.click(screen.getByRole('button', { name: 'Abrir carteira' }));
+    await screen.findAllByRole('button', { name: 'Abrir cliente' });
     fireEvent.change(screen.getByRole('textbox', { name: 'Buscar cliente' }), { target: { value: 'EXEMPLO A' } });
     expect(screen.getAllByRole('button', { name: 'Abrir cliente' })).toHaveLength(1);
     expect(screen.getByRole('heading', { name: '50466 — Fazenda Exemplo A' })).toBeTruthy();
     fireEvent.change(screen.getByRole('textbox', { name: 'Buscar cliente' }), { target: { value: 'inexistente' } });
     expect(screen.queryByRole('button', { name: 'Abrir cliente' })).toBeNull();
   });
-  it('carteira registra ligação, agenda e realiza uma visita para duas oportunidades sem gravar dados reais', () => {
+  it('carteira registra ligação, agenda e realiza uma visita para duas oportunidades sem gravar dados reais', async () => {
     mount(<RacPipelineDemo />);
     fireEvent.click(screen.getByRole('button', { name: 'Abrir carteira' }));
+    await screen.findAllByRole('button', { name: 'Abrir cliente' });
     fireEvent.click(screen.getAllByRole('button', { name: 'Abrir cliente' })[0]);
     fireEvent.click(screen.getAllByRole('checkbox')[0]);
     fireEvent.click(screen.getAllByRole('checkbox')[1]);

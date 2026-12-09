@@ -5193,6 +5193,14 @@ export type Database = {
           total_value: number
         }[]
       }
+      get_rac_filial_scope: {
+        Args: Record<PropertyKey, never>
+        Returns: {
+          divisional: string
+          filial_id: string
+          filial_nome: string
+        }[]
+      }
       get_report_unique_clients: {
         Args: {
           p_end_date: string

@@ -1,4 +1,7 @@
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
+import { useQuery } from '@tanstack/react-query';
+import { supabase } from '@/integrations/supabase/client';
+import { ParkFilialMultiSelect } from '@/components/equipment/ParkFilialMultiSelect';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import { useUserRole } from '@/hooks/useUserRole';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
@@ -17,19 +20,19 @@ import { VisitScheduleForm } from '@/components/crm/VisitScheduleForm';
 import type { UpsertVisitSchedule } from '@/hooks/useVisitSchedules';
 import type { Task } from '@/types/task';
 import { formatDateDisplay } from '@/lib/utils';
-import { canAccessRacPipeline, applyRacContact, racContactContext, computeIndicators, isConcluded, type RacOpportunity, type RacBusiness, type RacStage, type VisitOutcome } from '@/lib/racPipeline';
+import { canAccessRacPipeline, applyRacContact, racContactContext, computeIndicators, isConcluded, filterRacOpportunities, racDivisionals, racFiliaisForDivisionals, racResponsibles, EMPTY_RAC_FILTERS, type RacFilters, type RacFilialScope, type RacOpportunity, type RacBusiness, type RacStage, type VisitOutcome } from '@/lib/racPipeline';
 
 const brl = (v: number) => v.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' });
 const STAGE: Record<RacStage, string> = { nova: 'Nova', em_atendimento: 'Em atendimento', em_negociacao: 'Em negociação', realizada: 'Venda realizada', perdida: 'Venda perdida' };
 const TECH: Record<string, string> = { atencao: 'Atenção', nao_conforme: 'Não conforme', pop: 'Serviço POP' };
 // Dados fictícios só para demonstração — nada é gravado.
 const SEED: RacOpportunity[] = [
-  { id: 'o1', clientCode: '50466', clientName: 'Fazenda Exemplo A', filial: 'Canarana', machine: 'Colheitadeira S680', serial: 'DEMO-001', origin: 'checklist', need: 'Verificação de Óleo do Motor', family: 'Lubrificantes', technical: 'atencao', stage: 'nova', businessId: null, revisited: false },
-  { id: 'o2', clientCode: '50466', clientName: 'Fazenda Exemplo A', filial: 'Canarana', machine: 'Colheitadeira S680', serial: 'DEMO-001', origin: 'checklist', need: 'Verificação de Pneus', family: 'Pneus', technical: 'nao_conforme', stage: 'nova', businessId: null, revisited: false },
-  { id: 'o3', clientCode: '50466', clientName: 'Fazenda Exemplo A', filial: 'Canarana', machine: 'Colheitadeira S780', serial: 'DEMO-002', origin: 'checklist', need: 'Teste de Bateria', family: 'Baterias', technical: 'atencao', stage: 'nova', businessId: null, revisited: false },
-  { id: 'o4', clientCode: '50466', clientName: 'Fazenda Exemplo A', filial: 'Canarana', machine: 'Colheitadeira S780', serial: 'DEMO-002', origin: 'pop', need: 'Análise de Óleo executada — revisitar com resultado', family: 'Lubrificantes', technical: 'pop', stage: 'nova', businessId: null, revisited: false },
-  { id: 'o5', clientCode: '59055', clientName: 'Fazenda Exemplo B', filial: 'Água Boa', machine: 'Trator 8295', serial: 'DEMO-003', origin: 'pop', need: 'Higienização de Ar executada — revisitar', family: 'Filtros', technical: 'pop', stage: 'nova', businessId: null, revisited: false },
-  { id: 'o6', clientCode: '59055', clientName: 'Fazenda Exemplo B', filial: 'Água Boa', machine: 'Trator 8295', serial: 'DEMO-003', origin: 'checklist', need: 'Nível de Óleo da Transmissão', family: 'Lubrificantes', technical: 'atencao', stage: 'nova', businessId: null, revisited: false },
+  { id: 'o1', clientCode: '50466', clientName: 'Fazenda Exemplo A', filial: 'Canarana', racName: 'RAC Teste Canarana', machine: 'Colheitadeira S680', serial: 'DEMO-001', origin: 'checklist', need: 'Verificação de Óleo do Motor', family: 'Lubrificantes', technical: 'atencao', stage: 'nova', businessId: null, revisited: false },
+  { id: 'o2', clientCode: '50466', clientName: 'Fazenda Exemplo A', filial: 'Canarana', racName: 'RAC Teste Canarana', machine: 'Colheitadeira S680', serial: 'DEMO-001', origin: 'checklist', need: 'Verificação de Pneus', family: 'Pneus', technical: 'nao_conforme', stage: 'nova', businessId: null, revisited: false },
+  { id: 'o3', clientCode: '50466', clientName: 'Fazenda Exemplo A', filial: 'Canarana', racName: 'RAC Teste Canarana', machine: 'Colheitadeira S780', serial: 'DEMO-002', origin: 'checklist', need: 'Teste de Bateria', family: 'Baterias', technical: 'atencao', stage: 'nova', businessId: null, revisited: false },
+  { id: 'o4', clientCode: '50466', clientName: 'Fazenda Exemplo A', filial: 'Canarana', racName: 'RAC Teste Canarana', machine: 'Colheitadeira S780', serial: 'DEMO-002', origin: 'pop', need: 'Análise de Óleo executada — revisitar com resultado', family: 'Lubrificantes', technical: 'pop', stage: 'nova', businessId: null, revisited: false },
+  { id: 'o5', clientCode: '59055', clientName: 'Fazenda Exemplo B', filial: 'Água Boa', racName: 'RAC Teste Água Boa', machine: 'Trator 8295', serial: 'DEMO-003', origin: 'pop', need: 'Higienização de Ar executada — revisitar', family: 'Filtros', technical: 'pop', stage: 'nova', businessId: null, revisited: false },
+  { id: 'o6', clientCode: '59055', clientName: 'Fazenda Exemplo B', filial: 'Água Boa', racName: 'RAC Teste Água Boa', machine: 'Trator 8295', serial: 'DEMO-003', origin: 'checklist', need: 'Nível de Óleo da Transmissão', family: 'Lubrificantes', technical: 'atencao', stage: 'nova', businessId: null, revisited: false },
 ].map((o, index) => ({ ...o, sourceReference: `${o.origin === 'pop' ? 'POP' : 'CHK'}-DEMO-${index + 1}` })) as RacOpportunity[];
 // Cadastro fictício: campos ausentes ficam vazios (nunca inventados no formulário).
 const CLIENT_INFO: Record<string, { contactName?: string; phone?: string; email?: string; property?: string; function?: string }> = {
@@ -114,27 +117,37 @@ const RacPipelineDemoInner: React.FC = () => {
   const [visits, setVisits] = useState(0);
   const [calls, setCalls] = useState(0);
   const [notice, setNotice] = useState('');
-  const [search, setSearch] = useState('');
-  const [filialFilter, setFilialFilter] = useState('all');
-  const [originFilter, setOriginFilter] = useState('all');
-  const [stageFilter, setStageFilter] = useState('all');
+  const filters: RacFilters = {
+    divisionals: params.get('div')?.split('|').filter(Boolean) ?? [], filialIds: params.get('fil')?.split(',').filter(Boolean) ?? [],
+    rac: params.get('rac') ?? 'all', origin: params.get('origem') ?? 'all', stage: params.get('sit') ?? 'all', revisit: params.get('rev') ?? 'all', search: params.get('q') ?? '' };
+  const KEYS: Record<keyof RacFilters, string> = { divisionals: 'div', filialIds: 'fil', rac: 'rac', origin: 'origem', stage: 'sit', revisit: 'rev', search: 'q' };
+  const setFilters = (patch: Partial<RacFilters>) => setParams(p => {
+    (Object.keys(patch) as (keyof RacFilters)[]).forEach(k => { const v = patch[k]; const str = Array.isArray(v) ? v.join(k === 'divisionals' ? '|' : ',') : v ?? '';
+      if (!str || str === 'all') p.delete(KEYS[k]); else p.set(KEYS[k], str); });
+    return p; }, { replace: true });
+  const clearFilters = () => setFilters(EMPTY_RAC_FILTERS);
+  const { data: scope = [], isLoading: scopeLoading } = useQuery({ queryKey: ['rac-filial-scope'], staleTime: 10 * 60_000, refetchOnWindowFocus: false,
+    queryFn: async () => { const { data, error } = await supabase.rpc('get_rac_filial_scope' as never); if (error) throw error; return (data ?? []) as RacFilialScope[]; } });
+  const divisionals = racDivisionals(scope);
+  const filialOptions = racFiliaisForDivisionals(scope, filters.divisionals).map(f => ({ id: f.filial_id, nome: f.filial_nome }));
+  const filtered = useMemo(() => filterRacOpportunities(opps, scope, filters), [opps, scope, params]); // eslint-disable-line react-hooks/exhaustive-deps
+  const racs = racResponsibles(opps, scope, filters);
   const [error, setError] = useState('');
   const clients = useMemo(() => {
     const grouped = new Map<string, RacOpportunity[]>();
-    const term = search.trim().toLocaleLowerCase('pt-BR');
-    opps.filter(o => (filialFilter === 'all' || o.filial === filialFilter) && (originFilter === 'all' || o.origin === originFilter) && (stageFilter === 'all' || o.stage === stageFilter)
-      && (!term || o.clientCode.includes(term) || o.clientName.toLocaleLowerCase('pt-BR').includes(term)))
-      .forEach(o => grouped.set(o.clientCode, [...(grouped.get(o.clientCode) ?? []), o]));
+    filtered.forEach(o => grouped.set(o.clientCode, [...(grouped.get(o.clientCode) ?? []), o]));
     return [...grouped].map(([code, rows]) => {
-      const all = opps.filter(o => o.clientCode === code);
+      const all = filtered.filter(o => o.clientCode === code);
       const revisited = all.filter(o => o.revisited).length;
       const next = schedules.filter(sc => sc.data.client_code === code && !sc.realized).map(sc => sc.data.planned_date).sort()[0];
       return { code, name: rows[0].clientName, filial: rows[0].filial, machines: new Set(all.map(o => o.serial)).size, open: all.filter(o => !isConcluded(o.stage)).length,
         revisit: revisited === 0 ? 'Revisita pendente' : revisited === all.length ? 'Revisitado' : 'Revisita parcial', next };
     });
-  }, [opps, schedules, search, filialFilter, originFilter, stageFilter]);
-  const filiais = [...new Set(opps.map(o => o.filial))].sort();
-  const clientOpps = opps.filter(o => o.clientCode === client && (originFilter === 'all' || o.origin === originFilter) && (stageFilter === 'all' || o.stage === stageFilter));
+  }, [filtered, schedules]);
+  const visibleIds = filtered.map(o => o.id).join(',');
+  useEffect(() => { const ok = new Set(visibleIds.split(',')); setSelected(s => s.filter(id => ok.has(id))); }, [visibleIds]);
+  useEffect(() => { if (client && !filtered.some(o => o.clientCode === client)) setClient(null); }, [filtered, client]);
+  const clientOpps = filtered.filter(o => o.clientCode === client);
   const byMachine = [...new Set(clientOpps.map(o => o.serial))].map(serial => {
     const rows = clientOpps.filter(o => o.serial === serial);
     return { serial, machine: rows[0]?.machine ?? '', rows };
@@ -187,19 +200,25 @@ const RacPipelineDemoInner: React.FC = () => {
           content: <LinkedOpportunities opportunities={context.opportunities} />, onSave: saveContact, onClose: () => setContact(null),
         }} />
       </section>;
-    })() : <Tabs value={tab} onValueChange={go}>
+    })() : <div className="space-y-4"><div className="grid gap-2 sm:grid-cols-2 lg:grid-cols-4">
+      <Input aria-label="Buscar cliente" placeholder="Buscar por nome ou código" value={filters.search} onChange={e => setFilters({ search: e.target.value })} />
+      <ParkFilialMultiSelect options={divisionals.map(d => ({ id: d, nome: d }))} selected={filters.divisionals} semFilial={false} canSemFilial={false} disabled={scopeLoading}
+        onChange={ids => setFilters({ divisionals: ids.length === divisionals.length ? [] : ids, filialIds: filters.filialIds.filter(id => racFiliaisForDivisionals(scope, ids).some(f => f.filial_id === id)), rac: 'all' })} />
+      <ParkFilialMultiSelect options={filialOptions} selected={filters.filialIds.length ? filters.filialIds : filialOptions.map(f => f.id)} semFilial={false} canSemFilial={false} disabled={scopeLoading}
+        onChange={ids => setFilters({ filialIds: ids.length === filialOptions.length ? [] : ids.length ? ids : ['none'], rac: 'all' })} />
+      <Select value={filters.rac} onValueChange={v => setFilters({ rac: v })}><SelectTrigger aria-label="RAC responsável"><SelectValue /></SelectTrigger><SelectContent><SelectItem value="all">Todos os RACs</SelectItem>{racs.map(r => <SelectItem key={r} value={r}>{r}</SelectItem>)}</SelectContent></Select>
+      <Select value={filters.origin} onValueChange={v => setFilters({ origin: v })}><SelectTrigger aria-label="Origem"><SelectValue /></SelectTrigger><SelectContent><SelectItem value="all">Todas as origens</SelectItem><SelectItem value="pop">POP</SelectItem><SelectItem value="checklist">Checklist</SelectItem></SelectContent></Select>
+      <Select value={filters.stage} onValueChange={v => setFilters({ stage: v })}><SelectTrigger aria-label="Situação comercial"><SelectValue /></SelectTrigger><SelectContent><SelectItem value="all">Todas as situações</SelectItem>{Object.entries(STAGE).map(([k, v]) => <SelectItem key={k} value={k}>{v}</SelectItem>)}</SelectContent></Select>
+      <Select value={filters.revisit} onValueChange={v => setFilters({ revisit: v })}><SelectTrigger aria-label="Situação da revisita"><SelectValue /></SelectTrigger><SelectContent><SelectItem value="all">Todas as revisitas</SelectItem><SelectItem value="pendente">Revisita pendente</SelectItem><SelectItem value="revisitada">Revisitada</SelectItem></SelectContent></Select>
+      <Button variant="outline" onClick={clearFilters}>Limpar filtros</Button>
+    </div>
+    <Tabs value={tab} onValueChange={go}>
       <TabsList><TabsTrigger value="inicio">Início</TabsTrigger><TabsTrigger value="carteira">Carteira</TabsTrigger><TabsTrigger value="gestao">Gestão</TabsTrigger></TabsList>
       <TabsContent value="inicio" className="space-y-4">
-        <Indicators opps={opps} biz={biz} activity={{ calls, visits, scheduled: schedules.filter(s => !s.realized).length }} />
+        <Indicators opps={filtered} biz={biz} activity={{ calls, visits, scheduled: schedules.filter(s => !s.realized).length }} />
         <Button onClick={() => go('carteira')}>Abrir carteira</Button>
       </TabsContent>
       <TabsContent value="carteira" className="space-y-4">
-        <div className="grid gap-2 sm:grid-cols-2 lg:grid-cols-4">
-          <Input aria-label="Buscar cliente" placeholder="Buscar por nome ou código" value={search} onChange={e => setSearch(e.target.value)} />
-          <Select value={filialFilter} onValueChange={setFilialFilter}><SelectTrigger aria-label="Filial"><SelectValue /></SelectTrigger><SelectContent><SelectItem value="all">Todas as filiais autorizadas</SelectItem>{filiais.map(f => <SelectItem key={f} value={f}>{f}</SelectItem>)}</SelectContent></Select>
-          <Select value={originFilter} onValueChange={setOriginFilter}><SelectTrigger aria-label="Origem"><SelectValue /></SelectTrigger><SelectContent><SelectItem value="all">Todas as origens</SelectItem><SelectItem value="pop">POP</SelectItem><SelectItem value="checklist">Checklist</SelectItem></SelectContent></Select>
-          <Select value={stageFilter} onValueChange={setStageFilter}><SelectTrigger aria-label="Situação"><SelectValue /></SelectTrigger><SelectContent><SelectItem value="all">Todas as situações</SelectItem>{Object.entries(STAGE).map(([k, v]) => <SelectItem key={k} value={k}>{v}</SelectItem>)}</SelectContent></Select>
-        </div>
         {!client ? (clients.length ? clients.map(c => <Card key={c.code}><CardContent className="flex flex-wrap items-center justify-between gap-3 p-4">
           <div><h2 className="font-semibold">{c.code} — {c.name}</h2><div className="text-sm text-muted-foreground">{c.filial} · {c.machines} máquinas · {c.open} oportunidades em aberto · {c.revisit} · Próximo atendimento: {c.next ? formatDateDisplay(c.next) : 'não programado'}</div></div>
           <Button variant="outline" onClick={() => { setClient(c.code); setSelected([]); }}>Abrir cliente</Button>
@@ -229,8 +248,8 @@ const RacPipelineDemoInner: React.FC = () => {
           </section>}
         </>}
       </TabsContent>
-      <TabsContent value="gestao" className="space-y-4"><Indicators opps={opps} biz={biz} />{(['pop', 'checklist'] as const).map(origin => <section key={origin} className="space-y-3 border-t pt-4"><h2 className="font-semibold">Origem {origin === 'pop' ? 'POP' : 'Checklist'}</h2><Indicators opps={opps.filter(o => o.origin === origin)} biz={biz} /></section>)}</TabsContent>
-    </Tabs>}
+      <TabsContent value="gestao" className="space-y-4"><Indicators opps={filtered} biz={biz} />{(['pop', 'checklist'] as const).map(origin => <section key={origin} className="space-y-3 border-t pt-4"><h2 className="font-semibold">Origem {origin === 'pop' ? 'POP' : 'Checklist'}</h2><Indicators opps={filtered.filter(o => o.origin === origin)} biz={biz} /></section>)}</TabsContent>
+    </Tabs></div>}
     {(() => {
       const o = opps.find(o => o.id === detail);
       if (!o) return null;
