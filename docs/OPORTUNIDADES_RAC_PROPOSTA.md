@@ -66,3 +66,10 @@ Esta seção substitui as propostas anteriores de telas próprias de atendimento
 - Resultados da demonstração vêm do funil do formulário original; a carteira reflete a simulação em memória. O botão de funil abre o CRM real existente, sem inserir os dados fictícios. Sincronização persistente e continuidade de negócios no CRM aguardam a implementação definitiva.
 - Elegibilidade: checklist Atenção/Não conforme, excluindo Limpeza Geral; POP apenas máquinas serviçadas. Sem prioridade comercial.
 - Sem carga histórica, migração, publicação, alterações de metas/score/permissões ou mudanças na central/Resend.
+
+## Proposta de teste controlado (aguardando aprovação)
+Não há ambiente isolado: o GVPS usa um único banco (produção). Nenhuma atividade fictícia foi gravada.
+1. Ligar a carteira RAC às funções reais de salvamento (criação de ligação/visita, programação, oportunidade CRM) atrás de um interruptor visível só para um usuário de teste aprovado.
+2. Usar um cliente de teste exclusivo (código reservado, ex. 999999) e um usuário de teste sem equipe, para não entrar em metas, score, relatórios ou histórico de clientes reais.
+3. Executar o roteiro: ligação → Prospect → funil; agendamento → Programação/Meu Dia → realizar visita com 2 oportunidades → venda total, parcial e perdida; conferir cada tela e registrar as evidências (IDs e prints).
+4. Ao final, apagar somente os registros marcados com o cliente/usuário de teste, conferir contagem zero e reverter o interruptor.

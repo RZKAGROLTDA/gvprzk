@@ -5,6 +5,8 @@ import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
 import { Checkbox } from '@/components/ui/checkbox';
+import { Input } from '@/components/ui/input';
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Progress } from '@/components/ui/progress';
 import { Alert, AlertDescription } from '@/components/ui/alert';
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog';
@@ -26,45 +28,55 @@ const SEED: RacOpportunity[] = [
   { id: 'o2', clientCode: '50466', clientName: 'Fazenda Exemplo A', filial: 'Canarana', machine: 'Colheitadeira S680', serial: 'DEMO-001', origin: 'checklist', need: 'Verificação de Pneus', family: 'Pneus', technical: 'nao_conforme', stage: 'nova', businessId: null, revisited: false },
   { id: 'o3', clientCode: '50466', clientName: 'Fazenda Exemplo A', filial: 'Canarana', machine: 'Colheitadeira S780', serial: 'DEMO-002', origin: 'checklist', need: 'Teste de Bateria', family: 'Baterias', technical: 'atencao', stage: 'nova', businessId: null, revisited: false },
   { id: 'o4', clientCode: '50466', clientName: 'Fazenda Exemplo A', filial: 'Canarana', machine: 'Colheitadeira S780', serial: 'DEMO-002', origin: 'pop', need: 'Análise de Óleo executada — revisitar com resultado', family: 'Lubrificantes', technical: 'pop', stage: 'nova', businessId: null, revisited: false },
-  { id: 'o5', clientCode: '59055', clientName: 'Fazenda Exemplo B', filial: 'Canarana', machine: 'Trator 8295', serial: 'DEMO-003', origin: 'pop', need: 'Higienização de Ar executada — revisitar', family: 'Filtros', technical: 'pop', stage: 'nova', businessId: null, revisited: false },
-  { id: 'o6', clientCode: '59055', clientName: 'Fazenda Exemplo B', filial: 'Canarana', machine: 'Trator 8295', serial: 'DEMO-003', origin: 'checklist', need: 'Nível de Óleo da Transmissão', family: 'Lubrificantes', technical: 'atencao', stage: 'nova', businessId: null, revisited: false },
+  { id: 'o5', clientCode: '59055', clientName: 'Fazenda Exemplo B', filial: 'Água Boa', machine: 'Trator 8295', serial: 'DEMO-003', origin: 'pop', need: 'Higienização de Ar executada — revisitar', family: 'Filtros', technical: 'pop', stage: 'nova', businessId: null, revisited: false },
+  { id: 'o6', clientCode: '59055', clientName: 'Fazenda Exemplo B', filial: 'Água Boa', machine: 'Trator 8295', serial: 'DEMO-003', origin: 'checklist', need: 'Nível de Óleo da Transmissão', family: 'Lubrificantes', technical: 'atencao', stage: 'nova', businessId: null, revisited: false },
 ].map((o, index) => ({ ...o, sourceReference: `${o.origin === 'pop' ? 'POP' : 'CHK'}-DEMO-${index + 1}` })) as RacOpportunity[];
+// Cadastro fictício: campos ausentes ficam vazios (nunca inventados no formulário).
+const CLIENT_INFO: Record<string, { contactName?: string; phone?: string; email?: string; property?: string; function?: string }> = {
+  '50466': { contactName: 'Contato Exemplo A', phone: '(66) 90000-0001', email: 'contato.a@exemplo.com', property: 'Fazenda Exemplo A', function: 'Gerente de frota' },
+  '59055': { contactName: 'Contato Exemplo B', phone: '(66) 90000-0002', property: 'Fazenda Exemplo B' },
+};
 const SEED_BIZ: RacBusiness[] = [
   { id: 'b0', clientCode: '50466', title: 'Negociação aberta — Filtros (visita anterior)', status: 'prospect', offered: 4200, sold: 0, lost: 0, visitId: 'v0' },
 ];
 
-const Kpi: React.FC<{ label: string; value: string | number; pct?: number }> = ({ label, value, pct }) => (
-  <div className="rounded-md border p-3">
-    <div className="text-xs text-muted-foreground">{label}</div>
-    <div className="text-lg font-semibold">{value}</div>
-    {pct !== undefined && <Progress value={pct} className="mt-1 h-1.5" />}
+const Bar: React.FC<{ label: string; done: number; total: number; pct: number; detail: string }> = ({ label, done, total, pct, detail }) => (
+  <div className="space-y-1">
+    <div className="flex flex-wrap justify-between gap-2 text-sm"><span className="font-medium">{label}</span><span>{done} de {total} · <b>{pct}%</b></span></div>
+    <Progress value={pct} className="h-2" />
+    <div className="text-xs text-muted-foreground">{detail}</div>
   </div>
 );
+const Line: React.FC<{ label: string; value: React.ReactNode; tone?: string }> = ({ label, value, tone }) => (
+  <div className="flex justify-between gap-3 border-b py-2 text-sm last:border-0"><span className="text-muted-foreground">{label}</span><span className={`font-semibold ${tone ?? ''}`}>{value}</span></div>
+);
 
-const Indicators: React.FC<{ opps: RacOpportunity[]; biz: RacBusiness[] }> = ({ opps, biz }) => {
+const Indicators: React.FC<{ opps: RacOpportunity[]; biz: RacBusiness[]; activity?: { calls: number; visits: number; scheduled: number } }> = ({ opps, biz, activity }) => {
   const i = computeIndicators(opps, biz);
+  const lostBiz = biz.filter(b => b.status === 'venda_perdida' && opps.some(o => o.businessId === b.id)).length;
+  const negotiating = opps.filter(o => o.stage === 'em_negociacao').length;
   return (
-    <div className="space-y-3">
-      <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
-        <Kpi label="Clientes a revisitar" value={i.clientsTotal} />
-        <Kpi label="Clientes revisitados" value={`${i.clientsRevisited} (${i.clientsPct}%)`} pct={i.clientsPct} />
-        <Kpi label="Máquinas a revisitar" value={i.machinesTotal} />
-        <Kpi label="Máquinas revisitadas" value={`${i.machinesRevisited} (${i.machinesPct}%)`} pct={i.machinesPct} />
-      </div>
-      <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
-        <Kpi label="Oportunidades" value={i.total} />
-        <Kpi label="Trabalhadas" value={i.worked} />
-        <Kpi label="Em aberto" value={i.open} />
-        <Kpi label="Concluídas" value={`${i.concluded} (${i.conclusionPct}%)`} pct={i.conclusionPct} />
-        <Kpi label="Vendas realizadas" value={i.won} />
-        <Kpi label="Vendas perdidas" value={i.lost} />
-        <Kpi label="Valor realizado / perdido" value={`${brl(i.soldValue)} / ${brl(i.lostValue)}`} />
-        <Kpi label="Conversão" value={`${i.conversionPct}%`} />
-      </div>
+    <div className="grid gap-3 lg:grid-cols-3">
+      <Card className="lg:col-span-1"><CardHeader className="pb-2"><CardTitle className="text-base">Execução da carteira</CardTitle></CardHeader><CardContent className="space-y-4">
+        <Bar label="Clientes" done={i.clientsRevisited} total={i.clientsTotal} pct={i.clientsPct} detail={`${i.clientsRevisited} revisitados · ${i.clientsPending} pendentes`} />
+        <Bar label="Máquinas" done={i.machinesRevisited} total={i.machinesTotal} pct={i.machinesPct} detail={`${i.machinesRevisited} revisitadas · ${i.machinesPending} pendentes`} />
+        <Bar label="Oportunidades concluídas" done={i.concluded} total={i.total} pct={i.conclusionPct} detail={`${i.worked} trabalhadas · ${i.open} em aberto · ${i.concluded} concluídas`} />
+      </CardContent></Card>
+      <Card><CardHeader className="pb-2"><CardTitle className="text-base">Resultados comerciais</CardTitle></CardHeader><CardContent>
+        <Line label="Vendas realizadas" value={`${i.won} · ${brl(i.soldValue)}`} />
+        <Line label="Vendas perdidas (valor conhecido)" value={`${i.lost} · ${brl(i.lostValue)}`} tone="text-destructive" />
+        <Line label="Oportunidades em negociação" value={negotiating} />
+        <Line label="Conversão" value={`${i.conversionPct}%`} />
+        {lostBiz > 0 && <div className="pt-1 text-xs text-muted-foreground">Valor perdido considera só negócios com valor informado.</div>}
+      </CardContent></Card>
+      {activity && <Card><CardHeader className="pb-2"><CardTitle className="text-base">Atividades</CardTitle></CardHeader><CardContent>
+        <Line label="Ligações realizadas" value={<output aria-label="Ligações realizadas">{activity.calls}</output>} />
+        <Line label="Visitas realizadas" value={<output aria-label="Visitas realizadas">{activity.visits}</output>} />
+        <Line label="Visitas programadas" value={<output aria-label="Visitas programadas">{activity.scheduled}</output>} />
+      </CardContent></Card>}
     </div>
   );
 };
-
 
 const LinkedOpportunities = ({ opportunities }: { opportunities: RacOpportunity[] }) => (
   <section className="space-y-2 border-y py-4">
@@ -102,13 +114,29 @@ const RacPipelineDemoInner: React.FC = () => {
   const [visits, setVisits] = useState(0);
   const [calls, setCalls] = useState(0);
   const [notice, setNotice] = useState('');
+  const [search, setSearch] = useState('');
+  const [filialFilter, setFilialFilter] = useState('all');
+  const [originFilter, setOriginFilter] = useState('all');
+  const [stageFilter, setStageFilter] = useState('all');
   const [error, setError] = useState('');
   const clients = useMemo(() => {
     const grouped = new Map<string, RacOpportunity[]>();
     opps.forEach(o => grouped.set(o.clientCode, [...(grouped.get(o.clientCode) ?? []), o]));
-    return [...grouped].map(([code, rows]) => ({ code, name: rows[0].clientName, machines: new Set(rows.map(o => o.serial)).size, open: rows.filter(o => !isConcluded(o.stage)).length }));
-  }, [opps]);
-  const clientOpps = opps.filter(o => o.clientCode === client);
+    const term = search.trim().toLocaleLowerCase('pt-BR');
+    opps.filter(o => (filialFilter === 'all' || o.filial === filialFilter) && (originFilter === 'all' || o.origin === originFilter) && (stageFilter === 'all' || o.stage === stageFilter)
+      && (!term || o.clientCode.includes(term) || o.clientName.toLocaleLowerCase('pt-BR').includes(term)))
+      .forEach(o => grouped.set(o.clientCode, [...(grouped.get(o.clientCode) ?? []), o]));
+    return [...grouped].map(([code, rows]) => {
+      const all = opps.filter(o => o.clientCode === code);
+      const revisited = all.filter(o => o.revisited).length;
+      const next = schedules.filter(sc => sc.data.client_code === code && !sc.realized).map(sc => sc.data.planned_date).sort()[0];
+      return { code, name: rows[0].clientName, filial: rows[0].filial, machines: new Set(all.map(o => o.serial)).size, open: all.filter(o => !isConcluded(o.stage)).length,
+        revisit: revisited === 0 ? 'Revisita pendente' : revisited === all.length ? 'Revisitado' : 'Revisita parcial', next };
+    });
+  }, [opps, schedules, search, filialFilter, originFilter, stageFilter]);
+  const filiais = [...new Set(opps.map(o => o.filial))].sort();
+  const clientOpps = opps.filter(o => o.clientCode === client && (originFilter === 'all' || o.origin === originFilter) && (stageFilter === 'all' || o.stage === stageFilter));
+  const byMachine = [...new Set(clientOpps.map(o => o.serial))].map(serial => ({ serial, machine: clientOpps.find(o => o.serial === serial)!.machine, rows: clientOpps.filter(o => o.serial === serial) }));
   const openAction = (kind: 'call' | 'visit' | 'schedule', ids: string[]) => {
     racContactContext(opps, ids);
     setDetail(null); setError(''); setNotice('');
@@ -152,6 +180,7 @@ const RacPipelineDemoInner: React.FC = () => {
         {error && <Alert variant="destructive"><AlertDescription>{error}</AlertDescription></Alert>}
         <CreateTask key={`${contact.kind}-${contact.ids.join('-')}`} taskType={contact.kind === 'visit' ? 'field-visit' : 'call'} demonstration={{
           initial: { client: context.clientName, clientCode: context.clientCode, filial: context.filial, filialAtendida: context.filial,
+            ...Object.fromEntries(Object.entries(CLIENT_INFO[context.clientCode] ?? {}).filter(([, v]) => !!v)),
             observations: context.opportunities.map(o => `${o.machine} | Série ${o.serial} | ${o.origin} | ${o.need} | ${o.family} | Ref. ${o.sourceReference}`).join('\n'), ...contact.initial },
           content: <LinkedOpportunities opportunities={context.opportunities} />, onSave: saveContact, onClose: () => setContact(null),
         }} />
@@ -159,22 +188,27 @@ const RacPipelineDemoInner: React.FC = () => {
     })() : <Tabs value={tab} onValueChange={go}>
       <TabsList><TabsTrigger value="inicio">Início</TabsTrigger><TabsTrigger value="carteira">Carteira</TabsTrigger><TabsTrigger value="gestao">Gestão</TabsTrigger></TabsList>
       <TabsContent value="inicio" className="space-y-4">
-        <Indicators opps={opps} biz={biz} />
-        <div className="flex flex-wrap gap-4 text-sm"><span>Visitas realizadas: <output aria-label="Visitas realizadas">{visits}</output></span><span>Ligações: <output aria-label="Ligações realizadas">{calls}</output></span><span>Visitas programadas: <output aria-label="Visitas programadas">{schedules.filter(s => !s.realized).length}</output></span></div>
+        <Indicators opps={opps} biz={biz} activity={{ calls, visits, scheduled: schedules.filter(s => !s.realized).length }} />
         <Button onClick={() => go('carteira')}>Abrir carteira</Button>
       </TabsContent>
       <TabsContent value="carteira" className="space-y-4">
-        {!client ? clients.map(c => <Card key={c.code}><CardContent className="flex flex-wrap items-center justify-between gap-3 p-4">
-          <div><h2 className="font-semibold">{c.code} — {c.name}</h2><div className="text-sm text-muted-foreground">{c.machines} máquinas · {c.open} oportunidades em aberto</div></div>
+        <div className="grid gap-2 sm:grid-cols-2 lg:grid-cols-4">
+          <Input aria-label="Buscar cliente" placeholder="Buscar por nome ou código" value={search} onChange={e => setSearch(e.target.value)} />
+          <Select value={filialFilter} onValueChange={setFilialFilter}><SelectTrigger aria-label="Filial"><SelectValue /></SelectTrigger><SelectContent><SelectItem value="all">Todas as filiais autorizadas</SelectItem>{filiais.map(f => <SelectItem key={f} value={f}>{f}</SelectItem>)}</SelectContent></Select>
+          <Select value={originFilter} onValueChange={setOriginFilter}><SelectTrigger aria-label="Origem"><SelectValue /></SelectTrigger><SelectContent><SelectItem value="all">Todas as origens</SelectItem><SelectItem value="pop">POP</SelectItem><SelectItem value="checklist">Checklist</SelectItem></SelectContent></Select>
+          <Select value={stageFilter} onValueChange={setStageFilter}><SelectTrigger aria-label="Situação"><SelectValue /></SelectTrigger><SelectContent><SelectItem value="all">Todas as situações</SelectItem>{Object.entries(STAGE).map(([k, v]) => <SelectItem key={k} value={k}>{v}</SelectItem>)}</SelectContent></Select>
+        </div>
+        {!client ? (clients.length ? clients.map(c => <Card key={c.code}><CardContent className="flex flex-wrap items-center justify-between gap-3 p-4">
+          <div><h2 className="font-semibold">{c.code} — {c.name}</h2><div className="text-sm text-muted-foreground">{c.filial} · {c.machines} máquinas · {c.open} oportunidades em aberto · {c.revisit} · Próximo atendimento: {c.next ? formatDateDisplay(c.next) : 'não programado'}</div></div>
           <Button variant="outline" onClick={() => { setClient(c.code); setSelected([]); }}>Abrir cliente</Button>
-        </CardContent></Card>) : <>
+        </CardContent></Card>) : <p className="text-sm text-muted-foreground">Nenhum cliente encontrado com esses filtros.</p>) : <>
           <div className="flex flex-wrap items-center gap-3"><Button variant="outline" size="sm" onClick={() => setClient(null)}><ArrowLeft className="mr-2 h-4 w-4" />Clientes</Button><h2 className="font-semibold">{clientOpps[0]?.clientName}</h2></div>
           {actions(selected)}
-          {(['pop', 'checklist'] as const).map(origin => <section key={origin} className="space-y-2 border-t pt-4">
-            <h3 className="flex items-center gap-2 font-semibold">{origin === 'pop' ? <Wrench className="h-4 w-4" /> : <ClipboardCheck className="h-4 w-4" />}{origin === 'pop' ? 'POPs serviçados' : 'Checklists'}</h3>
-            {clientOpps.filter(o => o.origin === origin).map(o => <Card key={o.id}><CardContent className="flex items-start gap-3 p-3">
+          {byMachine.map(m => <section key={m.serial} className="space-y-2 border-t pt-4">
+            <h3 className="flex items-center gap-2 font-semibold"><Tractor className="h-4 w-4" />{m.machine} · Série {m.serial}</h3>
+            {m.rows.map(o => <Card key={o.id}><CardContent className="flex items-start gap-3 p-3">
               <Checkbox aria-label={`Selecionar ${o.need}`} disabled={isConcluded(o.stage)} checked={selected.includes(o.id)} onCheckedChange={v => setSelected(s => v ? [...s, o.id] : s.filter(id => id !== o.id))} />
-              <div className="min-w-0 flex-1 text-sm"><h4 className="font-medium">{o.need}</h4><div className="text-muted-foreground"><Tractor className="mr-1 inline h-3 w-3" />{o.machine} · {o.serial} · {o.family}</div><div className="mt-2 flex flex-wrap gap-2"><Badge variant="outline">{STAGE[o.stage]}</Badge><Badge variant="secondary">{o.revisited ? 'Revisitada' : 'Revisita pendente'}</Badge></div></div>
+              <div className="min-w-0 flex-1 text-sm"><h4 className="font-medium">{o.need}</h4><div className="text-muted-foreground">{o.family} · Ref. {o.sourceReference}</div><div className="mt-2 flex flex-wrap gap-2"><Badge variant="outline" className="gap-1">{o.origin === 'pop' ? <><Wrench className="h-3 w-3" />POP serviçado</> : <><ClipboardCheck className="h-3 w-3" />Checklist · {TECH[o.technical]}</>}</Badge><Badge variant="outline">{STAGE[o.stage]}</Badge><Badge variant="secondary">{o.revisited ? 'Revisitada' : 'Revisita pendente'}</Badge></div></div>
               <Button size="sm" variant="outline" onClick={() => setDetail(o.id)}>Abrir</Button>
             </CardContent></Card>)}
           </section>)}
@@ -205,6 +239,7 @@ const RacPipelineDemoInner: React.FC = () => {
     {scheduleIds && (() => {
       const context = racContactContext(opps, scheduleIds);
       return <VisitScheduleForm open onOpenChange={open => !open && setScheduleIds(null)} demonstration={{ initial: { client_code: context.clientCode, client_name: context.clientName, filial: context.filial,
+        client_property: CLIENT_INFO[context.clientCode]?.property, client_phone: CLIENT_INFO[context.clientCode]?.phone, client_email: CLIENT_INFO[context.clientCode]?.email,
         observation: context.opportunities.map(o => `${o.machine} | ${o.serial} | ${o.need} | Ref. ${o.sourceReference}`).join('\n') },
         content: <><Alert><AlertDescription>Agendamento simulado. Na integração definitiva, esta programação seguirá a agenda, a programação e o Meu Dia existentes.</AlertDescription></Alert><LinkedOpportunities opportunities={context.opportunities} /></>,
         onSave: data => { setSchedules(rows => [...rows, { id: crypto.randomUUID(), ids: [...scheduleIds], data, realized: false }]); setNotice('Programação simulada. Nenhuma visita realizada foi contabilizada.'); },
