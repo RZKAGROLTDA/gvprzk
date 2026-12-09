@@ -220,6 +220,14 @@ LANGUAGE sql STABLE SECURITY INVOKER SET search_path TO 'public','pg_temp' AS $$
    ORDER BY l.id LIMIT LEAST(GREATEST(COALESCE(p_limit,1000),1),1000)
 $$;
 
+CREATE OR REPLACE FUNCTION private.rac_business_values(p_ids uuid[])
+RETURNS TABLE(id uuid, sold numeric, lost numeric) LANGUAGE sql STABLE SECURITY DEFINER SET search_path TO 'public','pg_temp' AS $$
+  SELECT op.id,
+         CASE WHEN op.status IN ('Venda Total','Venda Parcial') THEN COALESCE(op.valor_venda_fechada,0) ELSE 0 END,
+         CASE WHEN op.status = 'Venda Perdida' THEN COALESCE(op.valor_total_oportunidade,0) ELSE 0 END
+    FROM public.opportunities op WHERE op.id = ANY(COALESCE(p_ids,'{}'))
+$$;
+
 -- Indicadores: clientes/máquinas DISTINCT; valores 1x por negócio CRM; parcial soma o vendido sem concluir
 CREATE OR REPLACE FUNCTION public.get_rac_indicators(p_filial_ids uuid[] DEFAULT NULL, p_divisionals text[] DEFAULT NULL,
   p_responsible uuid DEFAULT NULL, p_origin text DEFAULT NULL, p_stage text DEFAULT NULL, p_revisit text DEFAULT NULL,
@@ -243,20 +251,7 @@ RETURNS jsonb LANGUAGE sql STABLE SECURITY INVOKER SET search_path TO 'public','
     'lost_value', COALESCE((SELECT sum(lost) FROM v),0))
 $$;
 
-CREATE OR REPLACE FUNCTION private.rac_business_values(p_ids uuid[])
-RETURNS TABLE(id uuid, sold numeric, lost numeric) LANGUAGE sql STABLE SECURITY DEFINER SET search_path TO 'public','pg_temp' AS $$
-  SELECT op.id,
-         CASE WHEN op.status IN ('Venda Total','Venda Parcial') THEN COALESCE(op.valor_venda_fechada,0) ELSE 0 END,
-         CASE WHEN op.status = 'Venda Perdida' THEN COALESCE(op.valor_total_oportunidade,0) ELSE 0 END
-    FROM public.opportunities op WHERE op.id = ANY(COALESCE(p_ids,'{}'))
-$$;
 
-CREATE OR REPLACE FUNCTION public.get_rac_opportunity_history(p_id uuid)
-RETURNS TABLE(event_type text, task_id uuid, visit_schedule_id uuid, crm_opportunity_id uuid, from_stage text, to_stage text, note text, created_at timestamptz)
-LANGUAGE sql STABLE SECURITY INVOKER SET search_path TO 'public','pg_temp' AS $$
-  SELECT e.event_type, e.task_id, e.visit_schedule_id, e.crm_opportunity_id, e.from_stage, e.to_stage, e.note, e.created_at
-    FROM private.rac_history(p_id) e
-$$;
 CREATE OR REPLACE FUNCTION private.rac_history(p_id uuid) RETURNS SETOF public.rac_opportunity_events
 LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path TO 'public','pg_temp' AS $$
 BEGIN
@@ -266,6 +261,12 @@ BEGIN
   END IF;
   RETURN QUERY SELECT * FROM public.rac_opportunity_events WHERE rac_opportunity_id = p_id ORDER BY created_at, id;
 END $$;
+CREATE OR REPLACE FUNCTION public.get_rac_opportunity_history(p_id uuid)
+RETURNS TABLE(event_type text, task_id uuid, visit_schedule_id uuid, crm_opportunity_id uuid, from_stage text, to_stage text, note text, created_at timestamptz)
+LANGUAGE sql STABLE SECURITY INVOKER SET search_path TO 'public','pg_temp' AS $$
+  SELECT e.event_type, e.task_id, e.visit_schedule_id, e.crm_opportunity_id, e.from_stage, e.to_stage, e.note, e.created_at
+    FROM private.rac_history(p_id) e
+$$;
 
 -- 7. Escrita: vinculação após salvar pelos formulários reais (idempotente → pode repetir após falha)
 -- p_lines: [{"id": uuid, "result": "em_atendimento|em_negociacao|prospect|venda|venda_parcial|perdida|nao_trabalhada",
@@ -278,7 +279,7 @@ BEGIN
   IF NOT public.can_access_task_related_data(p_task_id) THEN RAISE EXCEPTION 'Acesso negado à atividade' USING ERRCODE='42501'; END IF;
   SELECT id, task_type, clientcode, client, filial INTO t FROM public.tasks WHERE id = p_task_id;
   IF t.id IS NULL THEN RAISE EXCEPTION 'Atividade inexistente' USING ERRCODE='P0002'; END IF;
-  v_kind := CASE WHEN t.task_type IN ('ligacao','call') THEN 'ligacao' ELSE 'visita' END;
+  v_kind := CASE WHEN t.task_type = 'ligacao' THEN 'ligacao' ELSE 'visita' END;
   -- negócio = oportunidade criada pelo fluxo atual da própria atividade (a mais antiga = principal)
   SELECT id INTO v_crm FROM public.opportunities WHERE task_id = p_task_id ORDER BY created_at, id LIMIT 1;
   v_f := private.rac_effective_filiais(NULL, NULL);
@@ -337,9 +338,6 @@ RETURNS integer LANGUAGE sql SECURITY INVOKER SET search_path TO 'public','pg_te
   SELECT private.rac_link_schedule(p_schedule_id, p_ids) $$;
 
 -- Oportunidades ligadas a um agendamento (para "Realizar visita" preservar o vínculo)
-CREATE OR REPLACE FUNCTION public.get_rac_schedule_links(p_schedule_id uuid)
-RETURNS TABLE(rac_opportunity_id uuid) LANGUAGE sql STABLE SECURITY INVOKER SET search_path TO 'public','pg_temp' AS $$
-  SELECT x FROM unnest(private.rac_schedule_links(p_schedule_id)) x $$;
 CREATE OR REPLACE FUNCTION private.rac_schedule_links(p_schedule_id uuid) RETURNS uuid[]
 LANGUAGE sql STABLE SECURITY DEFINER SET search_path TO 'public','pg_temp' AS $$
   SELECT COALESCE(array_agg(e.rac_opportunity_id),'{}') FROM public.rac_opportunity_events e
@@ -347,6 +345,9 @@ LANGUAGE sql STABLE SECURITY DEFINER SET search_path TO 'public','pg_temp' AS $$
    WHERE private.rac_caller_ok() AND e.visit_schedule_id = p_schedule_id
      AND o.filial_id = ANY(private.rac_effective_filiais(NULL,NULL))
 $$;
+CREATE OR REPLACE FUNCTION public.get_rac_schedule_links(p_schedule_id uuid)
+RETURNS TABLE(rac_opportunity_id uuid) LANGUAGE sql STABLE SECURITY INVOKER SET search_path TO 'public','pg_temp' AS $$
+  SELECT x FROM unnest(private.rac_schedule_links(p_schedule_id)) x $$;
 
 -- 8. Teste controlado (somente administrador; tudo marcado TESTE PIPELINE RAC)
 CREATE OR REPLACE FUNCTION private.rac_test_seed(p_filial_id uuid) RETURNS uuid[]
