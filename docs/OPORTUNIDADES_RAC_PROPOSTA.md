@@ -67,9 +67,32 @@ Esta seção substitui as propostas anteriores de telas próprias de atendimento
 - Elegibilidade: checklist Atenção/Não conforme, excluindo Limpeza Geral; POP apenas máquinas serviçadas. Sem prioridade comercial.
 - Sem carga histórica, migração, publicação, alterações de metas/score/permissões ou mudanças na central/Resend.
 
-## Proposta de teste controlado (aguardando aprovação)
+## Proposta de teste controlado (autorizada em 09/12/2026; execução pendente)
 Não há ambiente isolado: o GVPS usa um único banco (produção). Nenhuma atividade fictícia foi gravada.
 1. Ligar a carteira RAC às funções reais de salvamento (criação de ligação/visita, programação, oportunidade CRM) atrás de um interruptor visível só para um usuário de teste aprovado.
 2. Usar um cliente de teste exclusivo (código reservado, ex. 999999) e um usuário de teste sem equipe, para não entrar em metas, score, relatórios ou histórico de clientes reais.
 3. Executar o roteiro: ligação → Prospect → funil; agendamento → Programação/Meu Dia → realizar visita com 2 oportunidades → venda total, parcial e perdida; conferir cada tela e registrar as evidências (IDs e prints).
 4. Ao final, apagar somente os registros marcados com o cliente/usuário de teste, conferir contagem zero e reverter o interruptor.
+
+## Conferência após autorização — 09/12/2026
+- Autorização recebida para usar exclusivamente um cliente e um usuário de teste, identificando todos os registros como TESTE PIPELINE RAC e registrando cada ID. Nenhuma carga histórica ou publicação autorizada.
+- A tentativa oficial de criar uma sessão de usuário de teste foi recusada: o Supabase é externo e o acesso disponível não permite gerar essa sessão. Nenhuma conta ou registro de teste foi criado.
+- Consulta somente de leitura a information_schema.tables não encontrou tabelas públicas com nome contendo RAC. O código atual usa callbacks em memória: não existe integração persistente RAC para validar geração automática ou atualização real da carteira.
+- Não basta criar um cliente/usuário fictício em uma filial real: sem isolamento comprovado, seus registros podem entrar nos consolidados dos gestores. Nenhum teste foi gravado para evitar essa interferência.
+- As três agendas gvps-notifications-followup_alert, gvps-notifications-weekly_plan e gvps-notifications-weekly_summary foram consultadas e estão active=false. Nenhuma configuração de envio foi alterada.
+- Layout existente conferido no código: três blocos no Início, barras de execução, agrupamento por máquina, origem em cada oportunidade e preenchimento dos dados fictícios disponíveis. Corrigida a carteira que inicializava os grupos com todos os clientes antes dos filtros, impedindo que busca/filial/origem/situação removessem clientes.
+
+| Validação obrigatória | Resultado nesta etapa | Evidência / pendência |
+| --- | --- | --- |
+| Agendamento no CRM / Programação / Meu Dia | Não executada no banco | VisitScheduleForm usa callback de simulação; falta sessão e persistência RAC |
+| Ligação no CRM / histórico / relatórios / indicadores | Não executada no banco | CreateTask em modo demonstration não chama criação real |
+| Visita no CRM / histórico / relatórios / indicadores | Não executada no banco | Mesmo bloqueio; teste automático de uma visita continua sendo simulação |
+| Prospect no funil e venda total / parcial / perdida | Não executada no banco | Funil real não recebe os negócios em memória |
+| Carteira atualiza automaticamente | Apenas simulação | setOpps atualiza estado local, não dados persistidos |
+| Uma visita com várias oportunidades, sem duplicar valores | Testes automáticos, não integração real | racPipeline.test.ts e RacPipelineDemo.test.tsx |
+| Preenchimento dos dados do cliente | Apenas cadastro fictício | CLIENT_INFO; consulta de cliente real ainda não integrada à carteira |
+| Novas oportunidades por POP/checklist | Não implementada na integração real | Elegibilidade pura testada, sem geração persistente |
+| Permissões por usuário/filial | Não validada com sessão real | Menu por cargos não comprova autorização de dados |
+| Limpeza e resíduos de teste | Não aplicável | Lista de IDs criados vazia; nenhuma escrita no banco nesta etapa |
+
+Próximos requisitos: acesso autorizado para sessão da conta de teste no Supabase externo, isolamento dos indicadores reais e implementação persistente antes de gravar e executar o roteiro. Não apresentar simulações como testes reais aprovados.

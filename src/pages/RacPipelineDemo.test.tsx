@@ -25,6 +25,24 @@ function mount(node: React.ReactNode) {
 beforeEach(() => { cleanup(); vi.clearAllMocks(); });
 
 describe('Formulários existentes na demonstração RAC', () => {
+  it('busca por código restringe a carteira ao cliente correspondente e não grava dados', () => {
+    mount(<RacPipelineDemo />);
+    fireEvent.click(screen.getByRole('button', { name: 'Abrir carteira' }));
+    fireEvent.change(screen.getByRole('textbox', { name: 'Buscar cliente' }), { target: { value: '59055' } });
+    expect(screen.getAllByRole('button', { name: 'Abrir cliente' })).toHaveLength(1);
+    expect(screen.getByRole('heading', { name: '59055 — Fazenda Exemplo B' })).toBeTruthy();
+    expect(screen.queryByRole('heading', { name: '50466 — Fazenda Exemplo A' })).toBeNull();
+    expect(spies.create).not.toHaveBeenCalled();
+  });
+  it('busca por nome ignora maiúsculas e não mantém clientes fora do filtro', () => {
+    mount(<RacPipelineDemo />);
+    fireEvent.click(screen.getByRole('button', { name: 'Abrir carteira' }));
+    fireEvent.change(screen.getByRole('textbox', { name: 'Buscar cliente' }), { target: { value: 'EXEMPLO A' } });
+    expect(screen.getAllByRole('button', { name: 'Abrir cliente' })).toHaveLength(1);
+    expect(screen.getByRole('heading', { name: '50466 — Fazenda Exemplo A' })).toBeTruthy();
+    fireEvent.change(screen.getByRole('textbox', { name: 'Buscar cliente' }), { target: { value: 'inexistente' } });
+    expect(screen.queryByRole('button', { name: 'Abrir cliente' })).toBeNull();
+  });
   it('carteira registra ligação, agenda e realiza uma visita para duas oportunidades sem gravar dados reais', () => {
     mount(<RacPipelineDemo />);
     fireEvent.click(screen.getByRole('button', { name: 'Abrir carteira' }));

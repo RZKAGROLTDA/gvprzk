@@ -121,7 +121,6 @@ const RacPipelineDemoInner: React.FC = () => {
   const [error, setError] = useState('');
   const clients = useMemo(() => {
     const grouped = new Map<string, RacOpportunity[]>();
-    opps.forEach(o => grouped.set(o.clientCode, [...(grouped.get(o.clientCode) ?? []), o]));
     const term = search.trim().toLocaleLowerCase('pt-BR');
     opps.filter(o => (filialFilter === 'all' || o.filial === filialFilter) && (originFilter === 'all' || o.origin === originFilter) && (stageFilter === 'all' || o.stage === stageFilter)
       && (!term || o.clientCode.includes(term) || o.clientName.toLocaleLowerCase('pt-BR').includes(term)))
@@ -136,7 +135,10 @@ const RacPipelineDemoInner: React.FC = () => {
   }, [opps, schedules, search, filialFilter, originFilter, stageFilter]);
   const filiais = [...new Set(opps.map(o => o.filial))].sort();
   const clientOpps = opps.filter(o => o.clientCode === client && (originFilter === 'all' || o.origin === originFilter) && (stageFilter === 'all' || o.stage === stageFilter));
-  const byMachine = [...new Set(clientOpps.map(o => o.serial))].map(serial => ({ serial, machine: clientOpps.find(o => o.serial === serial)!.machine, rows: clientOpps.filter(o => o.serial === serial) }));
+  const byMachine = [...new Set(clientOpps.map(o => o.serial))].map(serial => {
+    const rows = clientOpps.filter(o => o.serial === serial);
+    return { serial, machine: rows[0]?.machine ?? '', rows };
+  });
   const openAction = (kind: 'call' | 'visit' | 'schedule', ids: string[]) => {
     racContactContext(opps, ids);
     setDetail(null); setError(''); setNotice('');

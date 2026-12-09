@@ -60,3 +60,13 @@
 - [x] Testar ligação sem revisita, agendamento sem visita e uma visita para várias oportunidades; 18 testes aprovados; sem carga ou publicação
 
 - [ ] Conferir demonstração RAC com login real — sessão indisponível para o Supabase externo; integração persistente aguarda aprovação das telas
+
+## Pipeline RAC — teste controlado autorizado (09/12/2026)
+- [x] Conferir layout solicitado: três blocos, barras de execução, carteira por máquina e preenchimento fictício disponível
+- [x] Corrigir busca/filtros da carteira que mantinham clientes fora do recorte; acrescentar testes de regressão
+- [x] Confirmar três agendas de notificações pausadas; não habilitar envios, não carregar histórico nem publicar
+- [ ] Criar conta/cliente exclusivos TESTE PIPELINE RAC e registrar IDs — criação de sessão de teste indisponível no Supabase externo; nenhum registro criado
+- [ ] Conectar persistência RAC e geração contínua de POP/checklist — hoje existe somente demonstração em memória, sem tabelas RAC
+- [ ] Garantir exclusão dos testes dos indicadores/metas reais antes de qualquer gravação — isolamento ainda não implementado
+- [ ] Validar CRM/Programação/Meu Dia, ligação/visita/relatórios/indicadores, Prospect/venda total/parcial/perdida, carteira automática, N oportunidades por visita, cadastro e permissões — depende da integração persistente e de sessão de teste
+- [ ] Apresentar evidências antes da limpeza e conferir resíduos por IDs — nenhum teste real executado ou registro criado
