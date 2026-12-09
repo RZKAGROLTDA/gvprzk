@@ -57,7 +57,7 @@ ALTER TABLE public.rac_opportunity_events ENABLE ROW LEVEL SECURITY;
 --  rac_register_activity(p_task_id uuid, p_lines jsonb)  -- chamada após salvar Ligação/Visita no formulário existente
 --      ligação: muda etapa, não conta revisita; visita: marca revisited_at/revisit_task_id das trabalhadas
 --      resultado prospect/venda/parcial/perdida: liga crm_opportunity_id à oportunidade CRM da própria atividade
---      (gerada pelo fluxo existente ensureOpportunityForTask); parcial mantém open_balance_note e etapa em negociação
+--      (gerada pelo fluxo existente ensureOpportunityForTask); parcial conta como venda realizada e mantém o saldo em aberto em open_balance_note
 --  rac_link_schedule(p_schedule_id uuid, p_ids uuid[])  -- agendamento criado pela Programação existente
 --  rac_get_opportunity(p_id) — ficha com histórico de eventos
 --  Valida que a atividade/agendamento é do mesmo cliente e filial e que o chamador pode editá-la (RLS de tasks).
