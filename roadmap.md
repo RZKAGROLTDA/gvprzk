@@ -70,3 +70,4 @@
 ## Vínculo RAC — correção
 - [x] Visita (prospection) conta como visita; vínculo por cadastro de clientes, bloqueado se ambíguo; mensagem específica
 - [ ] Recuperar vínculo da visita bff7d80c — aguarda escolha do código do cliente (ambíguo no cadastro)
+- [x] Regularização do cliente oficial nas oportunidades RAC (situação cadastral, bloqueio de vínculo, regularização na Gestão)

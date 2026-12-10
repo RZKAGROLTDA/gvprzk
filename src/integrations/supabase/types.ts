@@ -2390,6 +2390,7 @@ export type Database = {
           client_code: string | null
           client_key: string
           client_name: string
+          client_status: string
           concluded_at: string | null
           created_at: string
           crm_opportunity_id: string | null
@@ -2405,6 +2406,8 @@ export type Database = {
           machine_serial: string | null
           need: string
           origin: string
+          origin_client_code: string | null
+          origin_client_name: string | null
           responsible_user_id: string | null
           revisit_task_id: string | null
           revisited_at: string | null
@@ -2422,6 +2425,7 @@ export type Database = {
           client_code?: string | null
           client_key: string
           client_name: string
+          client_status?: string
           concluded_at?: string | null
           created_at?: string
           crm_opportunity_id?: string | null
@@ -2437,6 +2441,8 @@ export type Database = {
           machine_serial?: string | null
           need: string
           origin: string
+          origin_client_code?: string | null
+          origin_client_name?: string | null
           responsible_user_id?: string | null
           revisit_task_id?: string | null
           revisited_at?: string | null
@@ -2453,6 +2459,7 @@ export type Database = {
           client_code?: string | null
           client_key?: string
           client_name?: string
+          client_status?: string
           concluded_at?: string | null
           created_at?: string
           crm_opportunity_id?: string | null
@@ -2468,6 +2475,8 @@ export type Database = {
           machine_serial?: string | null
           need?: string
           origin?: string
+          origin_client_code?: string | null
+          origin_client_name?: string | null
           responsible_user_id?: string | null
           revisit_task_id?: string | null
           revisited_at?: string | null
@@ -5618,6 +5627,7 @@ export type Database = {
           client_code: string
           client_key: string
           client_name: string
+          client_status: string
           created_at: string
           crm_opportunity_id: string
           family: string
@@ -5629,6 +5639,8 @@ export type Database = {
           machine_serial: string
           need: string
           origin: string
+          origin_client_code: string
+          origin_client_name: string
           responsible_user_id: string
           revisited_at: string
           source_task_id: string
@@ -6898,6 +6910,10 @@ export type Database = {
         Returns: number
       }
       rac_retry_failures: { Args: { p_ids?: string[] }; Returns: number }
+      rac_set_client: {
+        Args: { p_client_code: string; p_ids: string[] }
+        Returns: number
+      }
       resolve_client_name_conflict: {
         Args: { p_id: string; p_new_name: string; p_resolution_type?: string }
         Returns: {

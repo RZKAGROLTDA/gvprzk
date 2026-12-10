@@ -28,7 +28,9 @@ const TECH: Record<string, string> = { atencao: 'Atenção', nao_conforme: 'Não
 type PortfolioRow = { id: string; origin: 'pop' | 'checklist'; filial_id: string | null; client_code: string | null; client_name: string; machine_serial: string | null;
   machine_model: string | null; machine_key: string; need: string; family: string | null; technical_status: string | null; stage: string; revisited_at: string | null;
   crm_opportunity_id: string | null; business_status: string | null; business_total: number | null; business_sold: number | null; loss_reason: string | null;
-  responsible_user_id: string | null; source_task_id: string | null };
+  responsible_user_id: string | null; source_task_id: string | null; origin_client_code: string | null; origin_client_name: string | null; client_status: string | null };
+const CAD: Record<string, string> = { identificado: 'Identificado', divergente: 'Divergente do Parque', varios: 'Vários cadastros', nao_identificado: 'Não identificado', regularizado: 'Regularizado' };
+const unresolved = (st?: string | null) => st === 'varios' || st === 'nao_identificado';
 const BIZ_STATUS: Record<string, RacBusiness['status']> = { 'Venda Total': 'venda_total', 'Venda Parcial': 'venda_parcial', 'Venda Perdida': 'venda_perdida' };
 const errMsg = (e: unknown, fallback: string) => (typeof e === 'object' && e && 'message' in e && String((e as { message: unknown }).message)) || fallback;
 const rpc = async <T,>(fn: string, args: Record<string, unknown>) => { const { data, error } = await supabase.rpc(fn as never, args as never); if (error) throw error; return data as T; };
@@ -107,6 +109,9 @@ const RacPipelineDemoInner: React.FC = () => {
   const [assignee, setAssignee] = useState('unassigned');
   const [assigning, setAssigning] = useState(false);
   const [managementLimit, setManagementLimit] = useState(100);
+  const [cadFilter, setCadFilter] = useState('all');
+  const [regCode, setRegCode] = useState('');
+  const [regSaving, setRegSaving] = useState(false);
   const filters: RacFilters = {
     divisionals: params.get('div')?.split('|').filter(Boolean) ?? [], filialIds: params.get('fil')?.split(',').filter(Boolean) ?? [],
     rac: params.get('rac') ?? 'all', origin: params.get('origem') ?? 'all', stage: params.get('sit') ?? 'all', revisit: params.get('rev') ?? 'all', search: params.get('q') ?? '' };
@@ -162,6 +167,16 @@ const RacPipelineDemoInner: React.FC = () => {
       setAssignmentIds([]); refresh();
     } catch (e) { setError(typeof e === 'object' && e && 'message' in e ? String(e.message) : 'Não foi possível distribuir as oportunidades.'); }
     finally { setAssigning(false); }
+  };
+  const cadOf = useMemo(() => new Map(rows.map(r => [r.id, r] as const)), [rows]);
+  const gestao = filtered.filter(o => cadFilter === 'all' || (cadFilter === 'pendente' ? unresolved(cadOf.get(o.id)?.client_status) : cadOf.get(o.id)?.client_status === cadFilter));
+  const regIds = assignmentIds.filter(id => unresolved(cadOf.get(id)?.client_status));
+  const regularize = async () => {
+    if (!regIds.length || !regCode.trim()) return;
+    setRegSaving(true); setError('');
+    try { const n = await rpc<number>('rac_set_client', { p_ids: regIds, p_client_code: regCode.trim() }); setNotice(`${n} oportunidades regularizadas com o cadastro ${regCode.trim()}.`); setRegCode(''); setAssignmentIds([]); refresh(); }
+    catch (e) { setError(errMsg(e, 'Não foi possível regularizar o cliente.')); }
+    finally { setRegSaving(false); }
   };
   const racs = racResponsibles(opps, scope, filters);
   const [error, setError] = useState('');
@@ -258,8 +273,8 @@ const RacPipelineDemoInner: React.FC = () => {
           {byMachine.map(m => <section key={m.serial} className="space-y-2 border-t pt-4">
             <h3 className="flex items-center gap-2 font-semibold"><Tractor className="h-4 w-4" />{m.machine} · Série {m.serial}</h3>
             {m.rows.map(o => <Card key={o.id}><CardContent className="flex items-start gap-3 p-3">
-              <Checkbox aria-label={`Selecionar ${o.need}`} disabled={isConcluded(o.stage)} checked={selected.includes(o.id)} onCheckedChange={v => setSelected(s => v ? [...s, o.id] : s.filter(id => id !== o.id))} />
-              <div className="min-w-0 flex-1 text-sm"><h4 className="font-medium">{o.need}</h4><div className="text-muted-foreground">{o.family} · Ref. {o.sourceReference}</div><div className="mt-2 flex flex-wrap gap-2"><Badge variant="outline" className="gap-1">{o.origin === 'pop' ? <><Wrench className="h-3 w-3" />POP serviçado</> : <><ClipboardCheck className="h-3 w-3" />Checklist · {TECH[o.technical]}</>}</Badge><Badge variant="outline">{STAGE[o.stage]}</Badge><Badge variant="secondary">{o.revisited ? 'Revisitada' : 'Revisita pendente'}</Badge></div></div>
+              <Checkbox aria-label={`Selecionar ${o.need}`} disabled={isConcluded(o.stage) || unresolved(cadOf.get(o.id)?.client_status)} checked={selected.includes(o.id)} onCheckedChange={v => setSelected(s => v ? [...s, o.id] : s.filter(id => id !== o.id))} />
+              <div className="min-w-0 flex-1 text-sm"><h4 className="font-medium">{o.need}</h4><div className="text-muted-foreground">{o.family} · Ref. {o.sourceReference}</div><div className="mt-2 flex flex-wrap gap-2"><Badge variant="outline" className="gap-1">{o.origin === 'pop' ? <><Wrench className="h-3 w-3" />POP serviçado</> : <><ClipboardCheck className="h-3 w-3" />Checklist · {TECH[o.technical]}</>}</Badge><Badge variant="outline">{STAGE[o.stage]}</Badge><Badge variant="secondary">{o.revisited ? 'Revisitada' : 'Revisita pendente'}</Badge>{cadOf.get(o.id)?.client_status === 'divergente' && <Badge variant="outline">Cliente diferente do Parque</Badge>}{unresolved(cadOf.get(o.id)?.client_status) && <Badge variant="destructive">Cliente a regularizar na Gestão</Badge>}</div></div>
               <Button size="sm" variant="outline" onClick={() => setDetail(o.id)}>Abrir</Button>
             </CardContent></Card>)}
           </section>)}
@@ -274,23 +289,28 @@ const RacPipelineDemoInner: React.FC = () => {
         {(isManager || isSupervisor) && <section className="space-y-3 border-t pt-4">
           <h2 className="font-semibold">Distribuição de oportunidades</h2>
           <div className="flex flex-wrap items-center gap-3">
-            <span className="text-sm">{assignmentIds.length} selecionadas de {filtered.length}</span>
+            <span className="text-sm">{assignmentIds.length} selecionadas de {gestao.length}</span>
             <Select value={assignee} onValueChange={setAssignee} disabled={!assignmentIds.length || assigning || assignmentRacsLoading}>
               <SelectTrigger className="w-full sm:w-64" aria-label="Distribuir para RAC"><SelectValue /></SelectTrigger>
               <SelectContent><SelectItem value="unassigned">Sem responsável</SelectItem>{assignmentRacs.map(r => <SelectItem key={r.user_id} value={r.user_id}>{r.name}</SelectItem>)}</SelectContent>
             </Select>
             <Button disabled={!assignmentIds.length || assigning || assignmentRacsLoading} onClick={assign}>{assigning ? 'Distribuindo…' : 'Aplicar distribuição'}</Button>
           </div>
+          <div className="flex flex-wrap items-center gap-3">
+            <Select value={cadFilter} onValueChange={v => { setCadFilter(v); setAssignmentIds([]); }}><SelectTrigger className="w-full sm:w-64" aria-label="Situação cadastral"><SelectValue /></SelectTrigger><SelectContent><SelectItem value="all">Todas as situações cadastrais</SelectItem><SelectItem value="pendente">Sem identificação segura</SelectItem>{Object.entries(CAD).map(([k, v]) => <SelectItem key={k} value={k}>{v}</SelectItem>)}</SelectContent></Select>
+            {regIds.length > 0 && <><Input className="w-full sm:w-48" aria-label="Código oficial do cliente" placeholder="Código oficial no CRM" value={regCode} onChange={e => setRegCode(e.target.value)} />
+            <Button variant="outline" disabled={!regCode.trim() || regSaving} onClick={regularize}>{regSaving ? 'Regularizando…' : `Regularizar cliente (${regIds.length})`}</Button></>}
+          </div>
           {assignmentIds.length > 0 && !assignmentRacsLoading && !assignmentRacs.length && <p className="text-sm text-muted-foreground">Nenhum RAC ativo atende todas as filiais selecionadas.</p>}
           <div className="overflow-x-auto"><table className="w-full text-sm"><thead><tr className="border-b text-left">
-            <th className="p-2"><Checkbox aria-label="Selecionar todas as oportunidades filtradas" checked={filtered.length > 0 && assignmentIds.length === filtered.length} disabled={!filtered.length || assigning} onCheckedChange={v => setAssignmentIds(v ? filtered.map(o => o.id) : [])} /></th>
-            <th className="p-2">Cliente</th><th className="p-2">Filial</th><th className="p-2">Máquina / oportunidade</th><th className="p-2">RAC responsável</th>
-          </tr></thead><tbody>{filtered.slice(0, managementLimit).map(o => <tr key={o.id} className="border-b">
+            <th className="p-2"><Checkbox aria-label="Selecionar todas as oportunidades filtradas" checked={filtered.length > 0 && assignmentIds.length === gestao.length} disabled={!gestao.length || assigning} onCheckedChange={v => setAssignmentIds(v ? gestao.map(o => o.id) : [])} /></th>
+            <th className="p-2">Cliente</th><th className="p-2">Filial</th><th className="p-2">Máquina / oportunidade</th><th className="p-2">RAC responsável</th><th className="p-2">Situação cadastral</th>
+          </tr></thead><tbody>{gestao.slice(0, managementLimit).map(o => <tr key={o.id} className="border-b">
             <td className="p-2"><Checkbox aria-label={`Distribuir ${o.clientCode} ${o.need} ${o.serial}`} checked={assignmentIds.includes(o.id)} disabled={assigning} onCheckedChange={v => setAssignmentIds(s => v ? [...new Set([...s, o.id])] : s.filter(id => id !== o.id))} /></td>
-            <td className="p-2">{o.clientCode} — {o.clientName}</td><td className="p-2 whitespace-nowrap">{o.filial}</td><td className="p-2">{o.serial} · {o.need}</td><td className="p-2 whitespace-nowrap">{o.racName}</td>
+            <td className="p-2">{o.clientCode} — {o.clientName}</td><td className="p-2 whitespace-nowrap">{o.filial}</td><td className="p-2">{o.serial} · {o.need}</td><td className="p-2 whitespace-nowrap">{o.racName}</td><td className="p-2 whitespace-nowrap">{CAD[cadOf.get(o.id)?.client_status ?? ""] ?? "-"}{cadOf.get(o.id)?.origin_client_code && cadOf.get(o.id)?.origin_client_code !== o.clientCode ? ` · origem ${cadOf.get(o.id)?.origin_client_code} — ${cadOf.get(o.id)?.origin_client_name}` : ""}</td>
           </tr>)}</tbody></table></div>
-          {!filtered.length && <p className="text-sm text-muted-foreground">Nenhuma oportunidade encontrada com esses filtros.</p>}
-          {filtered.length > managementLimit && <Button variant="outline" onClick={() => setManagementLimit(n => n + 100)}>Exibir mais</Button>}
+          {!gestao.length && <p className="text-sm text-muted-foreground">Nenhuma oportunidade encontrada com esses filtros.</p>}
+          {gestao.length > managementLimit && <Button variant="outline" onClick={() => setManagementLimit(n => n + 100)}>Exibir mais</Button>}
         </section>}
         {(['pop', 'checklist'] as const).map(origin => <section key={origin} className="space-y-3 border-t pt-4"><h2 className="font-semibold">Origem {origin === 'pop' ? 'POP' : 'Checklist'}</h2><Indicators opps={filtered.filter(o => o.origin === origin)} biz={biz} /></section>)}
       </TabsContent>
