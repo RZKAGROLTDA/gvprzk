@@ -223,10 +223,9 @@ CREATE OR REPLACE FUNCTION private.rac_checklist_complete(p_task uuid) RETURNS b
 LANGUAGE sql STABLE SECURITY DEFINER SET search_path TO 'public','pg_temp' AS $$
   -- Obrigatórios do formulário Checklist da Oficina: chassi/nº de série informado, ao menos um item
   -- respondido, e todo item marcado com resposta (itens não marcados não são obrigatórios no formulário).
-  SELECT NULLIF(btrim(COALESCE(t.checklist_machine->>'chassi_serie','')),'') IS NOT NULL
+  -- Regra atual do formulário: identificação da máquina (chassi/nº de série, único campo de identificação gravado) + ao menos um item respondido
+  SELECT private.rac_norm(t.checklist_machine->>'chassi_serie') IS NOT NULL
      AND EXISTS (SELECT 1 FROM public.products p WHERE p.task_id = t.id AND p.response_status IS NOT NULL)
-     AND NOT EXISTS (SELECT 1 FROM public.products p WHERE p.task_id = t.id
-                      AND COALESCE(p.selected,false) AND p.response_status IS NULL)
     FROM public.tasks t WHERE t.id = p_task AND t.task_type = 'checklist' $$;
 
 -- ---------- Falhas (registro persistente + reprocessamento) ----------
