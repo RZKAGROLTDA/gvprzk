@@ -75,6 +75,8 @@
 
 ## Correções pós-validação — 10/12/2026
 - [ ] Diagnosticar e corrigir os indicadores realizados do Meu Dia, mantendo metas, pesos, limites, filtros e demais módulos
+- [ ] Contabilizar somente acompanhamentos concluídos; excluir pendentes, agendados e cancelados mesmo quando vencidos ou do dia
+- [ ] Preservar a janela original das ligações dos consultores e comparar CRM x Meu Dia por situação
 - [ ] Completar os cartões de Visitas e Ligações com hoje, período, meta, atingimento, restante e pendências previstas
 - [ ] Comparar Meu Dia e CRM com dados reais de 10/12/2026, sem alterar atividades históricas nem publicar
 - [ ] Permitir transferência individual/em lote de oportunidades RAC entre filiais/divisionais e RACs, com escopo e histórico
