@@ -66,3 +66,7 @@
 - [ ] Validação operacional pelo usuário com oportunidades reais — sessão real indisponível nesta integração externa
 - [ ] Uma origem POP sem filial — depende da definição da filial correta, sem atribuição inventada
 - [ ] Publicação (aguarda aprovação)
+
+## Vínculo RAC — correção
+- [x] Visita (prospection) conta como visita; vínculo por cadastro de clientes, bloqueado se ambíguo; mensagem específica
+- [ ] Recuperar vínculo da visita bff7d80c — aguarda escolha do código do cliente (ambíguo no cadastro)

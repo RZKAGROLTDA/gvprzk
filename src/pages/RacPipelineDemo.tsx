@@ -30,6 +30,7 @@ type PortfolioRow = { id: string; origin: 'pop' | 'checklist'; filial_id: string
   crm_opportunity_id: string | null; business_status: string | null; business_total: number | null; business_sold: number | null; loss_reason: string | null;
   responsible_user_id: string | null; source_task_id: string | null };
 const BIZ_STATUS: Record<string, RacBusiness['status']> = { 'Venda Total': 'venda_total', 'Venda Parcial': 'venda_parcial', 'Venda Perdida': 'venda_perdida' };
+const errMsg = (e: unknown, fallback: string) => (typeof e === 'object' && e && 'message' in e && String((e as { message: unknown }).message)) || fallback;
 const rpc = async <T,>(fn: string, args: Record<string, unknown>) => { const { data, error } = await supabase.rpc(fn as never, args as never); if (error) throw error; return data as T; };
 
 const Bar: React.FC<{ label: string; done: number; total: number; pct: number; detail: string }> = ({ label, done, total, pct, detail }) => (
@@ -203,12 +204,12 @@ const RacPipelineDemoInner: React.FC = () => {
       await rpc('rac_register_activity', { p_task_id: taskId, p_lines: contact.ids.map(id => ({ id, worked: true })) });
       setNotice(contact.kind === 'visit' ? 'Visita registrada e vinculada às oportunidades selecionadas.' : 'Ligação registrada. A revisita ao cliente e às máquinas continua obrigatória.');
       setContact(null); setSelected([]); refresh();
-    } catch (e) { setError(`Atividade salva, mas o vínculo com as oportunidades falhou: ${e instanceof Error ? e.message : 'erro'}. Tente novamente pelo botão abaixo.`);
+    } catch (e) { setError(`Atividade salva, mas o vínculo com as oportunidades falhou: ${errMsg(e, 'erro desconhecido')}. Tente novamente pelo botão abaixo.`);
       setRetry({ taskId, ids: contact.ids }); }
   };
   const [retry, setRetry] = useState<{ taskId: string; ids: string[] } | null>(null);
   const retryLink = async () => { if (!retry) return; try { await rpc('rac_register_activity', { p_task_id: retry.taskId, p_lines: retry.ids.map(id => ({ id, worked: true })) });
-    setRetry(null); setError(''); setContact(null); setNotice('Vínculo concluído.'); refresh(); } catch (e) { setError(e instanceof Error ? e.message : 'Falha ao vincular'); } };
+    setRetry(null); setError(''); setContact(null); setNotice('Vínculo concluído.'); refresh(); } catch (e) { setError(errMsg(e, 'Falha ao vincular')); } };
 
   return <div className="space-y-4">
     <h1 className="text-xl font-bold sm:text-2xl">Oportunidades RAC</h1>
@@ -308,7 +309,7 @@ const RacPipelineDemoInner: React.FC = () => {
         observation: context.opportunities.map(o => `${o.machine} | ${o.serial} | ${o.need} | Ref. ${o.sourceReference}`).join('\n') },
         content: <LinkedOpportunities opportunities={context.opportunities} />,
         onSaved: async saved => { if (!saved?.id) return; try { await rpc('rac_link_schedule', { p_schedule_id: saved.id, p_ids: scheduleIds }); setNotice('Visita programada na agenda e vinculada às oportunidades.'); refresh(); }
-          catch (e) { setError(`Agendamento salvo, mas o vínculo falhou: ${e instanceof Error ? e.message : 'erro'}`); } },
+          catch (e) { setError(`Agendamento salvo, mas o vínculo falhou: ${errMsg(e, 'erro desconhecido')}`); } },
       }} />;
     })()}
   </div>;
