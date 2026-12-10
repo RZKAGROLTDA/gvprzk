@@ -28,6 +28,8 @@ interface Props {
   initial?: VisitSchedule | null;
   defaultDate?: string;
   demonstration?: { initial: Partial<VisitSchedule>; content: React.ReactNode; onSave: (schedule: UpsertVisitSchedule) => void };
+  /** Real save, then hands the created schedule back (Pipeline RAC). */
+  linked?: { initial: Partial<VisitSchedule>; content: React.ReactNode; onSaved: (schedule: VisitSchedule | null) => void | Promise<void> };
 }
 
 const todayISO = () => {
@@ -35,8 +37,8 @@ const todayISO = () => {
   return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
 };
 
-export const VisitScheduleForm: React.FC<Props> = ({ open, onOpenChange, initial: savedInitial, defaultDate, demonstration }) => {
-  const initial = savedInitial ?? demonstration?.initial;
+export const VisitScheduleForm: React.FC<Props> = ({ open, onOpenChange, initial: savedInitial, defaultDate, demonstration, linked }) => {
+  const initial = savedInitial ?? demonstration?.initial ?? linked?.initial;
   const { user } = useAuth();
   const { profile } = useProfile();
   const { isManager, isAdmin, isSupervisor } = useUserRole() as any;
@@ -135,7 +137,7 @@ export const VisitScheduleForm: React.FC<Props> = ({ open, onOpenChange, initial
       created_by: initial?.created_by || user?.id || 'demo-rac',
     };
     if (demonstration) demonstration.onSave(payload);
-    else await upsert.mutateAsync(payload);
+    else { const saved = await upsert.mutateAsync(payload); if (linked) await linked.onSaved(saved ?? null); }
 
     onOpenChange(false);
   };
@@ -148,7 +150,7 @@ export const VisitScheduleForm: React.FC<Props> = ({ open, onOpenChange, initial
         </DialogHeader>
 
         <form onSubmit={handleSubmit} className="space-y-4">
-          {demonstration?.content}
+          {(demonstration ?? linked)?.content}
           {/* Busca de cliente */}
           <div className="space-y-2">
             <Label>Buscar Cliente (código ou nome)</Label>

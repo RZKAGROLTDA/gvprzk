@@ -53,9 +53,11 @@ interface CreateTaskProps {
   taskType?: 'field-visit' | 'call' | 'workshop-checklist';
   /** Isolated RAC demonstration: never enters the live save or offline queue. */
   demonstration?: { initial: Partial<Task>; content: React.ReactNode; onSave: (task: Partial<Task>) => void; onClose: () => void };
+  /** Real save through the normal pipeline, prefilled, then hands the created id back (Pipeline RAC). */
+  linked?: { initial: Partial<Task>; content: React.ReactNode; onCreated: (taskId: string | undefined) => void | Promise<void>; onClose: () => void };
 }
 const CreateTask: React.FC<CreateTaskProps> = ({
-  taskType: propTaskType, demonstration
+  taskType: propTaskType, demonstration, linked
 }) => {
   const [searchParams] = useSearchParams();
   const navigate = useNavigate();
@@ -215,18 +217,18 @@ const CreateTask: React.FC<CreateTaskProps> = ({
     documents: [],
     isProspect: true,
     salesConfirmed: undefined,
-    ...demonstration?.initial
+    ...(demonstration ?? linked)?.initial
   });
 
   // Definir filial automaticamente quando o perfil carregar
   useEffect(() => {
-    if (profile && !demonstration) {
+    if (profile && !demonstration && !linked) {
       setTask(prev => ({
         ...prev,
         filial: creationFilial.nome || 'Não informado' // Usar nome da filial, não ID
       }));
     }
-  }, [profile, creationFilial.nome, demonstration]);
+  }, [profile, creationFilial.nome, demonstration, linked]);
 
   // Inicializar lista de equipamentos vazia
   const initializeEquipmentList = () => {
@@ -1047,8 +1049,10 @@ ${taskData.observations ? `📝 *Observações:* ${taskData.observations}` : ''}
       setSelectedTaskType(null);
       setTaskCategory('field-visit');
 
+      // Pipeline RAC: devolve a atividade criada para vincular as oportunidades
+      if (linked) await linked.onCreated(createdTask?.id);
       // Navegar para a página inicial de novas tarefas
-      navigate('/create-task');
+      else navigate('/create-task');
 
       // Scroll para o topo da página
       window.scrollTo({
@@ -1269,7 +1273,7 @@ ${taskData.observations ? `📝 *Observações:* ${taskData.observations}` : ''}
 
           />
 
-          {demonstration?.content}
+          {(demonstration ?? linked)?.content}
 
           {/* Parque de Máquinas — wrapper padronizado (igual Visita Técnica) */}
           {!demonstration && (taskCategory === 'field-visit' || taskCategory === 'call') && (
@@ -1972,7 +1976,7 @@ ${taskData.observations ? `📝 *Observações:* ${taskData.observations}` : ''}
                   </AlertDialogFooter>
                 </AlertDialogContent>
               </AlertDialog>
-              <Button type="button" variant="outline" className="flex-1 order-4" onClick={() => demonstration ? demonstration.onClose() : navigate('/create-task')}>
+              <Button type="button" variant="outline" className="flex-1 order-4" onClick={() => demonstration ? demonstration.onClose() : linked ? linked.onClose() : navigate('/create-task')}>
                 Sair
               </Button>
             </div>

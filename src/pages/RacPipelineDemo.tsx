@@ -1,5 +1,5 @@
 import React, { useEffect, useMemo, useState } from 'react';
-import { useQuery } from '@tanstack/react-query';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { supabase } from '@/integrations/supabase/client';
 import { ParkFilialMultiSelect } from '@/components/equipment/ParkFilialMultiSelect';
 import { useNavigate, useSearchParams } from 'react-router-dom';
@@ -14,34 +14,22 @@ import { Progress } from '@/components/ui/progress';
 import { Alert, AlertDescription } from '@/components/ui/alert';
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
-import { Info, ClipboardCheck, Wrench, Tractor, Phone, MapPin, CalendarPlus, ArrowLeft } from 'lucide-react';
+import { ClipboardCheck, Wrench, Tractor, Phone, MapPin, CalendarPlus, ArrowLeft } from 'lucide-react';
 import CreateTask from '@/pages/CreateTask';
 import { VisitScheduleForm } from '@/components/crm/VisitScheduleForm';
-import type { UpsertVisitSchedule } from '@/hooks/useVisitSchedules';
 import type { Task } from '@/types/task';
 import { formatDateDisplay } from '@/lib/utils';
-import { canAccessRacPipeline, applyRacContact, racContactContext, computeIndicators, isConcluded, filterRacOpportunities, racDivisionals, racFiliaisForDivisionals, racResponsibles, EMPTY_RAC_FILTERS, type RacFilters, type RacFilialScope, type RacOpportunity, type RacBusiness, type RacStage, type VisitOutcome } from '@/lib/racPipeline';
+import { canAccessRacPipeline, racContactContext, computeIndicators, isConcluded, filterRacOpportunities, racDivisionals, racFiliaisForDivisionals, racResponsibles, EMPTY_RAC_FILTERS, type RacFilters, type RacFilialScope, type RacOpportunity, type RacBusiness, type RacStage } from '@/lib/racPipeline';
 
 const brl = (v: number) => v.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' });
 const STAGE: Record<RacStage, string> = { nova: 'Nova', em_atendimento: 'Em atendimento', em_negociacao: 'Em negociação', realizada: 'Venda realizada', perdida: 'Venda perdida' };
 const TECH: Record<string, string> = { atencao: 'Atenção', nao_conforme: 'Não conforme', pop: 'Serviço POP' };
-// Dados fictícios só para demonstração — nada é gravado.
-const SEED: RacOpportunity[] = [
-  { id: 'o1', clientCode: '50466', clientName: 'Fazenda Exemplo A', filial: 'Canarana', racName: 'RAC Teste Canarana', machine: 'Colheitadeira S680', serial: 'DEMO-001', origin: 'checklist', need: 'Verificação de Óleo do Motor', family: 'Lubrificantes', technical: 'atencao', stage: 'nova', businessId: null, revisited: false },
-  { id: 'o2', clientCode: '50466', clientName: 'Fazenda Exemplo A', filial: 'Canarana', racName: 'RAC Teste Canarana', machine: 'Colheitadeira S680', serial: 'DEMO-001', origin: 'checklist', need: 'Verificação de Pneus', family: 'Pneus', technical: 'nao_conforme', stage: 'nova', businessId: null, revisited: false },
-  { id: 'o3', clientCode: '50466', clientName: 'Fazenda Exemplo A', filial: 'Canarana', racName: 'RAC Teste Canarana', machine: 'Colheitadeira S780', serial: 'DEMO-002', origin: 'checklist', need: 'Teste de Bateria', family: 'Baterias', technical: 'atencao', stage: 'nova', businessId: null, revisited: false },
-  { id: 'o4', clientCode: '50466', clientName: 'Fazenda Exemplo A', filial: 'Canarana', racName: 'RAC Teste Canarana', machine: 'Colheitadeira S780', serial: 'DEMO-002', origin: 'pop', need: 'Análise de Óleo executada — revisitar com resultado', family: 'Lubrificantes', technical: 'pop', stage: 'nova', businessId: null, revisited: false },
-  { id: 'o5', clientCode: '59055', clientName: 'Fazenda Exemplo B', filial: 'Água Boa', racName: 'RAC Teste Água Boa', machine: 'Trator 8295', serial: 'DEMO-003', origin: 'pop', need: 'Higienização de Ar executada — revisitar', family: 'Filtros', technical: 'pop', stage: 'nova', businessId: null, revisited: false },
-  { id: 'o6', clientCode: '59055', clientName: 'Fazenda Exemplo B', filial: 'Água Boa', racName: 'RAC Teste Água Boa', machine: 'Trator 8295', serial: 'DEMO-003', origin: 'checklist', need: 'Nível de Óleo da Transmissão', family: 'Lubrificantes', technical: 'atencao', stage: 'nova', businessId: null, revisited: false },
-].map((o, index) => ({ ...o, sourceReference: `${o.origin === 'pop' ? 'POP' : 'CHK'}-DEMO-${index + 1}` })) as RacOpportunity[];
-// Cadastro fictício: campos ausentes ficam vazios (nunca inventados no formulário).
-const CLIENT_INFO: Record<string, { contactName?: string; phone?: string; email?: string; property?: string; function?: string }> = {
-  '50466': { contactName: 'Contato Exemplo A', phone: '(66) 90000-0001', email: 'contato.a@exemplo.com', property: 'Fazenda Exemplo A', function: 'Gerente de frota' },
-  '59055': { contactName: 'Contato Exemplo B', phone: '(66) 90000-0002', property: 'Fazenda Exemplo B' },
-};
-const SEED_BIZ: RacBusiness[] = [
-  { id: 'b0', clientCode: '50466', title: 'Negociação aberta — Filtros (visita anterior)', status: 'prospect', offered: 4200, sold: 0, lost: 0, visitId: 'v0' },
-];
+type PortfolioRow = { id: string; origin: 'pop' | 'checklist'; filial_id: string | null; client_code: string | null; client_name: string; machine_serial: string | null;
+  machine_model: string | null; machine_key: string; need: string; family: string | null; technical_status: string | null; stage: string; revisited_at: string | null;
+  crm_opportunity_id: string | null; business_status: string | null; business_total: number | null; business_sold: number | null; loss_reason: string | null;
+  responsible_user_id: string | null; source_task_id: string | null };
+const BIZ_STATUS: Record<string, RacBusiness['status']> = { 'Venda Total': 'venda_total', 'Venda Parcial': 'venda_parcial', 'Venda Perdida': 'venda_perdida' };
+const rpc = async <T,>(fn: string, args: Record<string, unknown>) => { const { data, error } = await supabase.rpc(fn as never, args as never); if (error) throw error; return data as T; };
 
 const Bar: React.FC<{ label: string; done: number; total: number; pct: number; detail: string }> = ({ label, done, total, pct, detail }) => (
   <div className="space-y-1">
@@ -99,23 +87,18 @@ const RacPipelineDemo: React.FC = () => {
 };
 
 type Contact = { kind: 'call' | 'visit'; ids: string[]; scheduleId?: string; initial?: Partial<Task> };
-type DemoSchedule = { id: string; ids: string[]; data: UpsertVisitSchedule; realized: boolean };
 
 const RacPipelineDemoInner: React.FC = () => {
   const navigate = useNavigate();
   const [params, setParams] = useSearchParams();
   const tab = ['inicio', 'carteira', 'gestao'].includes(params.get('tab') ?? 'inicio') ? params.get('tab') ?? 'inicio' : 'carteira';
   const go = (value: string) => setParams(p => { p.set('tab', value); return p; });
-  const [opps, setOpps] = useState(SEED);
-  const [biz, setBiz] = useState(SEED_BIZ);
+  const queryClient = useQueryClient();
   const [client, setClient] = useState<string | null>(null);
   const [selected, setSelected] = useState<string[]>([]);
   const [detail, setDetail] = useState<string | null>(null);
   const [contact, setContact] = useState<Contact | null>(null);
   const [scheduleIds, setScheduleIds] = useState<string[] | null>(null);
-  const [schedules, setSchedules] = useState<DemoSchedule[]>([]);
-  const [visits, setVisits] = useState(0);
-  const [calls, setCalls] = useState(0);
   const [notice, setNotice] = useState('');
   const filters: RacFilters = {
     divisionals: params.get('div')?.split('|').filter(Boolean) ?? [], filialIds: params.get('fil')?.split(',').filter(Boolean) ?? [],
@@ -128,6 +111,27 @@ const RacPipelineDemoInner: React.FC = () => {
   const clearFilters = () => setFilters(EMPTY_RAC_FILTERS);
   const { data: scope = [], isLoading: scopeLoading } = useQuery({ queryKey: ['rac-filial-scope'], staleTime: 10 * 60_000, refetchOnWindowFocus: false,
     queryFn: async () => { const { data, error } = await supabase.rpc('get_rac_filial_scope' as never); if (error) throw error; return (data ?? []) as RacFilialScope[]; } });
+  const { data: rows = [], isLoading: rowsLoading, error: rowsError } = useQuery({ queryKey: ['rac-portfolio'], staleTime: 5 * 60_000, refetchOnWindowFocus: false,
+    queryFn: async () => { const all: PortfolioRow[] = []; let after: string | null = null;
+      for (;;) { const page = await rpc<PortfolioRow[]>('get_rac_portfolio', { p_after_id: after, p_limit: 1000 }); all.push(...(page ?? [])); if (!page || page.length < 1000) break; after = page[page.length - 1].id; }
+      return all; } });
+  const { data: responsibles = [] } = useQuery({ queryKey: ['rac-responsibles'], staleTime: 10 * 60_000, refetchOnWindowFocus: false,
+    queryFn: () => rpc<{ user_id: string; name: string }[]>('get_rac_responsibles', {}) });
+  const { data: activity } = useQuery({ queryKey: ['rac-indicators', params.get('div'), params.get('fil'), params.get('rac'), params.get('origem'), params.get('sit'), params.get('rev'), params.get('q')], staleTime: 5 * 60_000, refetchOnWindowFocus: false,
+    queryFn: () => rpc<{ calls: number; visits: number; schedules: number }>('get_rac_indicators', { p_filial_ids: filters.filialIds.length && filters.filialIds[0] !== 'none' ? filters.filialIds : null,
+      p_divisionals: filters.divisionals.length ? filters.divisionals : null, p_origin: filters.origin === 'all' ? null : filters.origin,
+      p_search: filters.search.trim() || null }) });
+  const names = useMemo(() => new Map(responsibles.map(r => [r.user_id, r.name])), [responsibles]);
+  const filialName = useMemo(() => new Map(scope.map(f => [f.filial_id, f.filial_nome])), [scope]);
+  const opps: RacOpportunity[] = useMemo(() => rows.map(r => ({ id: r.id, clientCode: r.client_code ?? r.machine_key, clientName: r.client_name, filial: filialName.get(r.filial_id ?? '') ?? '',
+    racName: r.responsible_user_id ? names.get(r.responsible_user_id) ?? 'RAC' : 'Sem responsável', machine: r.machine_model ?? 'Máquina', serial: r.machine_serial ?? r.machine_key, origin: r.origin,
+    need: r.need, family: r.family ?? '', technical: r.technical_status ?? '', stage: (r.stage === 'venda_parcial' ? 'em_negociacao' : r.stage) as RacStage,
+    businessId: r.crm_opportunity_id, revisited: !!r.revisited_at, lossReason: r.loss_reason, sourceReference: r.source_task_id ? `CHK-${r.source_task_id.slice(0, 8)}` : `POP-${r.id.slice(0, 8)}`,
+    openBalanceNote: r.stage === 'venda_parcial' ? 'Saldo restante em aberto' : null })), [rows, names, filialName]);
+  const biz: RacBusiness[] = useMemo(() => [...new Map(rows.filter(r => r.crm_opportunity_id).map(r => [r.crm_opportunity_id!, { id: r.crm_opportunity_id!, clientCode: r.client_code ?? '',
+    title: 'Negócio do CRM', status: BIZ_STATUS[r.business_status ?? ''] ?? 'prospect', offered: Number(r.business_total) || 0, sold: Number(r.business_sold) || 0,
+    lost: r.business_status === 'Venda Perdida' ? Number(r.business_total) || 0 : 0, visitId: '' }])).values()], [rows]);
+  const refresh = () => { ['rac-portfolio', 'rac-indicators', 'tasks', 'visit-schedules', 'my-day'].forEach(k => queryClient.invalidateQueries({ queryKey: [k] })); };
   const divisionals = racDivisionals(scope);
   const filialOptions = racFiliaisForDivisionals(scope, filters.divisionals).map(f => ({ id: f.filial_id, nome: f.filial_nome }));
   const filtered = useMemo(() => filterRacOpportunities(opps, scope, filters), [opps, scope, params]); // eslint-disable-line react-hooks/exhaustive-deps
@@ -139,11 +143,11 @@ const RacPipelineDemoInner: React.FC = () => {
     return [...grouped].map(([code, rows]) => {
       const all = filtered.filter(o => o.clientCode === code);
       const revisited = all.filter(o => o.revisited).length;
-      const next = schedules.filter(sc => sc.data.client_code === code && !sc.realized).map(sc => sc.data.planned_date).sort()[0];
+      const next = undefined as string | undefined;
       return { code, name: rows[0].clientName, filial: rows[0].filial, machines: new Set(all.map(o => o.serial)).size, open: all.filter(o => !isConcluded(o.stage)).length,
         revisit: revisited === 0 ? 'Revisita pendente' : revisited === all.length ? 'Revisitado' : 'Revisita parcial', next };
     });
-  }, [filtered, schedules]);
+  }, [filtered]);
   const visibleIds = filtered.map(o => o.id).join(',');
   useEffect(() => { const ok = new Set(visibleIds.split(',')); setSelected(s => s.filter(id => ok.has(id))); }, [visibleIds]);
   useEffect(() => { if (client && !filtered.some(o => o.clientCode === client)) setClient(null); }, [filtered, client]);
@@ -163,41 +167,35 @@ const RacPipelineDemoInner: React.FC = () => {
     <Button size="sm" disabled={!ids.length} onClick={() => openAction('visit', ids)}><MapPin className="mr-2 h-4 w-4" />Registrar visita</Button>
     <Button size="sm" variant="outline" disabled={!ids.length} onClick={() => openAction('schedule', ids)}><CalendarPlus className="mr-2 h-4 w-4" />Agendar visita</Button>
   </div>;
-  const saveContact = (task: Partial<Task>) => {
+  const linkActivity = async (taskId: string | undefined) => {
     if (!contact) return;
+    if (!taskId) { setNotice('Atividade salva sem conexão. Abra a carteira novamente após sincronizar para vincular as oportunidades.'); setContact(null); return; }
     try {
-      const context = racContactContext(opps, contact.ids);
-      if (task.clientCode !== context.clientCode || task.client !== context.clientName) throw new Error('Mantenha o cliente das oportunidades vinculadas');
-      const outcome: VisitOutcome = task.salesConfirmed === true ? 'realizada' : task.salesConfirmed === false ? 'perdida' : 'negociacao';
-      const id = crypto.randomUUID();
-      const value = Number(task.salesValue) || 0;
-      const lines = contact.ids.map(opportunityId => ({ opportunityId, outcome, businessId: id, partial: task.salesType === 'parcial', lossReason: task.prospectNotes }));
-      const next = applyRacContact(opps, lines, contact.kind);
-      setOpps(next);
-      setBiz(b => [...b, { id, clientCode: context.clientCode, title: `${contact.kind === 'call' ? 'Ligação' : 'Visita'} — ${context.clientName}`, visitId: id,
-        status: outcome === 'realizada' ? task.salesType === 'parcial' ? 'venda_parcial' : 'venda_total' : outcome === 'perdida' ? 'venda_perdida' : 'prospect',
-        offered: value, sold: outcome === 'realizada' ? value : 0, lost: outcome === 'perdida' ? value : 0 }]);
-      if (contact.kind === 'visit') setVisits(v => v + 1); else setCalls(v => v + 1);
-      if (contact.scheduleId) setSchedules(rows => rows.map(s => s.id === contact.scheduleId ? { ...s, realized: true } : s));
-      setNotice(contact.kind === 'visit' ? 'Visita simulada: um atendimento, com todas as oportunidades vinculadas.' : 'Ligação simulada. A revisita ao cliente e às máquinas continua obrigatória.');
-      setContact(null); setSelected([]);
-    } catch (e) { setError(e instanceof Error ? e.message : 'Não foi possível simular o registro'); }
+      await rpc('rac_register_activity', { p_task_id: taskId, p_lines: contact.ids.map(id => ({ id, worked: true })) });
+      setNotice(contact.kind === 'visit' ? 'Visita registrada e vinculada às oportunidades selecionadas.' : 'Ligação registrada. A revisita ao cliente e às máquinas continua obrigatória.');
+      setContact(null); setSelected([]); refresh();
+    } catch (e) { setError(`Atividade salva, mas o vínculo com as oportunidades falhou: ${e instanceof Error ? e.message : 'erro'}. Tente novamente pelo botão abaixo.`);
+      setRetry({ taskId, ids: contact.ids }); }
   };
+  const [retry, setRetry] = useState<{ taskId: string; ids: string[] } | null>(null);
+  const retryLink = async () => { if (!retry) return; try { await rpc('rac_register_activity', { p_task_id: retry.taskId, p_lines: retry.ids.map(id => ({ id, worked: true })) });
+    setRetry(null); setError(''); setContact(null); setNotice('Vínculo concluído.'); refresh(); } catch (e) { setError(e instanceof Error ? e.message : 'Falha ao vincular'); } };
 
   return <div className="space-y-4">
     <h1 className="text-xl font-bold sm:text-2xl">Oportunidades RAC</h1>
-    <Alert><Info className="h-4 w-4" /><AlertDescription>Demonstração com dados fictícios e formulários existentes. Registros e programações são simulados; nada é salvo no CRM, na agenda ou no Meu Dia.</AlertDescription></Alert>
+    {rowsError && <Alert variant="destructive"><AlertDescription>Não foi possível carregar a carteira RAC.</AlertDescription></Alert>}
+    {rowsLoading && <p className="text-sm text-muted-foreground">Carregando carteira…</p>}
     {notice && <Alert><AlertDescription>{notice}</AlertDescription></Alert>}
     {contact ? (() => {
       const context = racContactContext(opps, contact.ids);
       return <section className="space-y-4">
         <Button variant="outline" onClick={() => setContact(null)}><ArrowLeft className="mr-2 h-4 w-4" />Voltar à carteira</Button>
         {error && <Alert variant="destructive"><AlertDescription>{error}</AlertDescription></Alert>}
-        <CreateTask key={`${contact.kind}-${contact.ids.join('-')}`} taskType={contact.kind === 'visit' ? 'field-visit' : 'call'} demonstration={{
+        {retry && <Button onClick={retryLink}>Tentar vincular novamente</Button>}
+        <CreateTask key={`${contact.kind}-${contact.ids.join('-')}`} taskType={contact.kind === 'visit' ? 'field-visit' : 'call'} linked={{
           initial: { client: context.clientName, clientCode: context.clientCode, filial: context.filial, filialAtendida: context.filial,
-            ...Object.fromEntries(Object.entries(CLIENT_INFO[context.clientCode] ?? {}).filter(([, v]) => !!v)),
             observations: context.opportunities.map(o => `${o.machine} | Série ${o.serial} | ${o.origin} | ${o.need} | ${o.family} | Ref. ${o.sourceReference}`).join('\n'), ...contact.initial },
-          content: <LinkedOpportunities opportunities={context.opportunities} />, onSave: saveContact, onClose: () => setContact(null),
+          content: <LinkedOpportunities opportunities={context.opportunities} />, onCreated: linkActivity, onClose: () => setContact(null),
         }} />
       </section>;
     })() : <div className="space-y-4"><div className="grid gap-2 sm:grid-cols-2 lg:grid-cols-4">
@@ -215,7 +213,7 @@ const RacPipelineDemoInner: React.FC = () => {
     <Tabs value={tab} onValueChange={go}>
       <TabsList><TabsTrigger value="inicio">Início</TabsTrigger><TabsTrigger value="carteira">Carteira</TabsTrigger><TabsTrigger value="gestao">Gestão</TabsTrigger></TabsList>
       <TabsContent value="inicio" className="space-y-4">
-        <Indicators opps={filtered} biz={biz} activity={{ calls, visits, scheduled: schedules.filter(s => !s.realized).length }} />
+        <Indicators opps={filtered} biz={biz} activity={{ calls: activity?.calls ?? 0, visits: activity?.visits ?? 0, scheduled: activity?.schedules ?? 0 }} />
         <Button onClick={() => go('carteira')}>Abrir carteira</Button>
       </TabsContent>
       <TabsContent value="carteira" className="space-y-4">
@@ -233,16 +231,8 @@ const RacPipelineDemoInner: React.FC = () => {
               <Button size="sm" variant="outline" onClick={() => setDetail(o.id)}>Abrir</Button>
             </CardContent></Card>)}
           </section>)}
-          {!!schedules.filter(s => s.data.client_code === client).length && <section className="space-y-2 border-t pt-4">
-            <h3 className="font-semibold">Programações simuladas</h3>
-            {schedules.filter(s => s.data.client_code === client).map(s => <div key={s.id} className="flex flex-wrap items-center justify-between gap-3 border-b py-3">
-              <div className="text-sm">{formatDateDisplay(s.data.planned_date)} · {s.ids.length} oportunidades · {s.realized ? 'Realizada' : 'Planejada'}</div>
-              <Button size="sm" disabled={s.realized} onClick={() => { setError(''); setContact({ kind: 'visit', ids: s.ids, scheduleId: s.id,
-                initial: { property: s.data.client_property ?? '', phone: s.data.client_phone ?? '', email: s.data.client_email ?? '', observations: s.data.observation ?? '' } }); }}>Realizar visita</Button>
-            </div>)}
-          </section>}
           {!!biz.filter(b => b.clientCode === client && opps.some(o => o.businessId === b.id)).length && <section className="space-y-2 border-t pt-4">
-            <h3 className="font-semibold">Resultados comerciais simulados</h3>
+            <h3 className="font-semibold">Negócios vinculados no CRM</h3>
             {biz.filter(b => b.clientCode === client && opps.some(o => o.businessId === b.id)).map(b => <div key={b.id} className="text-sm">{b.title} · {b.status} · {brl(b.offered)}</div>)}
             <Button variant="outline" onClick={() => navigate('/dashboard')}>Abrir funil de vendas existente</Button>
           </section>}
@@ -259,11 +249,12 @@ const RacPipelineDemoInner: React.FC = () => {
     })()}
     {scheduleIds && (() => {
       const context = racContactContext(opps, scheduleIds);
-      return <VisitScheduleForm open onOpenChange={open => !open && setScheduleIds(null)} demonstration={{ initial: { client_code: context.clientCode, client_name: context.clientName, filial: context.filial,
-        client_property: CLIENT_INFO[context.clientCode]?.property, client_phone: CLIENT_INFO[context.clientCode]?.phone, client_email: CLIENT_INFO[context.clientCode]?.email,
+      return <VisitScheduleForm open onOpenChange={open => !open && setScheduleIds(null)} linked={{ initial: { client_code: context.clientCode, client_name: context.clientName, filial: context.filial,
+        filial_id: rows.find(r => r.id === scheduleIds[0])?.filial_id ?? undefined,
         observation: context.opportunities.map(o => `${o.machine} | ${o.serial} | ${o.need} | Ref. ${o.sourceReference}`).join('\n') },
-        content: <><Alert><AlertDescription>Agendamento simulado. Na integração definitiva, esta programação seguirá a agenda, a programação e o Meu Dia existentes.</AlertDescription></Alert><LinkedOpportunities opportunities={context.opportunities} /></>,
-        onSave: data => { setSchedules(rows => [...rows, { id: crypto.randomUUID(), ids: [...scheduleIds], data, realized: false }]); setNotice('Programação simulada. Nenhuma visita realizada foi contabilizada.'); },
+        content: <LinkedOpportunities opportunities={context.opportunities} />,
+        onSaved: async saved => { if (!saved?.id) return; try { await rpc('rac_link_schedule', { p_schedule_id: saved.id, p_ids: scheduleIds }); setNotice('Visita programada na agenda e vinculada às oportunidades.'); refresh(); }
+          catch (e) { setError(`Agendamento salvo, mas o vínculo falhou: ${e instanceof Error ? e.message : 'erro'}`); } },
       }} />;
     })()}
   </div>;

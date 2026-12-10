@@ -2348,6 +2348,352 @@ export type Database = {
           },
         ]
       }
+      rac_generation_failures: {
+        Row: {
+          attempts: number
+          created_at: string
+          error_message: string | null
+          error_state: string | null
+          id: string
+          last_attempt_at: string
+          resolved_at: string | null
+          source_id: string
+          source_type: string
+        }
+        ComputedFields: never
+        Insert: {
+          attempts?: number
+          created_at?: string
+          error_message?: string | null
+          error_state?: string | null
+          id?: string
+          last_attempt_at?: string
+          resolved_at?: string | null
+          source_id: string
+          source_type: string
+        }
+        Update: {
+          attempts?: number
+          created_at?: string
+          error_message?: string | null
+          error_state?: string | null
+          id?: string
+          last_attempt_at?: string
+          resolved_at?: string | null
+          source_id?: string
+          source_type?: string
+        }
+        Relationships: []
+      }
+      rac_opportunities: {
+        Row: {
+          client_code: string | null
+          client_key: string
+          client_name: string
+          concluded_at: string | null
+          created_at: string
+          crm_opportunity_id: string | null
+          equipment_id: string | null
+          family: string | null
+          filial_id: string | null
+          generated_by: string
+          id: string
+          is_test: boolean
+          loss_reason: string | null
+          machine_key: string
+          machine_model: string | null
+          machine_serial: string | null
+          need: string
+          origin: string
+          responsible_user_id: string | null
+          revisit_task_id: string | null
+          revisited_at: string | null
+          source_key: string
+          source_pop_execution_id: string | null
+          source_pops_machine_id: string | null
+          source_product_id: string | null
+          source_task_id: string | null
+          stage: string
+          technical_status: string | null
+          updated_at: string
+        }
+        ComputedFields: never
+        Insert: {
+          client_code?: string | null
+          client_key: string
+          client_name: string
+          concluded_at?: string | null
+          created_at?: string
+          crm_opportunity_id?: string | null
+          equipment_id?: string | null
+          family?: string | null
+          filial_id?: string | null
+          generated_by?: string
+          id?: string
+          is_test?: boolean
+          loss_reason?: string | null
+          machine_key: string
+          machine_model?: string | null
+          machine_serial?: string | null
+          need: string
+          origin: string
+          responsible_user_id?: string | null
+          revisit_task_id?: string | null
+          revisited_at?: string | null
+          source_key: string
+          source_pop_execution_id?: string | null
+          source_pops_machine_id?: string | null
+          source_product_id?: string | null
+          source_task_id?: string | null
+          stage?: string
+          technical_status?: string | null
+          updated_at?: string
+        }
+        Update: {
+          client_code?: string | null
+          client_key?: string
+          client_name?: string
+          concluded_at?: string | null
+          created_at?: string
+          crm_opportunity_id?: string | null
+          equipment_id?: string | null
+          family?: string | null
+          filial_id?: string | null
+          generated_by?: string
+          id?: string
+          is_test?: boolean
+          loss_reason?: string | null
+          machine_key?: string
+          machine_model?: string | null
+          machine_serial?: string | null
+          need?: string
+          origin?: string
+          responsible_user_id?: string | null
+          revisit_task_id?: string | null
+          revisited_at?: string | null
+          source_key?: string
+          source_pop_execution_id?: string | null
+          source_pops_machine_id?: string | null
+          source_product_id?: string | null
+          source_task_id?: string | null
+          stage?: string
+          technical_status?: string | null
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "rac_opportunities_crm_opportunity_id_fkey"
+            columns: ["crm_opportunity_id"]
+            isOneToOne: false
+            referencedRelation: "opportunities"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "rac_opportunities_filial_id_fkey"
+            columns: ["filial_id"]
+            isOneToOne: false
+            referencedRelation: "filiais"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "rac_opportunities_revisit_task_id_fkey"
+            columns: ["revisit_task_id"]
+            isOneToOne: false
+            referencedRelation: "tasks"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "rac_opportunities_source_pop_execution_id_fkey"
+            columns: ["source_pop_execution_id"]
+            isOneToOne: false
+            referencedRelation: "rac_pop_executions"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "rac_opportunities_source_pops_machine_id_fkey"
+            columns: ["source_pops_machine_id"]
+            isOneToOne: false
+            referencedRelation: "pops_machines"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "rac_opportunities_source_task_id_fkey"
+            columns: ["source_task_id"]
+            isOneToOne: false
+            referencedRelation: "tasks"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      rac_opportunity_events: {
+        Row: {
+          activity_date: string | null
+          created_at: string
+          created_by: string | null
+          crm_opportunity_id: string | null
+          event_type: string
+          from_stage: string | null
+          id: string
+          note: string | null
+          rac_opportunity_id: string
+          task_id: string | null
+          to_stage: string | null
+          visit_schedule_id: string | null
+        }
+        ComputedFields: never
+        Insert: {
+          activity_date?: string | null
+          created_at?: string
+          created_by?: string | null
+          crm_opportunity_id?: string | null
+          event_type: string
+          from_stage?: string | null
+          id?: string
+          note?: string | null
+          rac_opportunity_id: string
+          task_id?: string | null
+          to_stage?: string | null
+          visit_schedule_id?: string | null
+        }
+        Update: {
+          activity_date?: string | null
+          created_at?: string
+          created_by?: string | null
+          crm_opportunity_id?: string | null
+          event_type?: string
+          from_stage?: string | null
+          id?: string
+          note?: string | null
+          rac_opportunity_id?: string
+          task_id?: string | null
+          to_stage?: string | null
+          visit_schedule_id?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "rac_opportunity_events_crm_opportunity_id_fkey"
+            columns: ["crm_opportunity_id"]
+            isOneToOne: false
+            referencedRelation: "opportunities"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "rac_opportunity_events_rac_opportunity_id_fkey"
+            columns: ["rac_opportunity_id"]
+            isOneToOne: false
+            referencedRelation: "rac_opportunities"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "rac_opportunity_events_task_id_fkey"
+            columns: ["task_id"]
+            isOneToOne: false
+            referencedRelation: "tasks"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "rac_opportunity_events_visit_schedule_id_fkey"
+            columns: ["visit_schedule_id"]
+            isOneToOne: false
+            referencedRelation: "visit_schedules"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      rac_pop_executions: {
+        Row: {
+          created_at: string
+          executed_at: string | null
+          id: string
+          os_number: string | null
+          pops_machine_id: string
+          seq: number
+          service_id: string | null
+        }
+        ComputedFields: never
+        Insert: {
+          created_at?: string
+          executed_at?: string | null
+          id?: string
+          os_number?: string | null
+          pops_machine_id: string
+          seq: number
+          service_id?: string | null
+        }
+        Update: {
+          created_at?: string
+          executed_at?: string | null
+          id?: string
+          os_number?: string | null
+          pops_machine_id?: string
+          seq?: number
+          service_id?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "rac_pop_executions_pops_machine_id_fkey"
+            columns: ["pops_machine_id"]
+            isOneToOne: false
+            referencedRelation: "pops_machines"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      rac_settings: {
+        Row: {
+          activated_at: string
+          historical_loaded_at: string | null
+          id: boolean
+          test_filial_id: string | null
+          test_user_id: string | null
+        }
+        ComputedFields: never
+        Insert: {
+          activated_at?: string
+          historical_loaded_at?: string | null
+          id?: boolean
+          test_filial_id?: string | null
+          test_user_id?: string | null
+        }
+        Update: {
+          activated_at?: string
+          historical_loaded_at?: string | null
+          id?: boolean
+          test_filial_id?: string | null
+          test_user_id?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "rac_settings_test_filial_id_fkey"
+            columns: ["test_filial_id"]
+            isOneToOne: false
+            referencedRelation: "filiais"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      rac_test_records: {
+        Row: {
+          created_at: string
+          id: string
+          record_id: string
+          record_type: string
+        }
+        ComputedFields: never
+        Insert: {
+          created_at?: string
+          id?: string
+          record_id: string
+          record_type: string
+        }
+        Update: {
+          created_at?: string
+          id?: string
+          record_id?: string
+          record_type?: string
+        }
+        Relationships: []
+      }
       reminders: {
         Row: {
           completed: boolean | null
@@ -5193,12 +5539,114 @@ export type Database = {
           total_value: number
         }[]
       }
+      get_rac_client_businesses: {
+        Args: { p_rac_id: string }
+        Returns: {
+          created_at: string
+          id: string
+          sold: number
+          status: string
+          task_id: string
+          total: number
+        }[]
+      }
+      get_rac_failures: {
+        Args: Record<PropertyKey, never>
+        Returns: {
+          attempts: number
+          error_message: string
+          id: string
+          last_attempt_at: string
+          resolved_at: string
+          source_id: string
+          source_type: string
+        }[]
+      }
       get_rac_filial_scope: {
         Args: Record<PropertyKey, never>
         Returns: {
           divisional: string
           filial_id: string
           filial_nome: string
+        }[]
+      }
+      get_rac_indicators: {
+        Args: {
+          p_divisionals?: string[]
+          p_filial_ids?: string[]
+          p_origin?: string
+          p_responsible?: string
+          p_revisit?: string
+          p_search?: string
+          p_stage?: string
+          p_test?: boolean
+        }
+        Returns: Json
+      }
+      get_rac_opportunity_history: {
+        Args: { p_id: string }
+        Returns: {
+          activity_date: string
+          created_at: string
+          crm_opportunity_id: string
+          event_type: string
+          from_stage: string
+          note: string
+          task_id: string
+          to_stage: string
+          visit_schedule_id: string
+        }[]
+      }
+      get_rac_portfolio: {
+        Args: {
+          p_after_id?: string
+          p_divisionals?: string[]
+          p_filial_ids?: string[]
+          p_limit?: number
+          p_origin?: string
+          p_responsible?: string
+          p_revisit?: string
+          p_search?: string
+          p_stage?: string
+          p_test?: boolean
+        }
+        Returns: {
+          business_open_balance: number
+          business_sold: number
+          business_status: string
+          business_total: number
+          client_code: string
+          client_key: string
+          client_name: string
+          created_at: string
+          crm_opportunity_id: string
+          family: string
+          filial_id: string
+          id: string
+          loss_reason: string
+          machine_key: string
+          machine_model: string
+          machine_serial: string
+          need: string
+          origin: string
+          responsible_user_id: string
+          revisited_at: string
+          source_task_id: string
+          stage: string
+          technical_status: string
+        }[]
+      }
+      get_rac_responsibles: {
+        Args: { p_divisionals?: string[]; p_filial_ids?: string[] }
+        Returns: {
+          name: string
+          user_id: string
+        }[]
+      }
+      get_rac_schedule_links: {
+        Args: { p_schedule_id: string }
+        Returns: {
+          rac_opportunity_id: string
         }[]
       }
       get_report_unique_clients: {
@@ -6440,6 +6888,16 @@ export type Database = {
         Args: { p_origem?: string; p_rows: Json }
         Returns: number
       }
+      rac_assign: { Args: { p_ids: string[]; p_user: string }; Returns: number }
+      rac_link_schedule: {
+        Args: { p_ids: string[]; p_schedule_id: string }
+        Returns: number
+      }
+      rac_register_activity: {
+        Args: { p_lines: Json; p_task_id: string }
+        Returns: number
+      }
+      rac_retry_failures: { Args: { p_ids?: string[] }; Returns: number }
       resolve_client_name_conflict: {
         Args: { p_id: string; p_new_name: string; p_resolution_type?: string }
         Returns: {

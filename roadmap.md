@@ -82,5 +82,7 @@
 - [ ] Ligar carteira e formulários às funções reais; roteiro com conta de teste
 
 ## Pipeline RAC — conclusão simplificada
-- [ ] Autorizar a migração definitiva (sem mudanças nas funções de indicadores; sem dados de teste em tabelas reais)
-- [ ] Ligar Carteira/Indicadores/Distribuição às funções reais e aos formulários existentes
+- [x] Migração definitiva aplicada (sem mudanças nas funções de indicadores)
+- [x] Carteira e indicadores ligados ao banco; ligação/visita/agendamento salvam pelos formulários reais e vinculam
+- [ ] Carga histórica (aguarda aprovação)
+- [ ] Publicação (aguarda aprovação)
