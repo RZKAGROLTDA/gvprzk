@@ -12,6 +12,7 @@ export interface Task {
   functionOther?: string;
   filial?: string;
   filialAtendida?: string; // Filial atendida durante a ligação (pode ser diferente da filial do usuário)
+  racOpportunityIds?: string[]; // Local metadata, replayed through rac_register_activity, never a tasks column.
   taskType: 'prospection' | 'ligacao' | 'checklist' | 'technical_visit';
   checklist: ProductType[];
   startDate: Date;

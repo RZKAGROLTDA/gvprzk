@@ -84,5 +84,7 @@
 ## Pipeline RAC — conclusão simplificada
 - [x] Migração definitiva aplicada (sem mudanças nas funções de indicadores)
 - [x] Carteira e indicadores ligados ao banco; ligação/visita/agendamento salvam pelos formulários reais e vinculam
-- [ ] Carga histórica (aguarda aprovação)
+- [ ] Carga histórica autorizada em 10/12: confirmar elegibilidade, carregar sem duplicidade e apresentar resumo por filial/divisional
 - [ ] Publicação (aguarda aprovação)
+- [ ] Distribuição individual/em lote na Gestão, limitada aos filtros e RACs autorizados
+- [ ] Vínculo automático RAC após sincronização offline, sem nova atividade

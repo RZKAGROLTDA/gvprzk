@@ -325,6 +325,8 @@ export const useTasksOptimized = (includeDetails = false) => {
           equipmentList: taskData.equipmentList,
           // Mesmo submission_id será usado na sincronização online.
           submissionId,
+          racOpportunityIds: taskData.racOpportunityIds,
+          offline: true,
         } as any;
 
         saveTaskOffline(offlineTask);

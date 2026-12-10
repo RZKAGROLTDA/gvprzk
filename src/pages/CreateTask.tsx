@@ -54,7 +54,7 @@ interface CreateTaskProps {
   /** Isolated RAC demonstration: never enters the live save or offline queue. */
   demonstration?: { initial: Partial<Task>; content: React.ReactNode; onSave: (task: Partial<Task>) => void; onClose: () => void };
   /** Real save through the normal pipeline, prefilled, then hands the created id back (Pipeline RAC). */
-  linked?: { initial: Partial<Task>; content: React.ReactNode; onCreated: (taskId: string | undefined) => void | Promise<void>; onClose: () => void };
+  linked?: { initial: Partial<Task>; opportunityIds?: string[]; content: React.ReactNode; onCreated: (taskId: string | undefined, offline?: boolean) => void | Promise<void>; onClose: () => void };
 }
 const CreateTask: React.FC<CreateTaskProps> = ({
   taskType: propTaskType, demonstration, linked
@@ -1010,6 +1010,7 @@ ${taskData.observations ? `📝 *Observações:* ${taskData.observations}` : ''}
         createdBy: profile?.name || 'Usuário',
         // Idempotência: mesma operação nunca gera duas tarefas
         submissionId: submissionIdRef.current,
+        racOpportunityIds: linked?.opportunityIds,
       };
 
       console.log('Creating task with data:', finalTaskData);
@@ -1050,7 +1051,7 @@ ${taskData.observations ? `📝 *Observações:* ${taskData.observations}` : ''}
       setTaskCategory('field-visit');
 
       // Pipeline RAC: devolve a atividade criada para vincular as oportunidades
-      if (linked) await linked.onCreated(createdTask?.id);
+      if (linked) await linked.onCreated(createdTask?.id, createdTask?.offline === true);
       // Navegar para a página inicial de novas tarefas
       else navigate('/create-task');
 

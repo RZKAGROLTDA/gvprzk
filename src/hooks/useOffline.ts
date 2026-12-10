@@ -3,6 +3,8 @@ import { toast } from '@/components/ui/use-toast';
 import { supabase } from '@/integrations/supabase/client';
 import { uploadPendingPhotos, TASK_PHOTOS_BUCKET, PRODUCT_PHOTOS_BUCKET } from '@/lib/mediaStorage';
 import { insertTaskIdempotent } from '@/lib/taskSubmission';
+import { syncRacActivityLink } from '@/lib/racActivityLink';
+import { useQueryClient } from '@tanstack/react-query';
 
 export interface OfflineData {
   tasks: any[];
@@ -11,8 +13,10 @@ export interface OfflineData {
 }
 
 const STORAGE_KEY = 'visitapp_offline_data';
+let queueSyncRunning = false;
 
 export const useOffline = () => {
+  const queryClient = useQueryClient();
   const [isOnline, setIsOnline] = useState(navigator.onLine);
   const [isSyncing, setIsSyncing] = useState(false);
   const [pendingSync, setPendingSync] = useState(0);
@@ -166,14 +170,16 @@ export const useOffline = () => {
 
   // Sincronizar dados com o servidor
   const syncData = async () => {
-    if (!isOnline || isSyncing) return;
+    if (!navigator.onLine || isSyncing || queueSyncRunning) return;
 
+    queueSyncRunning = true;
     setIsSyncing(true);
     const data = loadOfflineData();
 
     try {
       let successCount = 0;
       let errorCount = 0;
+      const initialQueueIds = new Set(data.syncQueue.map(item => item.id));
 
       for (const item of data.syncQueue) {
         try {
@@ -351,6 +357,10 @@ export const useOffline = () => {
               if (remindersError) throw remindersError;
             }
 
+            await syncRacActivityLink(taskData, insertedTask.id, async (taskId, lines) => {
+              const { error } = await supabase.rpc('rac_register_activity', { p_task_id: taskId, p_lines: lines });
+              if (error) throw error;
+            });
             successCount++;
           }
           
@@ -367,7 +377,7 @@ export const useOffline = () => {
           item.attempts = (item.attempts || 0) + 1;
           
           // Remover após 3 tentativas falhadas
-          if (item.attempts >= 3) {
+          if (item.attempts >= 3 && !item.data?.racOpportunityIds?.length) {
             data.syncQueue = data.syncQueue.filter(queueItem => queueItem.id !== item.id);
             toast({
               title: "Erro na Sincronização",
@@ -379,10 +389,19 @@ export const useOffline = () => {
       }
 
       data.lastSyncTime = new Date();
+      // Preserve work queued while this replay was in progress.
+      const latest = loadOfflineData();
+      data.syncQueue.push(...latest.syncQueue.filter(item => !initialQueueIds.has(item.id)));
+      const finishedTaskIds = new Set(latest.syncQueue.filter(item => initialQueueIds.has(item.id)
+        && !data.syncQueue.some(pending => pending.id === item.id)).map(item => item.data?.id));
+      data.tasks = latest.tasks.filter(task => !finishedTaskIds.has(task.id));
       saveOfflineData(data);
       setPendingSync(data.syncQueue.length);
 
       if (successCount > 0) {
+        ['rac-portfolio', 'rac-indicators', 'tasks', 'my-day', 'visit-schedules'].forEach(key => {
+          void queryClient.invalidateQueries({ queryKey: [key] });
+        });
         toast({
           title: "✅ Sincronizado",
           description: `${successCount} ${successCount === 1 ? 'item sincronizado' : 'itens sincronizados'}`,
@@ -405,6 +424,7 @@ export const useOffline = () => {
         variant: "destructive",
       });
     } finally {
+      queueSyncRunning = false;
       setIsSyncing(false);
     }
   };

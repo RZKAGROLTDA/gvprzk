@@ -1,0 +1,17 @@
+/** Queue replay must finish this idempotent RPC before removing a RAC activity. */
+export async function syncRacActivityLink(
+  task: { racOpportunityIds?: string[] },
+  taskId: string,
+  register: (taskId: string, lines: { id: string; worked: boolean }[]) => Promise<void>,
+) {
+  const ids = [...new Set(task.racOpportunityIds ?? [])];
+  if (ids.length) await register(taskId, ids.map(id => ({ id, worked: true })));
+}
+
+export type RacAssignee = { user_id: string; name: string };
+/** Only offer RACs authorized in every branch represented by the selection. */
+export function commonRacAssignees(groups: RacAssignee[][]): RacAssignee[] {
+  if (!groups.length) return [];
+  return groups[0].filter((r, index, first) => first.findIndex(x => x.user_id === r.user_id) === index
+    && groups.every(group => group.some(x => x.user_id === r.user_id)));
+}
