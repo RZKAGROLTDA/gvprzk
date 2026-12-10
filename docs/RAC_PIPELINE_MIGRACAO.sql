@@ -95,7 +95,7 @@ CREATE TABLE public.rac_generation_failures (
 
 CREATE TABLE public.rac_test_records (
   id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
-  record_type text NOT NULL CHECK (record_type IN ('rac_opportunity','task','visit_schedule','opportunity')),
+  record_type text NOT NULL CHECK (record_type IN ('rac_opportunity','task','visit_schedule','opportunity','filial')),
   record_id uuid NOT NULL,
   created_at timestamptz NOT NULL DEFAULT now(),
   UNIQUE (record_type, record_id)
@@ -221,9 +221,13 @@ RETURNS text LANGUAGE sql IMMUTABLE SET search_path TO 'public','pg_temp' AS $$
 
 CREATE OR REPLACE FUNCTION private.rac_checklist_complete(p_task uuid) RETURNS boolean
 LANGUAGE sql STABLE SECURITY DEFINER SET search_path TO 'public','pg_temp' AS $$
-  SELECT count(*) FILTER (WHERE p.response_status IS NOT NULL) > 0
-     AND bool_and(p.response_status IS NOT NULL OR NOT COALESCE(p.selected,false))
-    FROM public.products p WHERE p.task_id = p_task $$;
+  -- Obrigatórios do formulário Checklist da Oficina: chassi/nº de série informado, ao menos um item
+  -- respondido, e todo item marcado com resposta (itens não marcados não são obrigatórios no formulário).
+  SELECT NULLIF(btrim(COALESCE(t.checklist_machine->>'chassi_serie','')),'') IS NOT NULL
+     AND EXISTS (SELECT 1 FROM public.products p WHERE p.task_id = t.id AND p.response_status IS NOT NULL)
+     AND NOT EXISTS (SELECT 1 FROM public.products p WHERE p.task_id = t.id
+                      AND COALESCE(p.selected,false) AND p.response_status IS NULL)
+    FROM public.tasks t WHERE t.id = p_task AND t.task_type = 'checklist' $$;
 
 -- ---------- Falhas (registro persistente + reprocessamento) ----------
 CREATE OR REPLACE FUNCTION private.rac_log_failure(p_type text, p_id uuid, p_state text, p_msg text)
@@ -334,13 +338,20 @@ CREATE OR REPLACE FUNCTION private.rac_apply_revisit(p_task_id uuid) RETURNS int
 LANGUAGE plpgsql SECURITY DEFINER SET search_path TO 'public','pg_temp' AS $$
 DECLARE t record; r record; n integer := 0;
 BEGIN
-  SELECT tk.id, tk.task_type, tk.status, tk.start_date INTO t FROM public.tasks tk WHERE tk.id = p_task_id;
+  SELECT tk.id, tk.task_type, tk.status, tk.start_date,
+         CASE WHEN tk.start_time ~ '^\s*([01]?[0-9]|2[0-3]):[0-5][0-9]'
+              THEN ((tk.start_date + substring(tk.start_time from '([0-9]{1,2}:[0-9]{2})')::time) AT TIME ZONE 'America/Sao_Paulo')
+              ELSE NULL END AS effective_at
+    INTO t FROM public.tasks tk WHERE tk.id = p_task_id;
   IF t.id IS NULL OR private.rac_task_kind(t.task_type) IS DISTINCT FROM 'visita'
      OR NOT private.rac_task_realized(t.status) OR t.start_date IS NULL OR t.start_date > current_date THEN RETURN 0; END IF;
   FOR r IN SELECT ro.id, ro.revisited_at FROM public.rac_opportunity_events e
              JOIN public.rac_opportunities ro ON ro.id = e.rac_opportunity_id
             WHERE e.task_id = p_task_id AND e.event_type = 'visita'
-              AND t.start_date >= ro.created_at::date FOR UPDATE OF ro LOOP
+              -- posterior à geração: com horário, compara data+hora; sem horário, só conta em dia seguinte
+              AND CASE WHEN t.effective_at IS NOT NULL THEN t.effective_at > ro.created_at
+                       ELSE t.start_date > (ro.created_at AT TIME ZONE 'America/Sao_Paulo')::date END
+            FOR UPDATE OF ro LOOP
     INSERT INTO public.rac_opportunity_events (rac_opportunity_id, event_type, task_id, activity_date)
     VALUES (r.id, 'revisita', p_task_id, t.start_date) ON CONFLICT DO NOTHING;
     IF r.revisited_at IS NULL OR t.start_date < r.revisited_at THEN
@@ -489,7 +500,7 @@ BEGIN
   END;
   RETURN NULL;
 END $$;
-CREATE TRIGGER rac_from_tasks AFTER UPDATE OF status, start_date, prospect_notes, task_type, checklist_machine, clientcode, filial ON public.tasks
+CREATE TRIGGER rac_from_tasks AFTER UPDATE OF status, start_date, start_time, prospect_notes, task_type, checklist_machine, clientcode, filial ON public.tasks
   FOR EACH ROW EXECUTE FUNCTION private.rac_trg_tasks();
 
 -- ---------- Registros de teste: IDs gravados na criação (mesmo se a vinculação falhar) ----------
@@ -827,6 +838,9 @@ BEGIN
      OR EXISTS (SELECT 1 FROM public.client_equipment WHERE client_code = '999999')
      OR EXISTS (SELECT 1 FROM public.pops_machines WHERE pops_client_code_norm = '999999') THEN
     RAISE EXCEPTION 'Codigo 999999 pertence a cliente real' USING ERRCODE='22023'; END IF;
+  IF NOT EXISTS (SELECT 1 FROM public.filiais WHERE id = p_filial_id AND nome = 'TESTE PIPELINE RAC') THEN
+    RAISE EXCEPTION 'Use a filial exclusiva TESTE PIPELINE RAC' USING ERRCODE='22023'; END IF;
+  INSERT INTO public.rac_test_records (record_type, record_id) VALUES ('filial', p_filial_id) ON CONFLICT DO NOTHING;
   UPDATE public.rac_settings SET test_user_id = p_test_user, test_filial_id = p_filial_id;
 END $$;
 
@@ -858,24 +872,60 @@ LANGUAGE sql STABLE SECURITY DEFINER SET search_path TO 'public','pg_temp' AS $$
   SELECT r.record_type, r.record_id, r.created_at FROM public.rac_test_records r
    WHERE private.rac_is_admin() ORDER BY r.created_at $$;
 
--- Limpa só as oportunidades RAC de teste; atividades/agendamentos/negócios de teste ficam listados
--- por ID para a exclusão controlada após as evidências.
-CREATE OR REPLACE FUNCTION private.rac_test_cleanup() RETURNS integer
+-- Limpeza completa, exclusivamente pelos IDs registrados em rac_test_records.
+CREATE OR REPLACE FUNCTION private.rac_test_cleanup() RETURNS jsonb
 LANGUAGE plpgsql SECURITY DEFINER SET search_path TO 'public','pg_temp' AS $$
-DECLARE n integer;
+DECLARE r jsonb := '{}'; n integer; v_tasks uuid[]; v_sched uuid[]; v_opps uuid[]; v_rac uuid[]; v_fil uuid[];
 BEGIN
   IF NOT private.rac_is_admin() THEN RAISE EXCEPTION 'Acesso negado' USING ERRCODE='42501'; END IF;
-  DELETE FROM public.rac_opportunities WHERE is_test;
-  GET DIAGNOSTICS n = ROW_COUNT;
-  DELETE FROM public.rac_test_records WHERE record_type = 'rac_opportunity';
-  RETURN n;
+  SELECT array_agg(record_id) FILTER (WHERE record_type='task'),
+         array_agg(record_id) FILTER (WHERE record_type='visit_schedule'),
+         array_agg(record_id) FILTER (WHERE record_type='opportunity'),
+         array_agg(record_id) FILTER (WHERE record_type='rac_opportunity'),
+         array_agg(record_id) FILTER (WHERE record_type='filial')
+    INTO v_tasks, v_sched, v_opps, v_rac, v_fil FROM public.rac_test_records;
+  v_tasks := COALESCE(v_tasks,'{}'); v_sched := COALESCE(v_sched,'{}'); v_opps := COALESCE(v_opps,'{}');
+  v_rac := COALESCE(v_rac,'{}'); v_fil := COALESCE(v_fil,'{}');
+  -- trava: nenhum ID registrado pode apontar para registro real
+  IF EXISTS (SELECT 1 FROM public.tasks WHERE id = ANY(v_tasks) AND private.rac_norm(clientcode) IS DISTINCT FROM '999999')
+     OR EXISTS (SELECT 1 FROM public.visit_schedules WHERE id = ANY(v_sched) AND private.rac_norm(client_code) IS DISTINCT FROM '999999')
+     OR EXISTS (SELECT 1 FROM public.rac_opportunities WHERE id = ANY(v_rac) AND NOT is_test) THEN
+    RAISE EXCEPTION 'Registro real encontrado entre os IDs de teste; limpeza cancelada' USING ERRCODE='22023'; END IF;
+  DELETE FROM public.rac_opportunity_events WHERE rac_opportunity_id = ANY(v_rac) OR task_id = ANY(v_tasks); GET DIAGNOSTICS n = ROW_COUNT; r := r || jsonb_build_object('eventos', n);
+  DELETE FROM public.rac_opportunities WHERE id = ANY(v_rac); GET DIAGNOSTICS n = ROW_COUNT; r := r || jsonb_build_object('oportunidades_rac', n);
+  DELETE FROM public.rac_generation_failures WHERE source_id = ANY(v_tasks || v_opps); 
+  DELETE FROM public.task_followups WHERE task_id = ANY(v_tasks); GET DIAGNOSTICS n = ROW_COUNT; r := r || jsonb_build_object('retornos', n);
+  DELETE FROM public.opportunities WHERE id = ANY(v_opps) OR task_id = ANY(v_tasks); GET DIAGNOSTICS n = ROW_COUNT; r := r || jsonb_build_object('negocios', n);
+  UPDATE public.visit_schedules SET reschedule_from_id = NULL WHERE reschedule_from_id = ANY(v_sched) AND NOT (id = ANY(v_sched));
+  DELETE FROM public.visit_schedules WHERE id = ANY(v_sched); GET DIAGNOSTICS n = ROW_COUNT; r := r || jsonb_build_object('agendamentos', n);
+  DELETE FROM public.tasks WHERE id = ANY(v_tasks); GET DIAGNOSTICS n = ROW_COUNT; r := r || jsonb_build_object('atividades', n);  -- itens, lembretes e logs em cascata
+  UPDATE public.rac_settings SET test_user_id = NULL, test_filial_id = NULL;
+  DELETE FROM public.rac_test_records WHERE record_type <> 'filial';
+  r := r || jsonb_build_object('filiais_teste_pendentes', cardinality(v_fil));  -- a filial de teste é removida com a conta de teste
+  RETURN r;
 END $$;
 
 CREATE OR REPLACE FUNCTION public.rac_test_configure(p_test_user uuid, p_filial_id uuid) RETURNS void LANGUAGE sql SECURITY INVOKER SET search_path TO 'public','pg_temp' AS $$ SELECT private.rac_test_configure(p_test_user, p_filial_id) $$;
 CREATE OR REPLACE FUNCTION public.rac_test_seed() RETURNS uuid[] LANGUAGE sql SECURITY INVOKER SET search_path TO 'public','pg_temp' AS $$ SELECT private.rac_test_seed() $$;
-CREATE OR REPLACE FUNCTION public.rac_test_cleanup() RETURNS integer LANGUAGE sql SECURITY INVOKER SET search_path TO 'public','pg_temp' AS $$ SELECT private.rac_test_cleanup() $$;
+CREATE OR REPLACE FUNCTION public.rac_test_cleanup() RETURNS jsonb LANGUAGE sql SECURITY INVOKER SET search_path TO 'public','pg_temp' AS $$ SELECT private.rac_test_cleanup() $$;
 CREATE OR REPLACE FUNCTION public.get_rac_test_records() RETURNS TABLE(record_type text, record_id uuid, created_at timestamptz)
 LANGUAGE sql STABLE SECURITY INVOKER SET search_path TO 'public','pg_temp' AS $$ SELECT * FROM private.rac_test_records_list() $$;
+
+-- ---------- Isolamento centralizado dos registros de teste ----------
+-- Regra única: código de cliente 999999 = teste. Políticas restritivas escondem esses registros de
+-- todos os usuários, exceto a conta de teste configurada; com zero registros de teste, nada muda.
+CREATE OR REPLACE FUNCTION public.rac_is_test_code(p text) RETURNS boolean
+LANGUAGE sql IMMUTABLE SET search_path TO 'public','pg_temp' AS $$
+  SELECT NULLIF(upper(regexp_replace(COALESCE(p,''),'[^A-Za-z0-9]','','g')),'') = '999999' $$;
+CREATE OR REPLACE FUNCTION public.rac_is_test_user() RETURNS boolean
+LANGUAGE sql STABLE SECURITY DEFINER SET search_path TO 'public','pg_temp' AS $$
+  SELECT EXISTS (SELECT 1 FROM public.rac_settings WHERE test_user_id IS NOT NULL AND test_user_id = auth.uid()) $$;
+CREATE POLICY rac_hide_test_tasks ON public.tasks AS RESTRICTIVE FOR ALL TO authenticated
+  USING (NOT COALESCE(public.rac_is_test_code(clientcode),false) OR (SELECT public.rac_is_test_user()))
+  WITH CHECK (NOT COALESCE(public.rac_is_test_code(clientcode),false) OR (SELECT public.rac_is_test_user()));
+CREATE POLICY rac_hide_test_schedules ON public.visit_schedules AS RESTRICTIVE FOR ALL TO authenticated
+  USING (NOT COALESCE(public.rac_is_test_code(client_code),false) OR (SELECT public.rac_is_test_user()))
+  WITH CHECK (NOT COALESCE(public.rac_is_test_code(client_code),false) OR (SELECT public.rac_is_test_user()));
 
 -- ---------- Permissões de execução ----------
 DO $grants$
@@ -896,7 +946,8 @@ GRANT EXECUTE ON FUNCTION
   public.rac_register_activity(uuid,jsonb), public.rac_link_schedule(uuid,uuid[]), public.get_rac_schedule_links(uuid),
   public.rac_assign(uuid[],uuid), public.get_rac_responsibles(uuid[],text[]),
   public.get_rac_failures(), public.rac_retry_failures(uuid[]),
-  public.rac_test_configure(uuid,uuid), public.rac_test_seed(), public.rac_test_cleanup(), public.get_rac_test_records()
+  public.rac_test_configure(uuid,uuid), public.rac_test_seed(), public.rac_test_cleanup(), public.get_rac_test_records(),
+  public.rac_is_test_code(text), public.rac_is_test_user()
   TO authenticated;
 
 -- privadas chamadas diretamente pelos wrappers INVOKER (todas validam escopo/papel internamente)
