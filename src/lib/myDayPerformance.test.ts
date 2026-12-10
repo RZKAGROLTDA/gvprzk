@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { commercialPerformance, commercialPercent, filteredCommercialRows, performanceBand, selectCommercialPeriod, teamCommercialPerformance, type CommercialRow } from './myDayPerformance';
+import { commercialPerformance, commercialPercent, filteredCommercialRows, performanceBand, selectCommercialPeriod, teamActivityPeriod, teamCommercialPerformance, type CommercialRow } from './myDayPerformance';
 const row = (id: string, visits: number, visitGoal: number | null, calls: number, callGoal: number | null): CommercialRow => ({ user_id: id, visits: { realized: visits, goal: visitGoal }, calls: { realized: calls, goal: callGoal } });
 describe('Desempenho comercial', () => {
   it('RAC/CSA: 50% cada, excesso não compensa visitas', () => expect(commercialPerformance(row('rac', 0, 3, 30, 3))).toEqual({ visits: 0, calls: 100, overall: 50 }));
@@ -22,5 +22,13 @@ describe('Desempenho comercial', () => {
     expect(teamCommercialPerformance(selected.commercial_rows ?? [])).toBe(0);
     expect(selected.goals).toBe('preservadas');
     expect(teamCommercialPerformance(source.commercial_periods.current_week.commercial_rows)).toBe(100);
+  });
+  it('consolida realizado, meta, atingimento, restante e colaboradores abaixo da meta sem duplicar pessoas', () => {
+    const rows = [row('a', 2, 3, 5, 10), row('b', 1, 2, 0, null), row('a', 2, 3, 5, 10)];
+    expect(teamActivityPeriod(rows, 'visits')).toEqual({ realized: 3, goal: 5, percent: 60, remaining: 2, below: 2 });
+    expect(teamActivityPeriod(rows, 'calls')).toEqual({ realized: 5, goal: 10, percent: 50, remaining: 5, below: 1 });
+  });
+  it('não transforma meta não aplicável em zero nem cobra quantidade restante', () => {
+    expect(teamActivityPeriod([row('a', 2, null, 3, null)], 'visits')).toEqual({ realized: 2, goal: null, percent: null, remaining: null, below: 0 });
   });
 });

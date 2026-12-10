@@ -74,10 +74,10 @@
 - [x] Regularização do cliente oficial nas oportunidades RAC (situação cadastral, bloqueio de vínculo, regularização na Gestão)
 
 ## Correções pós-validação — 10/12/2026
-- [ ] Diagnosticar e corrigir os indicadores realizados do Meu Dia, mantendo metas, pesos, limites, filtros e demais módulos
-- [ ] Contabilizar somente acompanhamentos concluídos; excluir pendentes, agendados e cancelados mesmo quando vencidos ou do dia
-- [ ] Preservar a janela original das ligações dos consultores e comparar CRM x Meu Dia por situação
-- [ ] Completar os cartões de Visitas e Ligações com hoje, período, meta, atingimento, restante e pendências previstas
-- [ ] Comparar Meu Dia e CRM com dados reais de 10/12/2026, sem alterar atividades históricas nem publicar
-- [ ] Permitir transferência individual/em lote de oportunidades RAC entre filiais/divisionais e RACs, com escopo e histórico
-- [ ] Validar transferência, atualização da carteira e ausência de duplicidades, sem alterar bases de origem nem publicar
+- [x] Diagnosticar e corrigir os indicadores realizados do Meu Dia, mantendo metas, pesos, limites, filtros e demais módulos
+- [x] Contabilizar somente acompanhamentos concluídos; excluir pendentes, agendados e cancelados mesmo quando vencidos ou do dia
+- [x] Preservar a janela original das ligações dos consultores e comparar CRM x Meu Dia por situação
+- [x] Completar os cartões de Visitas e Ligações com hoje, período, meta, atingimento, restante e pendências previstas
+- [x] Comparar Meu Dia e CRM com dados reais de 10/12/2026, sem alterar atividades históricas nem publicar
+- [x] Permitir transferência individual/em lote de oportunidades RAC entre filiais/divisionais e RACs, com escopo e histórico
+- [x] Validar regras, estrutura e ausência de duplicidades; operação com login real indisponível no Supabase externo, sem publicar

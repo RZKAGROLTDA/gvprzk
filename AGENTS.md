@@ -28,10 +28,10 @@
 - Agenda de Férias overview/simultaneous-vacation grouping lives in src/lib/vacationOverview.ts (presentation only, over already RLS-scoped rows) so its date rules stay testable.
 - Training management stays in CRM while CRM and Meu Dia share the same cycle-scoped assignment/progress RPCs; operational-function assignment follows the CRM classifier rather than authorization roles, and unscheduled required courses never enter the overdue activity block.
 - Training privileged logic lives in private.* SECURITY DEFINER functions behind public SECURITY INVOKER wrappers that require an active, approved caller; closed cycles read goals from training_cycle_frozen_goals so later profile changes never rewrite history.
-- Meu Dia team summary aggregates tasks/visits/returns once per request (member + alias ids join, no per-row resolve_primary_user_id) and materializes per-member training progress; training helpers match trainings by alias-id sets so indexes apply. Keeps Minha equipe under ~1 s for managers.
+- Meu Dia team summary aggregates realized followups, actions and returns once per request with member + alias ids; training progress uses alias-id sets so indexes apply.
 
 - Commercial activity goals resolve through private.my_day_activity_goal over the existing configuration table; operational overrides apply to requested functions, while legacy fallbacks preserve other functions' effective goals.
-- Commercial performance uses the existing authorized Meu Dia summary plus one alias-aware period aggregation; shared myDayPerformance helpers cap each applicable activity before averaging individuals, so excess and multi-branch membership cannot inflate performance.
+- Commercial performance uses authorized Meu Dia summaries and alias-aware periods; realized visits/calls come from concluded task_followups, deduplicated, and shared helpers cap each activity before averaging individuals.
 - Commercial performance and reports share a pure core in supabase/functions/_shared/commercialReportCore.ts, re-exported by src/lib helpers; preview, PDF, WhatsApp, internal notices and email HTML use the same calculations.
 
 - Notification data is accessed only through active-approved RPCs with private privilege implementations; schedules are three paused weekly jobs, recipients use active multi-branch membership and operational functions, and generation queries as each recipient then restores context.
@@ -39,5 +39,5 @@
 
 - Notification history visibility and marking revalidate current roles and branch membership through the same private predicate; rollback-only database tests catch only their exclusive SQLSTATE plus exact message so unexpected failures propagate.
 - Pending activities open the existing TaskEditModal only through useTaskEditor (src/components/tasks/TaskEditorProvider.tsx); it opens as a dialog over the origin screen (filters/scroll preserved), relies on RLS for edit permission, and on save/close invalidates task-related queries via src/lib/taskEditorRefresh.ts so CRM, Meu Dia and notifications counters refresh.
-- RAC uses live RPCs; queued IDs link before removal; distribution uses rac_assign.
+- RAC uses live RPCs; queued IDs link before removal; transfers use rac_transfer with scoped origin and history.
 - RAC filters: scope only via get_rac_filial_scope; state in URL; never widen scope.

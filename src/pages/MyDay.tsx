@@ -149,7 +149,7 @@ const MyDay: React.FC = () => {
             </h2>
             <div className="grid grid-cols-1 gap-3 xl:grid-cols-3">
               <div className="xl:col-span-2">
-                <ExecutionCards visitas={data.goals?.visitas} ligacoes={data.goals?.ligacoes} commercial={data.commercial_rows?.[0]} />
+                <ExecutionCards visitas={data.goals?.visitas} ligacoes={data.goals?.ligacoes} commercial={data.commercial_rows?.[0]} visitasAtrasadas={data.visit_schedules.overdue_count} />
               </div>
               <TrainingCard onClick={() => setTrainingOpen(true)} />
             </div>

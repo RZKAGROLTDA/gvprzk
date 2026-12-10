@@ -14,11 +14,12 @@ interface GoalCardProps {
   goal: MyDayGoal | undefined;
   performance?: number | null;
   periodQuantity?: { realized: number; goal: number | null };
+  overdue?: number;
   /** Texto usado quando não existe meta cadastrada (meta = null). */
   noGoalLabel: (realizado: number) => string;
 }
 
-const GoalCard: React.FC<GoalCardProps> = ({ title, icon: Icon, goal, noGoalLabel, performance, periodQuantity }) => {
+const GoalCard: React.FC<GoalCardProps> = ({ title, icon: Icon, goal, noGoalLabel, performance, periodQuantity, overdue }) => {
   const semMetaHoje = !!goal?.sem_meta_hoje;
   const naoSeAplica = goal?.nao_se_aplica === true;
   const semanal = goal?.period_type === 'weekly';
@@ -34,6 +35,9 @@ const GoalCard: React.FC<GoalCardProps> = ({ title, icon: Icon, goal, noGoalLabe
   const feitoSemana = Number(goal?.realizado_semana ?? 0);
   const metaSemana = goal?.meta_acumulada_semana ?? null;
   const pendSemana = goal?.pendencia_semana ?? null;
+  const periodRemaining = periodQuantity?.goal === null || periodQuantity?.goal === undefined
+    ? null
+    : Math.max(Math.ceil(periodQuantity.goal - periodQuantity.realized), 0);
 
   return (
     <Card className="h-full">
@@ -52,7 +56,8 @@ const GoalCard: React.FC<GoalCardProps> = ({ title, icon: Icon, goal, noGoalLabe
           )}
         </div>
 
-        {performance !== undefined && <div className="space-y-1"><CommercialMetric label="Atingimento no período" value={performance} />{periodQuantity && <p className="text-[11px] text-muted-foreground">{periodQuantity.realized} realizadas{periodQuantity.goal !== null ? ` / ${periodQuantity.goal} no período` : ''}</p>}</div>}
+        {performance !== undefined && <div className="space-y-1"><CommercialMetric label="Atingimento no período" value={performance} />{periodQuantity && <><p className="text-[11px] text-muted-foreground">{periodQuantity.realized} realizadas{periodQuantity.goal !== null ? ` / ${periodQuantity.goal} no período` : ''}</p>{periodRemaining !== null && <p className="text-[11px] text-muted-foreground">{periodRemaining === 0 ? 'Meta do período atingida' : `Faltam ${periodRemaining} no período`}</p>}</>}</div>}
+        {overdue !== undefined && <div className="flex items-center justify-between border-t pt-2 text-xs"><span className="text-muted-foreground">Visitas atrasadas</span><span className={`font-semibold ${overdue > 0 ? 'text-destructive' : ''}`}>{overdue}</span></div>}
         {/* Bloco HOJE */}
         <div className="space-y-1">
           <p className="text-[10px] sm:text-[11px] font-semibold uppercase tracking-wide text-muted-foreground">
@@ -125,9 +130,10 @@ interface ExecutionCardsProps {
   visitas?: MyDayGoal;
   ligacoes?: MyDayGoal;
   commercial?: CommercialRow;
+  visitasAtrasadas?: number;
 }
 
-export const ExecutionCards: React.FC<ExecutionCardsProps> = ({ visitas, ligacoes, commercial }) => (
+export const ExecutionCards: React.FC<ExecutionCardsProps> = ({ visitas, ligacoes, commercial, visitasAtrasadas }) => (
   <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
     <GoalCard
       title="Visitas"
@@ -135,6 +141,7 @@ export const ExecutionCards: React.FC<ExecutionCardsProps> = ({ visitas, ligacoe
       goal={visitas}
       performance={commercial ? commercialPerformance(commercial).visits : undefined}
       periodQuantity={commercial?.visits}
+      overdue={visitasAtrasadas}
       noGoalLabel={(n) => `${n} ${n === 1 ? 'realizada hoje' : 'realizadas hoje'}`}
     />
     <GoalCard
