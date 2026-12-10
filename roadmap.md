@@ -63,11 +63,12 @@
 - [x] Distribuição individual/em lote na Gestão, limitada aos filtros e RACs autorizados
 - [x] Vínculo automático RAC após sincronização offline, sem nova atividade; sete novos testes aprovados
 - [x] Envios automáticos mantidos desligados; indicadores antigos e avisos anteriores não alterados
-- [ ] Validação operacional pelo usuário com oportunidades reais — sessão real indisponível nesta integração externa
+- [x] Validação operacional pelo usuário com oportunidades reais — sete testes concluídos com sucesso
 - [ ] Uma origem POP sem filial — depende da definição da filial correta, sem atribuição inventada
-- [ ] Publicação (aguarda aprovação)
+- [x] Publicação solicitada em https://gvprzk.lovable.app
+- [x] 46 oportunidades com pendência cadastral — regularização pelos responsáveis na aba Gestão
 
 ## Vínculo RAC — correção
 - [x] Visita (prospection) conta como visita; vínculo por cadastro de clientes, bloqueado se ambíguo; mensagem específica
-- [ ] Recuperar vínculo da visita bff7d80c — aguarda escolha do código do cliente (ambíguo no cadastro)
+- [x] Recuperar vínculo da visita — Marcos Neis vinculado ao código 55667; José Herminio sem vínculo por decisão do usuário
 - [x] Regularização do cliente oficial nas oportunidades RAC (situação cadastral, bloqueio de vínculo, regularização na Gestão)
