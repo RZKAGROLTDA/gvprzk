@@ -74,3 +74,9 @@
 ## Oportunidades RAC — filtros
 - [ ] Migração revisada do escopo de filiais/divisionais — aguardando aprovação
 - [ ] Filtros Divisional, Filiais múltiplas, RAC, Origem, Situações, busca e Limpar filtros nas abas — após aprovação
+
+## Pipeline RAC (10/12/2026)
+- [x] Validação técnica da migração em comando único revertido — 8/8 grupos OK, nada persistido
+- [ ] Implantação definitiva da migração (aguarda autorização)
+- [ ] Isolamento do cliente 999999 nos indicadores de CRM/Meu Dia/relatórios/funil (aguarda decisão)
+- [ ] Ligar carteira e formulários às funções reais; roteiro com conta de teste
