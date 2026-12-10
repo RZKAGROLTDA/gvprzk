@@ -72,3 +72,10 @@
 - [x] Visita (prospection) conta como visita; vínculo por cadastro de clientes, bloqueado se ambíguo; mensagem específica
 - [x] Recuperar vínculo da visita — Marcos Neis vinculado ao código 55667; José Herminio sem vínculo por decisão do usuário
 - [x] Regularização do cliente oficial nas oportunidades RAC (situação cadastral, bloqueio de vínculo, regularização na Gestão)
+
+## Correções pós-validação — 10/12/2026
+- [ ] Diagnosticar e corrigir os indicadores realizados do Meu Dia, mantendo metas, pesos, limites, filtros e demais módulos
+- [ ] Completar os cartões de Visitas e Ligações com hoje, período, meta, atingimento, restante e pendências previstas
+- [ ] Comparar Meu Dia e CRM com dados reais de 10/12/2026, sem alterar atividades históricas nem publicar
+- [ ] Permitir transferência individual/em lote de oportunidades RAC entre filiais/divisionais e RACs, com escopo e histórico
+- [ ] Validar transferência, atualização da carteira e ausência de duplicidades, sem alterar bases de origem nem publicar
