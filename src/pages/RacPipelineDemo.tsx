@@ -19,7 +19,7 @@ import CreateTask from '@/pages/CreateTask';
 import { VisitScheduleForm } from '@/components/crm/VisitScheduleForm';
 import type { Task } from '@/types/task';
 import { formatDateDisplay } from '@/lib/utils';
-import { commonRacAssignees, type RacAssignee } from '@/lib/racActivityLink';
+import { commonRacAssignees, racTransferArgs, type RacAssignee } from '@/lib/racActivityLink';
 import { canAccessRacPipeline, racContactContext, computeIndicators, isConcluded, filterRacOpportunities, racDivisionals, racFiliaisForDivisionals, racResponsibles, EMPTY_RAC_FILTERS, type RacFilters, type RacFilialScope, type RacOpportunity, type RacBusiness, type RacStage } from '@/lib/racPipeline';
 
 const brl = (v: number) => v.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' });
@@ -107,6 +107,8 @@ const RacPipelineDemoInner: React.FC = () => {
   const [notice, setNotice] = useState('');
   const [assignmentIds, setAssignmentIds] = useState<string[]>([]);
   const [assignee, setAssignee] = useState('unassigned');
+  const [transferDivisional, setTransferDivisional] = useState('all');
+  const [transferFilial, setTransferFilial] = useState('current');
   const [assigning, setAssigning] = useState(false);
   const [managementLimit, setManagementLimit] = useState(100);
   const [cadFilter, setCadFilter] = useState('all');
@@ -147,13 +149,21 @@ const RacPipelineDemoInner: React.FC = () => {
   const divisionals = racDivisionals(scope);
   const filialOptions = racFiliaisForDivisionals(scope, filters.divisionals).map(f => ({ id: f.filial_id, nome: f.filial_nome }));
   const filtered = useMemo(() => filterRacOpportunities(opps, scope, filters), [opps, scope, params]); // eslint-disable-line react-hooks/exhaustive-deps
-  const assignmentBranches = [...new Set(rows.filter(r => assignmentIds.includes(r.id)).flatMap(r => r.filial_id ? [r.filial_id] : []))].sort();
+  const currentAssignmentBranches = [...new Set(rows.filter(r => assignmentIds.includes(r.id)).flatMap(r => r.filial_id ? [r.filial_id] : []))].sort();
+  const assignmentBranches = transferFilial === 'current' ? currentAssignmentBranches : transferFilial ? [transferFilial] : [];
+  const { data: transferScope = [] } = useQuery({
+    queryKey: ['rac-transfer-scope'], enabled: isManager || isSupervisor,
+    staleTime: 10 * 60_000, refetchOnWindowFocus: false,
+    queryFn: () => rpc<RacFilialScope[]>('get_rac_transfer_scope', {}),
+  });
+  const transferDivisionals = racDivisionals(transferScope);
+  const transferFilialOptions = racFiliaisForDivisionals(transferScope, transferDivisional === 'all' ? [] : [transferDivisional]);
   const { data: assignmentRacs = [], isFetching: assignmentRacsLoading } = useQuery({
-    queryKey: ['rac-assignment-responsibles', assignmentBranches.join(',')],
+    queryKey: ['rac-transfer-responsibles', assignmentBranches.join(',')],
     enabled: (isManager || isSupervisor) && assignmentBranches.length > 0,
     staleTime: 5 * 60_000, refetchOnWindowFocus: false,
     queryFn: async () => commonRacAssignees(await Promise.all(assignmentBranches.map(id =>
-      rpc<RacAssignee[]>('get_rac_responsibles', { p_filial_ids: [id], p_divisionals: null })))),
+      rpc<RacAssignee[]>('get_rac_transfer_responsibles', { p_filial: id })))),
   });
   useEffect(() => { if (assignee !== 'unassigned' && !assignmentRacs.some(r => r.user_id === assignee)) setAssignee('unassigned'); }, [assignmentRacs, assignee]);
   const assign = async () => {
@@ -162,7 +172,7 @@ const RacPipelineDemoInner: React.FC = () => {
     if (!ids.length) return;
     setAssigning(true); setError('');
     try {
-      const changed = await rpc<number>('rac_assign', { p_ids: ids, p_user: assignee === 'unassigned' ? null : assignee });
+      const changed = await rpc<number>('rac_transfer', racTransferArgs(ids, transferFilial, assignee));
       setNotice(`${changed} oportunidades atualizadas na distribuição.`);
       setAssignmentIds([]); refresh();
     } catch (e) { setError(typeof e === 'object' && e && 'message' in e ? String(e.message) : 'Não foi possível distribuir as oportunidades.'); }
@@ -288,13 +298,21 @@ const RacPipelineDemoInner: React.FC = () => {
       <TabsContent value="gestao" className="space-y-4"><Indicators opps={filtered} biz={biz} />
         {(isManager || isSupervisor) && <section className="space-y-3 border-t pt-4">
           <h2 className="font-semibold">Distribuição de oportunidades</h2>
-          <div className="flex flex-wrap items-center gap-3">
+          <div className="grid gap-3 lg:grid-cols-[auto_repeat(3,minmax(0,1fr))_auto] lg:items-end">
             <span className="text-sm">{assignmentIds.length} selecionadas de {gestao.length}</span>
-            <Select value={assignee} onValueChange={setAssignee} disabled={!assignmentIds.length || assigning || assignmentRacsLoading}>
-              <SelectTrigger className="w-full sm:w-64" aria-label="Distribuir para RAC"><SelectValue /></SelectTrigger>
+            <Select value={transferDivisional} onValueChange={v => { setTransferDivisional(v); setTransferFilial(v === 'all' ? 'current' : ''); setAssignee('unassigned'); }} disabled={!assignmentIds.length || assigning}>
+              <SelectTrigger aria-label="Divisional de destino"><SelectValue placeholder="Divisional de destino" /></SelectTrigger>
+              <SelectContent><SelectItem value="all">Todas as divisionais</SelectItem>{transferDivisionals.map(d => <SelectItem key={d} value={d}>{d}</SelectItem>)}</SelectContent>
+            </Select>
+            <Select value={transferFilial} onValueChange={v => { setTransferFilial(v); setAssignee('unassigned'); }} disabled={!assignmentIds.length || assigning}>
+              <SelectTrigger aria-label="Filial de destino"><SelectValue placeholder="Selecione a filial" /></SelectTrigger>
+              <SelectContent><SelectItem value="current">Manter filial atual</SelectItem>{transferFilialOptions.map(f => <SelectItem key={f.filial_id} value={f.filial_id}>{f.filial_nome}</SelectItem>)}</SelectContent>
+            </Select>
+            <Select value={assignee} onValueChange={setAssignee} disabled={!assignmentIds.length || !transferFilial || assigning || assignmentRacsLoading}>
+              <SelectTrigger aria-label="Distribuir para RAC"><SelectValue placeholder="RAC responsável" /></SelectTrigger>
               <SelectContent><SelectItem value="unassigned">Sem responsável</SelectItem>{assignmentRacs.map(r => <SelectItem key={r.user_id} value={r.user_id}>{r.name}</SelectItem>)}</SelectContent>
             </Select>
-            <Button disabled={!assignmentIds.length || assigning || assignmentRacsLoading} onClick={assign}>{assigning ? 'Distribuindo…' : 'Aplicar distribuição'}</Button>
+            <Button disabled={!assignmentIds.length || !transferFilial || assigning || assignmentRacsLoading} onClick={assign}>{assigning ? 'Distribuindo…' : 'Aplicar distribuição'}</Button>
           </div>
           <div className="flex flex-wrap items-center gap-3">
             <Select value={cadFilter} onValueChange={v => { setCadFilter(v); setAssignmentIds([]); }}><SelectTrigger className="w-full sm:w-64" aria-label="Situação cadastral"><SelectValue /></SelectTrigger><SelectContent><SelectItem value="all">Todas as situações cadastrais</SelectItem><SelectItem value="pendente">Sem identificação segura</SelectItem>{Object.entries(CAD).map(([k, v]) => <SelectItem key={k} value={k}>{v}</SelectItem>)}</SelectContent></Select>

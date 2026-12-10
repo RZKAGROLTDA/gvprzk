@@ -2408,6 +2408,7 @@ export type Database = {
           origin: string
           origin_client_code: string | null
           origin_client_name: string | null
+          origin_filial_id: string | null
           responsible_user_id: string | null
           revisit_task_id: string | null
           revisited_at: string | null
@@ -2443,6 +2444,7 @@ export type Database = {
           origin: string
           origin_client_code?: string | null
           origin_client_name?: string | null
+          origin_filial_id?: string | null
           responsible_user_id?: string | null
           revisit_task_id?: string | null
           revisited_at?: string | null
@@ -2477,6 +2479,7 @@ export type Database = {
           origin?: string
           origin_client_code?: string | null
           origin_client_name?: string | null
+          origin_filial_id?: string | null
           responsible_user_id?: string | null
           revisit_task_id?: string | null
           revisited_at?: string | null
@@ -2500,6 +2503,13 @@ export type Database = {
           {
             foreignKeyName: "rac_opportunities_filial_id_fkey"
             columns: ["filial_id"]
+            isOneToOne: false
+            referencedRelation: "filiais"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "rac_opportunities_origin_filial_id_fkey"
+            columns: ["origin_filial_id"]
             isOneToOne: false
             referencedRelation: "filiais"
             referencedColumns: ["id"]
@@ -5661,6 +5671,21 @@ export type Database = {
           rac_opportunity_id: string
         }[]
       }
+      get_rac_transfer_responsibles: {
+        Args: { p_filial: string }
+        Returns: {
+          name: string
+          user_id: string
+        }[]
+      }
+      get_rac_transfer_scope: {
+        Args: Record<PropertyKey, never>
+        Returns: {
+          divisional: string
+          filial_id: string
+          filial_nome: string
+        }[]
+      }
       get_report_unique_clients: {
         Args: {
           p_end_date: string
@@ -6912,6 +6937,10 @@ export type Database = {
       rac_retry_failures: { Args: { p_ids?: string[] }; Returns: number }
       rac_set_client: {
         Args: { p_client_code: string; p_ids: string[] }
+        Returns: number
+      }
+      rac_transfer: {
+        Args: { p_filial?: string; p_ids: string[]; p_user?: string }
         Returns: number
       }
       resolve_client_name_conflict: {

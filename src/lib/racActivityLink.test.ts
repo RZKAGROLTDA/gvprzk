@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
-import { commonRacAssignees, syncRacActivityLink } from './racActivityLink';
+import { commonRacAssignees, racTransferArgs, syncRacActivityLink } from './racActivityLink';
 
 describe('Vínculo RAC após sincronização', () => {
   it('vincula várias oportunidades à mesma atividade sem repetir IDs', async () => {
@@ -33,5 +33,15 @@ describe('Distribuição individual e em lote', () => {
   it('não oferece RAC de outra filial ou quando não há seleção', () => {
     expect(commonRacAssignees([[a], [b]])).toEqual([]);
     expect(commonRacAssignees([])).toEqual([]);
+  });
+  it('mantém a filial ao alterar somente o responsável', () => {
+    expect(racTransferArgs(['opp-1'], 'current', 'rac-a')).toEqual({ p_ids: ['opp-1'], p_filial: null, p_user: 'rac-a' });
+  });
+  it('transfere de filial sem responsável e não duplica IDs', () => {
+    expect(racTransferArgs(['opp-1', 'opp-1'], 'filial-destino', 'unassigned')).toEqual({ p_ids: ['opp-1'], p_filial: 'filial-destino', p_user: null });
+  });
+  it('exige oportunidade e filial de destino quando uma divisional foi escolhida', () => {
+    expect(() => racTransferArgs([], 'current', 'unassigned')).toThrow('Selecione ao menos uma oportunidade.');
+    expect(() => racTransferArgs(['opp-1'], '', 'unassigned')).toThrow('Selecione a filial de destino.');
   });
 });

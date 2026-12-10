@@ -9,6 +9,18 @@ export async function syncRacActivityLink(
 }
 
 export type RacAssignee = { user_id: string; name: string };
+
+export function racTransferArgs(ids: string[], filial: string, user: string) {
+  const uniqueIds = [...new Set(ids)];
+  if (!uniqueIds.length) throw new Error('Selecione ao menos uma oportunidade.');
+  if (!filial) throw new Error('Selecione a filial de destino.');
+  return {
+    p_ids: uniqueIds,
+    p_filial: filial === 'current' ? null : filial,
+    p_user: user === 'unassigned' ? null : user,
+  };
+}
+
 /** Only offer RACs authorized in every branch represented by the selection. */
 export function commonRacAssignees(groups: RacAssignee[][]): RacAssignee[] {
   if (!groups.length) return [];
