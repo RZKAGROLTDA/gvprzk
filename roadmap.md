@@ -54,37 +54,15 @@
 - [ ] Notificações com atividade específica — hoje só há resumos, sem atividade vinculada
 - [ ] Conferência com login real
 
-## Pipeline RAC — demonstração simplificada
-- [x] Substituir atendimento e negociação paralelos pelas três ações com formulários existentes em modo demonstrativo
-- [x] Preencher cliente, filial, máquinas e referências; manter vínculos ao realizar programação simulada
-- [x] Testar ligação sem revisita, agendamento sem visita e uma visita para várias oportunidades; 18 testes aprovados; sem carga ou publicação
-
-- [ ] Conferir demonstração RAC com login real — sessão indisponível para o Supabase externo; integração persistente aguarda aprovação das telas
-
-## Pipeline RAC — teste controlado autorizado (09/12/2026)
-- [x] Conferir layout solicitado: três blocos, barras de execução, carteira por máquina e preenchimento fictício disponível
-- [x] Corrigir busca/filtros da carteira que mantinham clientes fora do recorte; acrescentar testes de regressão
-- [x] Confirmar três agendas de notificações pausadas; não habilitar envios, não carregar histórico nem publicar
-- [ ] Criar conta/cliente exclusivos TESTE PIPELINE RAC e registrar IDs — criação de sessão de teste indisponível no Supabase externo; nenhum registro criado
-- [ ] Conectar persistência RAC e geração contínua de POP/checklist — hoje existe somente demonstração em memória, sem tabelas RAC
-- [ ] Garantir exclusão dos testes dos indicadores/metas reais antes de qualquer gravação — isolamento ainda não implementado
-- [ ] Validar CRM/Programação/Meu Dia, ligação/visita/relatórios/indicadores, Prospect/venda total/parcial/perdida, carteira automática, N oportunidades por visita, cadastro e permissões — depende da integração persistente e de sessão de teste
-- [ ] Apresentar evidências antes da limpeza e conferir resíduos por IDs — nenhum teste real executado ou registro criado
-
-## Oportunidades RAC — filtros
-- [ ] Migração revisada do escopo de filiais/divisionais — aguardando aprovação
-- [ ] Filtros Divisional, Filiais múltiplas, RAC, Origem, Situações, busca e Limpar filtros nas abas — após aprovação
-
-## Pipeline RAC (10/12/2026)
-- [x] Validação técnica da migração em comando único revertido — 8/8 grupos OK, nada persistido
-- [ ] Implantação definitiva da migração (aguarda autorização)
-- [ ] Isolamento do cliente 999999 nos indicadores de CRM/Meu Dia/relatórios/funil (aguarda decisão)
-- [ ] Ligar carteira e formulários às funções reais; roteiro com conta de teste
-
-## Pipeline RAC — conclusão simplificada
+## Pipeline RAC — conclusão funcional
+- [x] Escopo autorizado e filtros multifiliais/divisionais preservados nas abas
+- [x] Validação técnica aprovada — oito grupos revertidos; nenhuma repetição nesta conclusão
 - [x] Migração definitiva aplicada (sem mudanças nas funções de indicadores)
 - [x] Carteira e indicadores ligados ao banco; ligação/visita/agendamento salvam pelos formulários reais e vinculam
-- [ ] Carga histórica autorizada em 10/12: confirmar elegibilidade, carregar sem duplicidade e apresentar resumo por filial/divisional
+- [x] Carga histórica autorizada: 2.514 oportunidades (1.205 POP + 1.309 Checklist), zero duplicidades; resumo por filial/divisional
+- [x] Distribuição individual/em lote na Gestão, limitada aos filtros e RACs autorizados
+- [x] Vínculo automático RAC após sincronização offline, sem nova atividade; sete novos testes aprovados
+- [x] Envios automáticos mantidos desligados; indicadores antigos e avisos anteriores não alterados
+- [ ] Validação operacional pelo usuário com oportunidades reais — sessão real indisponível nesta integração externa
+- [ ] Uma origem POP sem filial — depende da definição da filial correta, sem atribuição inventada
 - [ ] Publicação (aguarda aprovação)
-- [ ] Distribuição individual/em lote na Gestão, limitada aos filtros e RACs autorizados
-- [ ] Vínculo automático RAC após sincronização offline, sem nova atividade

@@ -19,6 +19,7 @@ import CreateTask from '@/pages/CreateTask';
 import { VisitScheduleForm } from '@/components/crm/VisitScheduleForm';
 import type { Task } from '@/types/task';
 import { formatDateDisplay } from '@/lib/utils';
+import { commonRacAssignees, type RacAssignee } from '@/lib/racActivityLink';
 import { canAccessRacPipeline, racContactContext, computeIndicators, isConcluded, filterRacOpportunities, racDivisionals, racFiliaisForDivisionals, racResponsibles, EMPTY_RAC_FILTERS, type RacFilters, type RacFilialScope, type RacOpportunity, type RacBusiness, type RacStage } from '@/lib/racPipeline';
 
 const brl = (v: number) => v.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' });
@@ -89,6 +90,7 @@ const RacPipelineDemo: React.FC = () => {
 type Contact = { kind: 'call' | 'visit'; ids: string[]; scheduleId?: string; initial?: Partial<Task> };
 
 const RacPipelineDemoInner: React.FC = () => {
+  const { isManager, isSupervisor } = useUserRole();
   const navigate = useNavigate();
   const [params, setParams] = useSearchParams();
   const tab = ['inicio', 'carteira', 'gestao'].includes(params.get('tab') ?? 'inicio') ? params.get('tab') ?? 'inicio' : 'carteira';
@@ -100,6 +102,10 @@ const RacPipelineDemoInner: React.FC = () => {
   const [contact, setContact] = useState<Contact | null>(null);
   const [scheduleIds, setScheduleIds] = useState<string[] | null>(null);
   const [notice, setNotice] = useState('');
+  const [assignmentIds, setAssignmentIds] = useState<string[]>([]);
+  const [assignee, setAssignee] = useState('unassigned');
+  const [assigning, setAssigning] = useState(false);
+  const [managementLimit, setManagementLimit] = useState(100);
   const filters: RacFilters = {
     divisionals: params.get('div')?.split('|').filter(Boolean) ?? [], filialIds: params.get('fil')?.split(',').filter(Boolean) ?? [],
     rac: params.get('rac') ?? 'all', origin: params.get('origem') ?? 'all', stage: params.get('sit') ?? 'all', revisit: params.get('rev') ?? 'all', search: params.get('q') ?? '' };
@@ -128,13 +134,34 @@ const RacPipelineDemoInner: React.FC = () => {
     need: r.need, family: r.family ?? '', technical: r.technical_status ?? '', stage: (r.stage === 'venda_parcial' ? 'em_negociacao' : r.stage) as RacStage,
     businessId: r.crm_opportunity_id, revisited: !!r.revisited_at, lossReason: r.loss_reason, sourceReference: r.source_task_id ? `CHK-${r.source_task_id.slice(0, 8)}` : `POP-${r.id.slice(0, 8)}`,
     openBalanceNote: r.stage === 'venda_parcial' ? 'Saldo restante em aberto' : null })), [rows, names, filialName]);
-  const biz: RacBusiness[] = useMemo(() => [...new Map(rows.filter(r => r.crm_opportunity_id).map(r => [r.crm_opportunity_id!, { id: r.crm_opportunity_id!, clientCode: r.client_code ?? '',
+  const biz: RacBusiness[] = useMemo(() => [...new Map(rows.flatMap(r => r.crm_opportunity_id ? [[r.crm_opportunity_id, { id: r.crm_opportunity_id, clientCode: r.client_code ?? '',
     title: 'Negócio do CRM', status: BIZ_STATUS[r.business_status ?? ''] ?? 'prospect', offered: Number(r.business_total) || 0, sold: Number(r.business_sold) || 0,
-    lost: r.business_status === 'Venda Perdida' ? Number(r.business_total) || 0 : 0, visitId: '' }])).values()], [rows]);
+    lost: r.business_status === 'Venda Perdida' ? Number(r.business_total) || 0 : 0, visitId: '' } as RacBusiness] as const] : [])).values()], [rows]);
   const refresh = () => { ['rac-portfolio', 'rac-indicators', 'tasks', 'visit-schedules', 'my-day'].forEach(k => queryClient.invalidateQueries({ queryKey: [k] })); };
   const divisionals = racDivisionals(scope);
   const filialOptions = racFiliaisForDivisionals(scope, filters.divisionals).map(f => ({ id: f.filial_id, nome: f.filial_nome }));
   const filtered = useMemo(() => filterRacOpportunities(opps, scope, filters), [opps, scope, params]); // eslint-disable-line react-hooks/exhaustive-deps
+  const assignmentBranches = [...new Set(rows.filter(r => assignmentIds.includes(r.id)).flatMap(r => r.filial_id ? [r.filial_id] : []))].sort();
+  const { data: assignmentRacs = [], isFetching: assignmentRacsLoading } = useQuery({
+    queryKey: ['rac-assignment-responsibles', assignmentBranches.join(',')],
+    enabled: (isManager || isSupervisor) && assignmentBranches.length > 0,
+    staleTime: 5 * 60_000, refetchOnWindowFocus: false,
+    queryFn: async () => commonRacAssignees(await Promise.all(assignmentBranches.map(id =>
+      rpc<RacAssignee[]>('get_rac_responsibles', { p_filial_ids: [id], p_divisionals: null })))),
+  });
+  useEffect(() => { if (assignee !== 'unassigned' && !assignmentRacs.some(r => r.user_id === assignee)) setAssignee('unassigned'); }, [assignmentRacs, assignee]);
+  const assign = async () => {
+    const visible = new Set(filtered.map(o => o.id));
+    const ids = assignmentIds.filter(id => visible.has(id));
+    if (!ids.length) return;
+    setAssigning(true); setError('');
+    try {
+      const changed = await rpc<number>('rac_assign', { p_ids: ids, p_user: assignee === 'unassigned' ? null : assignee });
+      setNotice(`${changed} oportunidades atualizadas na distribuição.`);
+      setAssignmentIds([]); refresh();
+    } catch (e) { setError(typeof e === 'object' && e && 'message' in e ? String(e.message) : 'Não foi possível distribuir as oportunidades.'); }
+    finally { setAssigning(false); }
+  };
   const racs = racResponsibles(opps, scope, filters);
   const [error, setError] = useState('');
   const clients = useMemo(() => {
@@ -150,6 +177,7 @@ const RacPipelineDemoInner: React.FC = () => {
   }, [filtered]);
   const visibleIds = filtered.map(o => o.id).join(',');
   useEffect(() => { const ok = new Set(visibleIds.split(',')); setSelected(s => s.filter(id => ok.has(id))); }, [visibleIds]);
+  useEffect(() => { const ok = new Set(visibleIds.split(',')); setAssignmentIds(s => s.filter(id => ok.has(id))); }, [visibleIds]);
   useEffect(() => { if (client && !filtered.some(o => o.clientCode === client)) setClient(null); }, [filtered, client]);
   const clientOpps = filtered.filter(o => o.clientCode === client);
   const byMachine = [...new Set(clientOpps.map(o => o.serial))].map(serial => {
@@ -167,9 +195,10 @@ const RacPipelineDemoInner: React.FC = () => {
     <Button size="sm" disabled={!ids.length} onClick={() => openAction('visit', ids)}><MapPin className="mr-2 h-4 w-4" />Registrar visita</Button>
     <Button size="sm" variant="outline" disabled={!ids.length} onClick={() => openAction('schedule', ids)}><CalendarPlus className="mr-2 h-4 w-4" />Agendar visita</Button>
   </div>;
-  const linkActivity = async (taskId: string | undefined) => {
+  const linkActivity = async (taskId: string | undefined, offline?: boolean) => {
     if (!contact) return;
-    if (!taskId) { setNotice('Atividade salva sem conexão. Abra a carteira novamente após sincronizar para vincular as oportunidades.'); setContact(null); return; }
+    if (offline) { setNotice('Atividade salva sem conexão. As oportunidades serão vinculadas automaticamente após a sincronização.'); setContact(null); setSelected([]); return; }
+    if (!taskId) { setError('Não foi possível identificar a atividade salva.'); return; }
     try {
       await rpc('rac_register_activity', { p_task_id: taskId, p_lines: contact.ids.map(id => ({ id, worked: true })) });
       setNotice(contact.kind === 'visit' ? 'Visita registrada e vinculada às oportunidades selecionadas.' : 'Ligação registrada. A revisita ao cliente e às máquinas continua obrigatória.');
@@ -186,6 +215,7 @@ const RacPipelineDemoInner: React.FC = () => {
     {rowsError && <Alert variant="destructive"><AlertDescription>Não foi possível carregar a carteira RAC.</AlertDescription></Alert>}
     {rowsLoading && <p className="text-sm text-muted-foreground">Carregando carteira…</p>}
     {notice && <Alert><AlertDescription>{notice}</AlertDescription></Alert>}
+    {error && !contact && <Alert variant="destructive"><AlertDescription>{error}</AlertDescription></Alert>}
     {contact ? (() => {
       const context = racContactContext(opps, contact.ids);
       return <section className="space-y-4">
@@ -193,6 +223,7 @@ const RacPipelineDemoInner: React.FC = () => {
         {error && <Alert variant="destructive"><AlertDescription>{error}</AlertDescription></Alert>}
         {retry && <Button onClick={retryLink}>Tentar vincular novamente</Button>}
         <CreateTask key={`${contact.kind}-${contact.ids.join('-')}`} taskType={contact.kind === 'visit' ? 'field-visit' : 'call'} linked={{
+          opportunityIds: contact.ids,
           initial: { client: context.clientName, clientCode: context.clientCode, filial: context.filial, filialAtendida: context.filial,
             observations: context.opportunities.map(o => `${o.machine} | Série ${o.serial} | ${o.origin} | ${o.need} | ${o.family} | Ref. ${o.sourceReference}`).join('\n'), ...contact.initial },
           content: <LinkedOpportunities opportunities={context.opportunities} />, onCreated: linkActivity, onClose: () => setContact(null),
@@ -238,7 +269,30 @@ const RacPipelineDemoInner: React.FC = () => {
           </section>}
         </>}
       </TabsContent>
-      <TabsContent value="gestao" className="space-y-4"><Indicators opps={filtered} biz={biz} />{(['pop', 'checklist'] as const).map(origin => <section key={origin} className="space-y-3 border-t pt-4"><h2 className="font-semibold">Origem {origin === 'pop' ? 'POP' : 'Checklist'}</h2><Indicators opps={filtered.filter(o => o.origin === origin)} biz={biz} /></section>)}</TabsContent>
+      <TabsContent value="gestao" className="space-y-4"><Indicators opps={filtered} biz={biz} />
+        {(isManager || isSupervisor) && <section className="space-y-3 border-t pt-4">
+          <h2 className="font-semibold">Distribuição de oportunidades</h2>
+          <div className="flex flex-wrap items-center gap-3">
+            <span className="text-sm">{assignmentIds.length} selecionadas de {filtered.length}</span>
+            <Select value={assignee} onValueChange={setAssignee} disabled={!assignmentIds.length || assigning || assignmentRacsLoading}>
+              <SelectTrigger className="w-full sm:w-64" aria-label="Distribuir para RAC"><SelectValue /></SelectTrigger>
+              <SelectContent><SelectItem value="unassigned">Sem responsável</SelectItem>{assignmentRacs.map(r => <SelectItem key={r.user_id} value={r.user_id}>{r.name}</SelectItem>)}</SelectContent>
+            </Select>
+            <Button disabled={!assignmentIds.length || assigning || assignmentRacsLoading} onClick={assign}>{assigning ? 'Distribuindo…' : 'Aplicar distribuição'}</Button>
+          </div>
+          {assignmentIds.length > 0 && !assignmentRacsLoading && !assignmentRacs.length && <p className="text-sm text-muted-foreground">Nenhum RAC ativo atende todas as filiais selecionadas.</p>}
+          <div className="overflow-x-auto"><table className="w-full text-sm"><thead><tr className="border-b text-left">
+            <th className="p-2"><Checkbox aria-label="Selecionar todas as oportunidades filtradas" checked={filtered.length > 0 && assignmentIds.length === filtered.length} disabled={!filtered.length || assigning} onCheckedChange={v => setAssignmentIds(v ? filtered.map(o => o.id) : [])} /></th>
+            <th className="p-2">Cliente</th><th className="p-2">Filial</th><th className="p-2">Máquina / oportunidade</th><th className="p-2">RAC responsável</th>
+          </tr></thead><tbody>{filtered.slice(0, managementLimit).map(o => <tr key={o.id} className="border-b">
+            <td className="p-2"><Checkbox aria-label={`Distribuir ${o.clientCode} ${o.need} ${o.serial}`} checked={assignmentIds.includes(o.id)} disabled={assigning} onCheckedChange={v => setAssignmentIds(s => v ? [...new Set([...s, o.id])] : s.filter(id => id !== o.id))} /></td>
+            <td className="p-2">{o.clientCode} — {o.clientName}</td><td className="p-2 whitespace-nowrap">{o.filial}</td><td className="p-2">{o.serial} · {o.need}</td><td className="p-2 whitespace-nowrap">{o.racName}</td>
+          </tr>)}</tbody></table></div>
+          {!filtered.length && <p className="text-sm text-muted-foreground">Nenhuma oportunidade encontrada com esses filtros.</p>}
+          {filtered.length > managementLimit && <Button variant="outline" onClick={() => setManagementLimit(n => n + 100)}>Exibir mais</Button>}
+        </section>}
+        {(['pop', 'checklist'] as const).map(origin => <section key={origin} className="space-y-3 border-t pt-4"><h2 className="font-semibold">Origem {origin === 'pop' ? 'POP' : 'Checklist'}</h2><Indicators opps={filtered.filter(o => o.origin === origin)} biz={biz} /></section>)}
+      </TabsContent>
     </Tabs></div>}
     {(() => {
       const o = opps.find(o => o.id === detail);
