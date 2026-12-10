@@ -910,22 +910,6 @@ CREATE OR REPLACE FUNCTION public.rac_test_cleanup() RETURNS jsonb LANGUAGE sql 
 CREATE OR REPLACE FUNCTION public.get_rac_test_records() RETURNS TABLE(record_type text, record_id uuid, created_at timestamptz)
 LANGUAGE sql STABLE SECURITY INVOKER SET search_path TO 'public','pg_temp' AS $$ SELECT * FROM private.rac_test_records_list() $$;
 
--- ---------- Isolamento centralizado dos registros de teste ----------
--- Regra única: código de cliente 999999 = teste. Políticas restritivas escondem esses registros de
--- todos os usuários, exceto a conta de teste configurada; com zero registros de teste, nada muda.
-CREATE OR REPLACE FUNCTION public.rac_is_test_code(p text) RETURNS boolean
-LANGUAGE sql IMMUTABLE SET search_path TO 'public','pg_temp' AS $$
-  SELECT NULLIF(upper(regexp_replace(COALESCE(p,''),'[^A-Za-z0-9]','','g')),'') = '999999' $$;
-CREATE OR REPLACE FUNCTION public.rac_is_test_user() RETURNS boolean
-LANGUAGE sql STABLE SECURITY DEFINER SET search_path TO 'public','pg_temp' AS $$
-  SELECT EXISTS (SELECT 1 FROM public.rac_settings WHERE test_user_id IS NOT NULL AND test_user_id = auth.uid()) $$;
-CREATE POLICY rac_hide_test_tasks ON public.tasks AS RESTRICTIVE FOR ALL TO authenticated
-  USING (NOT COALESCE(public.rac_is_test_code(clientcode),false) OR (SELECT public.rac_is_test_user()))
-  WITH CHECK (NOT COALESCE(public.rac_is_test_code(clientcode),false) OR (SELECT public.rac_is_test_user()));
-CREATE POLICY rac_hide_test_schedules ON public.visit_schedules AS RESTRICTIVE FOR ALL TO authenticated
-  USING (NOT COALESCE(public.rac_is_test_code(client_code),false) OR (SELECT public.rac_is_test_user()))
-  WITH CHECK (NOT COALESCE(public.rac_is_test_code(client_code),false) OR (SELECT public.rac_is_test_user()));
-
 -- ---------- Permissões de execução ----------
 DO $grants$
 DECLARE f record;
@@ -945,8 +929,7 @@ GRANT EXECUTE ON FUNCTION
   public.rac_register_activity(uuid,jsonb), public.rac_link_schedule(uuid,uuid[]), public.get_rac_schedule_links(uuid),
   public.rac_assign(uuid[],uuid), public.get_rac_responsibles(uuid[],text[]),
   public.get_rac_failures(), public.rac_retry_failures(uuid[]),
-  public.rac_test_configure(uuid,uuid), public.rac_test_seed(), public.rac_test_cleanup(), public.get_rac_test_records(),
-  public.rac_is_test_code(text), public.rac_is_test_user()
+  public.rac_test_configure(uuid,uuid), public.rac_test_seed(), public.rac_test_cleanup(), public.get_rac_test_records()
   TO authenticated;
 
 -- privadas chamadas diretamente pelos wrappers INVOKER (todas validam escopo/papel internamente)

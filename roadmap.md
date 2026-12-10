@@ -81,9 +81,6 @@
 - [ ] Isolamento do cliente 999999 nos indicadores de CRM/Meu Dia/relatórios/funil (aguarda decisão)
 - [ ] Ligar carteira e formulários às funções reais; roteiro com conta de teste
 
-## Pipeline RAC — correções finais antes da implantação (pedido 10/12)
-- [ ] Isolar testes nas ~25 funções de indicadores (CRM, Meu Dia, metas, relatórios, funil, gestão) com um único predicado central
-- [ ] Ambiente de teste: exigir conta + cliente 999999 + filial TESTE PIPELINE RAC juntos, também em edições e vínculos
-- [ ] Checklist: regra efetiva de conclusão do formulário (aguarda confirmação)
-- [ ] Limpeza: bloquear se houver dependência real↔teste; não alterar agendamentos reais
-- [ ] Reapresentar migração definitiva; depois integração funcional
+## Pipeline RAC — conclusão simplificada
+- [ ] Autorizar a migração definitiva (sem mudanças nas funções de indicadores; sem dados de teste em tabelas reais)
+- [ ] Ligar Carteira/Indicadores/Distribuição às funções reais e aos formulários existentes
