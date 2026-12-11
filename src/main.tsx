@@ -39,6 +39,20 @@ import './index.css'
   }
 })();
 
+// Guarda o app-shell ('/') para que qualquer rota abra sem internet,
+// mesmo que o formulário nunca tenha sido aberto antes neste aparelho.
+if (import.meta.env.PROD && 'serviceWorker' in navigator && 'caches' in window) {
+  navigator.serviceWorker.ready.then(async () => {
+    if (!navigator.onLine) return;
+    try {
+      const cache = await caches.open('app-pages');
+      if (await cache.match('/')) return;
+      const res = await fetch('/', { cache: 'no-store', credentials: 'same-origin' });
+      if (res.ok) await cache.put('/', res);
+    } catch { /* ignore */ }
+  }).catch(() => {});
+}
+
 createRoot(document.getElementById("root")!).render(
   <StrictMode>
     <QueryProvider>

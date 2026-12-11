@@ -78,8 +78,22 @@ export default defineConfig(({ mode }) => {
             options: {
               cacheName: 'app-pages',
               networkTimeoutSeconds: 5,
-              expiration: { maxEntries: 5 },
+              expiration: { maxEntries: 30 },
               cacheableResponse: { statuses: [200] },
+              plugins: [
+                {
+                  // SPA: toda rota usa o mesmo index.html. Sem internet e sem cópia
+                  // desta rota, responde com o app-shell já guardado (evita "no-response").
+                  handlerDidError: async () => {
+                    const cache = await caches.open('app-pages');
+                    const shell = (await cache.match('/', { ignoreSearch: true }))
+                      || (await cache.match('/index.html', { ignoreSearch: true }));
+                    if (shell) return shell;
+                    const keys = await cache.keys();
+                    return keys.length ? (await cache.match(keys[0])) || undefined : undefined;
+                  },
+                },
+              ],
             },
           },
           // ⚠️ Removido cache NetworkFirst do Supabase API:
