@@ -83,9 +83,10 @@
 - [x] Validar regras, estrutura e ausência de duplicidades; operação com login real indisponível no Supabase externo, sem publicar
 
 ## Meu Dia — consistência e filtros (11/12/2026)
-- [ ] Confirmar o critério do CRM versus realização física, incluindo tarefas pendentes e acompanhamento direto; não alterar status históricos
-- [ ] Integrar seleção combinada de filiais ao Meu Dia inteiro, sem duplicar colaboradores, metas ou atividades
-- [ ] Corrigir apresentação decimal das metas, períodos e resumo compartilhado sem alterar cálculos
-- [ ] Validar filtros e comparar números reais no mesmo escopo; não publicar nem ativar envios
-- [ ] Restante do arquivo enviado — texto recebido termina em “Reutilizar os filtros e regras de acesso já”
-- [ ] Pré-validar compatibilidade de Minha visão, Minha equipe, notificações, compartilhamento e detalhes antes de remover assinaturas antigas
+- [x] Reutilizar a origem/classificação do CRM, independente do resultado comercial ou retorno; não alterar status históricos
+- [x] Integrar seleção combinada de filiais ao Meu Dia inteiro, sem duplicar colaboradores, metas ou atividades
+- [x] Corrigir apresentação decimal das metas, períodos e resumo compartilhado sem alterar cálculos
+- [x] Validar filtros e comparar números reais no mesmo escopo; não publicar nem ativar envios
+- [x] Preservar e executar chamadas antigas de Minha visão, Minha equipe, notificações e detalhes; parâmetros novos são opcionais
+- [ ] Certificar realização física versus tarefa pendente — bloqueado: o CRM não guarda um indicador independente de realização para todos os acompanhamentos
+- [ ] Conferência visual com login real — sessão indisponível no Supabase externo
