@@ -2,7 +2,7 @@ import React from 'react';
 import { describe, expect, it, vi, beforeEach } from 'vitest';
 import { renderHook, waitFor } from '@testing-library/react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { useMyDayTeamSummary, useMyDayUserSummary, useMyDayUserDetails } from './useMyDay';
+import { useMyDayTeamSummary, useMyDayUserSummary, useMyDayUserDetails, useMyDayActivityDetail } from './useMyDay';
 import { useCommercialReportResults } from './useCommercialReportResults';
 
 const { rpc } = vi.hoisted(() => ({ rpc: vi.fn() }));
@@ -48,5 +48,10 @@ describe('Meu Dia — seleção de filiais em todas as consultas', () => {
     expect(calls.map(([, args]) => [args.p_filial_id, args.p_responsible_user_id])).toEqual([['mineiros', 'rac'], ['querencia', 'rac']]);
     expect(rpc).toHaveBeenCalledWith('get_report_unique_clients', { p_start_date: '2026-12-01', p_end_date: '2026-12-11', p_filial_ids: ['mineiros', 'querencia'], p_user_ids: ['rac'] });
     expect(result.current.data?.uniqueClients).toBe(2);
+  });
+  it('mantém a seleção também no detalhe final de uma atividade', async () => {
+    const { result } = renderHook(() => useMyDayActivityDetail('rac', 'returns', 'atividade', null, ['mineiros']), { wrapper: wrapper() });
+    await waitFor(() => expect(result.current.isSuccess).toBe(true));
+    expect(rpc).toHaveBeenCalledWith('get_my_day_activity_detail', { p_user_id: 'rac', p_block: 'returns', p_id: 'atividade', p_filial_id: null, p_filial_ids: ['mineiros'] });
   });
 });

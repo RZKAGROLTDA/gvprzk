@@ -98,6 +98,7 @@ export const UserDayDialog: React.FC<UserDayDialogProps> = ({ open, member, fili
       item={detail}
       userId={userId}
       filialId={filialId ?? null}
+      filialIds={filialIds}
       onOpenChange={(o) => { if (!o) setDetail(null); }}
     />
     </>

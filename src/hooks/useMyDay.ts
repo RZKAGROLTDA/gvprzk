@@ -183,15 +183,17 @@ export const useMyDayActivityDetail = (
   block: MyDayBlock | null,
   id: string | null,
   filialId: string | null,
+  filialIds: string[] | null = null,
 ) => {
   return useQuery({
-    queryKey: ['my-day-activity-detail', userId, block, id, filialId],
+    queryKey: ['my-day-activity-detail', userId, block, id, filialId, filialIds],
     queryFn: async (): Promise<Record<string, any>> => {
       const { data, error } = await supabase.rpc('get_my_day_activity_detail' as never, {
         p_user_id: userId,
         p_block: block,
         p_id: id,
         p_filial_id: filialId,
+        p_filial_ids: filialIds,
       } as never);
       if (error) throw error;
       return data as unknown as Record<string, any>;

@@ -5347,6 +5347,7 @@ export type Database = {
         Args: {
           p_block: string
           p_filial_id?: string
+          p_filial_ids?: string[]
           p_id: string
           p_user_id: string
         }

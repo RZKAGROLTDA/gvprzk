@@ -40,12 +40,13 @@ interface Props {
   item: MyDayItem | null;
   userId: string | null;
   filialId: string | null;
+  filialIds?: string[] | null;
   onOpenChange: (open: boolean) => void;
 }
 
 /** Detalhes completos da atividade, somente leitura. Fotos e documentos não são carregados. */
-export const ActivityDetailDialog: React.FC<Props> = ({ item, userId, filialId, onOpenChange }) => {
-  const { data, isLoading, isError } = useMyDayActivityDetail(userId, item?.block ?? null, item?.id ?? null, filialId);
+export const ActivityDetailDialog: React.FC<Props> = ({ item, userId, filialId, filialIds, onOpenChange }) => {
+  const { data, isLoading, isError } = useMyDayActivityDetail(userId, item?.block ?? null, item?.id ?? null, filialId, filialIds ?? null);
   const rows = data
     ? Object.keys(LABELS).map((k) => [LABELS[k], fmt(k, data[k])] as const).filter(([, v]) => v)
     : [];
