@@ -74,6 +74,13 @@ export const useAuthProvider = () => {
     // Leitura da sessão já disponível no storage. O refresh (quando necessário)
     // acontece em background pelo fluxo padrão do supabase-js e chega via listener.
     (async () => {
+      if (isDeviceOffline()) {
+        // Sem internet: nunca esperar a rede. Sessão guardada (se houver) ou login.
+        const stored = await readStoredSessionWhenOffline();
+        applySession(stored);
+        if (active) setLoading(false);
+        return;
+      }
       try {
         const { data } = await supabase.auth.getSession();
         applySession(data.session ?? (await readStoredSessionWhenOffline()));

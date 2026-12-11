@@ -2,17 +2,57 @@ import { useEffect, useCallback } from 'react';
 import { supabase } from '@/integrations/supabase/client';
 import { useAuth } from '@/hooks/useAuth';
 import { useSecurityMonitor } from '@/hooks/useSecurityMonitor';
+import { isDeviceOffline, isNetworkFailure } from '@/lib/offlineProfile';
 
 const SESSION_TIMEOUT = 30 * 60 * 1000; // 30 minutes
 const WARNING_TIME = 5 * 60 * 1000; // 5 minutes before timeout
+
+// Última atividade do usuário (mesmo critério do timer de inatividade).
+let lastActivityAt = Date.now();
+
+/** Falha de conexão (nunca motivo para encerrar a sessão). */
+const isConnectionError = (error: unknown): boolean => {
+  if (isNetworkFailure(error)) return true;
+  const name = (error as { name?: string } | null)?.name;
+  return name === 'AuthRetryableFetchError' || name === 'TypeError';
+};
 
 export const useSessionSecurity = () => {
   const { user, signOut } = useAuth();
   const { monitorSuspiciousActivity } = useSecurityMonitor();
 
+  const handleInactivityTimeout = useCallback(async () => {
+    monitorSuspiciousActivity('session_timeout', {
+      reason: 'inactivity',
+      duration: SESSION_TIMEOUT,
+      forced_logout: true
+    }, 3);
+    
+    // Enhanced session invalidation logging
+    try {
+      console.warn('[Security] Forced logout due to inactivity');
+    } catch (error) {
+      console.warn('Failed to log session activity:', error);
+    }
+    
+    await signOut({ automatic: true });
+  }, [signOut, monitorSuspiciousActivity]);
+
   const checkSessionHealth = useCallback(async () => {
+    // a. Inatividade primeiro: vale online e offline (signOut automático nunca apaga a fila).
+    if (Date.now() - lastActivityAt > SESSION_TIMEOUT) {
+      await handleInactivityTimeout();
+      return false;
+    }
+    // b. Sem internet: nunca validar/renovar/encerrar a sessão.
+    if (isDeviceOffline()) return true;
     try {
       const { data: { session }, error } = await supabase.auth.getSession();
+
+      if (error && isConnectionError(error)) {
+        console.warn('Session check skipped (network failure):', error);
+        return true;
+      }
       
       if (error || !session) {
         console.warn('Session check failed:', error);
@@ -54,6 +94,11 @@ export const useSessionSecurity = () => {
         // Attempt to refresh session
         const { error: refreshError } = await supabase.auth.refreshSession();
         
+        if (refreshError && isConnectionError(refreshError)) {
+          console.warn('Session refresh skipped (network failure):', refreshError);
+          return true;
+        }
+
         if (refreshError) {
           console.warn('Session refresh failed:', refreshError);
           monitorSuspiciousActivity('session_refresh_failed', {
@@ -74,6 +119,10 @@ export const useSessionSecurity = () => {
       
       return true;
     } catch (error) {
+      if (isDeviceOffline() || isConnectionError(error)) {
+        console.warn('Session health check skipped (network failure):', error);
+        return true;
+      }
       console.error('Session health check failed:', error);
       monitorSuspiciousActivity('session_health_check_error', {
         error: error instanceof Error ? error.message : 'Unknown error'
@@ -81,27 +130,11 @@ export const useSessionSecurity = () => {
       await signOut({ automatic: true });
       return false;
     }
-  }, [signOut, monitorSuspiciousActivity]);
-
-  const handleInactivityTimeout = useCallback(async () => {
-    monitorSuspiciousActivity('session_timeout', {
-      reason: 'inactivity',
-      duration: SESSION_TIMEOUT,
-      forced_logout: true
-    }, 3);
-    
-    // Enhanced session invalidation logging
-    try {
-      console.warn('[Security] Forced logout due to inactivity');
-    } catch (error) {
-      console.warn('Failed to log session activity:', error);
-    }
-    
-    await signOut({ automatic: true });
-  }, [signOut, monitorSuspiciousActivity]);
+  }, [signOut, monitorSuspiciousActivity, handleInactivityTimeout]);
 
   const resetInactivityTimer = useCallback(() => {
     // Clear existing timer
+    lastActivityAt = Date.now();
     if (typeof window !== 'undefined') {
       clearTimeout(window.sessionTimeoutId);
       

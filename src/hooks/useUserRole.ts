@@ -2,6 +2,7 @@ import { useQuery } from '@tanstack/react-query';
 import { supabase } from '@/integrations/supabase/client';
 import { useAuth } from '@/hooks/useAuth';
 import { isRacEquivalentRole } from '@/lib/roles';
+import { isDeviceOffline, isNetworkFailure } from '@/lib/offlineProfile';
 
 export const useUserRole = () => {
   const { user } = useAuth();
@@ -21,6 +22,11 @@ export const useUserRole = () => {
         .from('user_roles')
         .select('role')
         .eq('user_id', user.id);
+
+      if (rolesError && (isDeviceOffline() || isNetworkFailure(rolesError))) {
+        // Falha de rede: não guardar 'none' como resultado válido.
+        throw new Error(rolesError.message || 'Failed to fetch');
+      }
 
       if (rolesError) {
         console.error('❌ useUserRole: Erro ao buscar roles:', rolesError);
@@ -74,6 +80,7 @@ export const useUserRole = () => {
     gcTime: 30 * 60 * 1000, // 30 minutos
     refetchOnWindowFocus: false,
     refetchOnMount: false,
+    ...(isDeviceOffline() ? { networkMode: 'always' as const, retry: false } : {}),
   });
 
   return {
