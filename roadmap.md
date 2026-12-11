@@ -88,3 +88,4 @@
 - [ ] Corrigir apresentação decimal das metas, períodos e resumo compartilhado sem alterar cálculos
 - [ ] Validar filtros e comparar números reais no mesmo escopo; não publicar nem ativar envios
 - [ ] Restante do arquivo enviado — texto recebido termina em “Reutilizar os filtros e regras de acesso já”
+- [ ] Pré-validar compatibilidade de Minha visão, Minha equipe, notificações, compartilhamento e detalhes antes de remover assinaturas antigas
