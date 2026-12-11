@@ -28,7 +28,7 @@
 - Agenda de Férias overview/simultaneous-vacation grouping lives in src/lib/vacationOverview.ts (presentation only, over already RLS-scoped rows) so its date rules stay testable.
 - Training management stays in CRM while CRM and Meu Dia share the same cycle-scoped assignment/progress RPCs; operational-function assignment follows the CRM classifier rather than authorization roles, and unscheduled required courses never enter the overdue activity block.
 - Training privileged logic lives in private.* SECURITY DEFINER functions behind public SECURITY INVOKER wrappers that require an active, approved caller; closed cycles read goals from training_cycle_frozen_goals so later profile changes never rewrite history.
-- Meu Dia team summary aggregates realized followups, actions and returns once per request with member + alias ids; training progress uses alias-id sets so indexes apply.
+- Meu Dia team summary aggregates once per request with member+alias ids so indexes apply.
 
 - Commercial activity goals resolve through private.my_day_activity_goal over the existing configuration table; operational overrides apply to requested functions, while legacy fallbacks preserve other functions' effective goals.
 - Commercial performance uses authorized Meu Dia summaries and alias-aware periods; visits/calls use the CRM task_followups source with distinct task-or-followup IDs, never commercial return status; helpers cap each activity before averaging individuals.
