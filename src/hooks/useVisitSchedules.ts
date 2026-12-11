@@ -36,7 +36,7 @@ export interface VisitScheduleFilters {
   clientSearch?: string;
 }
 
-const COLS =
+export const COLS =
   'id, planned_date, client_code, client_name, client_property, client_phone, client_email, filial, filial_id, seller_id, seller_name, observation, status, realized_task_id, realized_at, reschedule_from_id, created_by, created_at, updated_at';
 
 export const useVisitSchedules = (filters: VisitScheduleFilters = {}) => {

@@ -16,6 +16,7 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/u
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { ClipboardCheck, Wrench, Tractor, Phone, MapPin, CalendarPlus, ArrowLeft } from 'lucide-react';
 import CreateTask from '@/pages/CreateTask';
+import { COLS, type VisitSchedule } from '@/hooks/useVisitSchedules';
 import { RacDrillDialog, type RacDrill } from '@/components/rac/RacDrillDialog';
 import { VisitScheduleForm } from '@/components/crm/VisitScheduleForm';
 import type { Task } from '@/types/task';
@@ -143,7 +144,15 @@ const RacPipelineDemoInner: React.FC = () => {
     queryFn: () => rpc<{ user_id: string; name: string }[]>('get_rac_responsibles', {}) });
   const activityArgs = { p_filial_ids: filters.filialIds.length && filters.filialIds[0] !== 'none' ? filters.filialIds : null,
       p_divisionals: filters.divisionals.length ? filters.divisionals : null, p_origin: filters.origin === 'all' ? null : filters.origin,
-      p_search: filters.search.trim() || null };
+      p_search: filters.search.trim() || null,
+      p_responsible: filters.rac === 'all' ? null : responsibles.find(r => r.name === filters.rac)?.user_id ?? '00000000-0000-0000-0000-000000000000',
+      p_stage: filters.stage === 'all' ? null : filters.stage, p_revisit: filters.revisit === 'all' ? null : filters.revisit };
+  const [openSchedule, setOpenSchedule] = useState<VisitSchedule | null>(null);
+  const openScheduleById = async (id: string) => {
+    const { data, error } = await supabase.from('visit_schedules').select(COLS).eq('id', id).maybeSingle();
+    if (error || !data) { setError(errMsg(error, 'Você não tem acesso a este agendamento.')); return; }
+    setOpenSchedule(data as unknown as VisitSchedule);
+  };
   const [drill, setDrill] = useState<RacDrill | null>(null);
   const { data: activity } = useQuery({ queryKey: ['rac-indicators', params.get('div'), params.get('fil'), params.get('rac'), params.get('origem'), params.get('sit'), params.get('rev'), params.get('q')], staleTime: 5 * 60_000, refetchOnWindowFocus: false,
     queryFn: () => rpc<{ calls: number; visits: number; schedules: number }>('get_rac_indicators', activityArgs) });
@@ -345,7 +354,7 @@ const RacPipelineDemoInner: React.FC = () => {
         {(['pop', 'checklist'] as const).map(origin => <section key={origin} className="space-y-3 border-t pt-4"><h2 className="font-semibold">Origem {origin === 'pop' ? 'POP' : 'Checklist'}</h2><Indicators onDrill={setDrill} opps={filtered.filter(o => o.origin === origin)} biz={biz} /></section>)}
       </TabsContent>
     </Tabs></div>}
-    <RacDrillDialog drill={drill} onClose={() => setDrill(null)} biz={biz} activityArgs={activityArgs} onOpenOpportunity={setDetail}
+    <RacDrillDialog drill={drill} onClose={() => setDrill(null)} biz={biz} activityArgs={activityArgs} onOpenOpportunity={setDetail} onOpenSchedule={openScheduleById}
       divisionalOf={(nome) => scope.find(f => f.filial_nome === nome)?.divisional?.trim() || 'Sem divisional'} />
     {(() => {
       const o = opps.find(o => o.id === detail);
@@ -354,6 +363,7 @@ const RacPipelineDemoInner: React.FC = () => {
         <div className="space-y-3 text-sm"><div>{o.clientCode} — {o.clientName} · {o.filial}</div><LinkedOpportunities opportunities={[o]} /><div>{STAGE[o.stage]} · {o.revisited ? 'Revisitada' : 'Revisita pendente'}</div>{actions(isConcluded(o.stage) ? [] : [o.id])}</div>
       </DialogContent></Dialog>;
     })()}
+    {openSchedule && <VisitScheduleForm open onOpenChange={open => { if (!open) { setOpenSchedule(null); refresh(); } }} initial={openSchedule} />}
     {scheduleIds && (() => {
       const context = racContactContext(opps, scheduleIds);
       return <VisitScheduleForm open onOpenChange={open => !open && setScheduleIds(null)} linked={{ initial: { client_code: context.clientCode, client_name: context.clientName, filial: context.filial,

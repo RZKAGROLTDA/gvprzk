@@ -102,4 +102,6 @@
 - [x] Caso Claudino Signorini (50031) vinculado: Venda realizada
 - [x] Visualização e PDF usam os valores da negociação, sem trocar por zero
 - [x] Indicadores dos três blocos clicáveis; atividades paginadas, uma linha por atividade
+- [x] Correção pontual das 2 atividades (12 oportunidades)
+- [x] Filtros de RAC, situação e revisita também nas atividades; agendamento abre a programação
 - [ ] Validação na tela pelo usuário

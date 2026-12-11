@@ -20,8 +20,8 @@ type ActivityRow = { activity_id: string; activity_date: string | null; filial_n
 
 export const RacDrillDialog: React.FC<{
   drill: RacDrill | null; onClose: () => void; biz: RacBusiness[]; divisionalOf: (filial: string) => string;
-  activityArgs: Record<string, unknown>; onOpenOpportunity: (id: string) => void;
-}> = ({ drill, onClose, biz, divisionalOf, activityArgs, onOpenOpportunity }) => {
+  activityArgs: Record<string, unknown>; onOpenOpportunity: (id: string) => void; onOpenSchedule: (id: string) => void;
+}> = ({ drill, onClose, biz, divisionalOf, activityArgs, onOpenOpportunity, onOpenSchedule }) => {
   const [page, setPage] = React.useState(0);
   const [limit, setLimit] = React.useState(200);
   React.useEffect(() => { setPage(0); setLimit(200); }, [drill]);
@@ -42,10 +42,10 @@ export const RacDrillDialog: React.FC<{
     const rows = activity.data ?? [];
     const total = rows[0]?.total_count ?? 0;
     body = <>
-      <p className="text-xs text-muted-foreground">{activity.isLoading ? 'Carregando…' : `${total} atividade(s)`}{drill.kind !== 'agendamento' ? ' · clique para abrir a atividade original' : ''}</p>
+      <p className="text-xs text-muted-foreground">{activity.isLoading ? 'Carregando…' : `${total} atividade(s)`}{drill.kind === 'agendamento' ? ' · clique para abrir o agendamento' : ' · clique para abrir a atividade original'}</p>
       <Table><TableHeader><TableRow><TableHead>Data</TableHead><TableHead>Divisional / Filial</TableHead><TableHead>Responsável</TableHead><TableHead>Cliente</TableHead><TableHead className="text-right">Oportunidades</TableHead></TableRow></TableHeader>
         <TableBody>{rows.map(r => (
-          <TableRow key={r.activity_id} className={drill.kind !== 'agendamento' ? 'cursor-pointer' : ''} onClick={drill.kind !== 'agendamento' ? () => { onClose(); openTask(r.activity_id); } : undefined}>
+          <TableRow key={r.activity_id} className="cursor-pointer" onClick={() => { onClose(); if (drill.kind === 'agendamento') onOpenSchedule(r.activity_id); else openTask(r.activity_id); }}>
             <TableCell className="whitespace-nowrap">{r.activity_date ? formatDateDisplay(r.activity_date) : '—'}</TableCell>
             <TableCell>{r.filial_nome ? `${divisionalOf(r.filial_nome)} · ${r.filial_nome}` : '—'}</TableCell>
             <TableCell>{r.responsible ?? '—'}</TableCell>
