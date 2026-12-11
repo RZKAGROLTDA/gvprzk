@@ -17,10 +17,12 @@ import {
   myDayMemberFunctionLabel,
   type MyDayTeamSort,
 } from '@/lib/myDayTraining';
-import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
+import { TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
+import { Progress } from '@/components/ui/progress';
+import { ArrowDown, ArrowUp, ArrowUpDown } from 'lucide-react';
 import { MyDayKpiCard, fmtNumber } from './MyDayKpiCard';
 import { CommercialHeadline, CommercialMetric } from './CommercialPerformance';
-import { commercialPerformance, filteredCommercialRows, formatCommercialPercent, teamActivityPeriod, teamCommercialPerformance, type CommercialRow } from '@/lib/myDayPerformance';
+import { commercialPercent, performanceBand, commercialPerformance, filteredCommercialRows, formatCommercialPercent, teamActivityPeriod, teamCommercialPerformance, type CommercialRow } from '@/lib/myDayPerformance';
 
 interface TeamOverviewProps {
   data: MyDayTeamSummary | undefined;
@@ -84,35 +86,13 @@ export const TeamOverview: React.FC<TeamOverviewProps> = ({
         ]} />
       </div>
 
-      <div className="flex flex-wrap items-end justify-between gap-3 border-t pt-3">
-        <div><h2 className="text-sm font-semibold">Desempenho individual</h2><p className="text-xs text-muted-foreground">{rows.length} colaborador(es) nos filtros atuais · clique para ver os registros</p></div>
-        <div className="w-full space-y-1 sm:w-56"><Label className="text-xs text-muted-foreground">Ordenar por</Label><Select value={sort} onValueChange={(value) => onSortChange(value as MyDayTeamSort)}><SelectTrigger><SelectValue /></SelectTrigger><SelectContent>{commercialRows && <><SelectItem value="desempenho_asc">Menor desempenho</SelectItem><SelectItem value="desempenho_desc">Maior desempenho</SelectItem></>}<SelectItem value="pendencias">Mais pendências</SelectItem><SelectItem value="nome">Nome</SelectItem><SelectItem value="filial">Filial</SelectItem><SelectItem value="treinamentos">Situação dos treinamentos</SelectItem></SelectContent></Select></div>
+      <div className="border-t pt-3">
+        <h2 className="text-sm font-semibold">Desempenho individual</h2>
+        <p className="text-xs text-muted-foreground">{rows.length} colaborador(es) nos filtros atuais · clique no título para ordenar e na linha para ver os registros</p>
       </div>
 
       {rows.length === 0 ? <Card><CardContent className="p-6 text-center text-sm text-muted-foreground">Sem dados</CardContent></Card> : (
-        <div className="overflow-x-auto rounded-lg border">
-          <Table>
-            <TableHeader><TableRow>
-              <TableHead>Colaborador</TableHead><TableHead className="text-right whitespace-nowrap">Visitas</TableHead><TableHead className="text-right whitespace-nowrap">Ligações</TableHead>
-              <TableHead className="text-right whitespace-nowrap">Atrasados</TableHead><TableHead className="text-right whitespace-nowrap">Treinamentos</TableHead><TableHead className="text-right whitespace-nowrap">Score</TableHead>
-            </TableRow></TableHeader>
-            <TableBody>{rows.map((row) => {
-              const c = commercialById.get(row.user_id);
-              const perf = c ? commercialPerformance(c) : null;
-              const late = row.retornos_atrasados + row.acoes_atrasadas + row.visitas_atrasadas;
-              return (
-                <TableRow key={row.user_id} className="cursor-pointer" onClick={() => onSelectMember(row)}>
-                  <TableCell><span className="block font-medium">{row.name}</span><span className="text-xs text-muted-foreground">{row.filial_nome ?? '—'} · {myDayMemberFunctionLabel(row)}</span></TableCell>
-                  <TableCell className="text-right whitespace-nowrap">{fmtNumber(c?.visits.realized ?? 0)} / {c?.visits.goal == null ? '—' : fmtNumber(c.visits.goal)}</TableCell>
-                  <TableCell className="text-right whitespace-nowrap">{fmtNumber(c?.calls.realized ?? 0)} / {c?.calls.goal == null ? '—' : fmtNumber(c.calls.goal)}</TableCell>
-                  <TableCell className={`text-right ${late > 0 ? 'font-semibold text-destructive' : ''}`}>{late}</TableCell>
-                  <TableCell className="text-right">{trainingProgressOf(row).pending_count}</TableCell>
-                  <TableCell className="text-right whitespace-nowrap font-semibold">{formatCommercialPercent(perf?.overall ?? null)}</TableCell>
-                </TableRow>
-              );
-            })}</TableBody>
-          </Table>
-        </div>
+        <PerformanceTable rows={rows} commercialById={commercialById} onSelectMember={onSelectMember} />
       )}
 
       <Dialog open={!!drilldown} onOpenChange={(openState) => { if (!openState) setDrilldown(null); }}>
@@ -130,3 +110,80 @@ export const TeamOverview: React.FC<TeamOverviewProps> = ({
   );
 };
 
+
+type SortKey = 'nome' | 'filial' | 'funcao' | 'visitas' | 'ligacoes' | 'atrasados' | 'treinamentos' | 'score';
+const lateOf = (row: MyDayTeamRow) => row.retornos_atrasados + row.acoes_atrasadas + row.visitas_atrasadas;
+const bandClass = (pct: number | null) => pct === null ? '' : ({ low: 'commercial-low', attention: 'commercial-attention', moderate: 'commercial-moderate', high: 'commercial-high' } as const)[performanceBand(pct)];
+
+const ActivityCell: React.FC<{ value?: { realized: number; goal: number | null } }> = ({ value }) => {
+  const realized = value?.realized ?? 0;
+  const goal = value?.goal ?? null;
+  if (goal === null || goal <= 0) return <div className="text-right leading-tight"><span className="font-medium">{fmtNumber(realized)}</span><span className="block text-[10px] text-muted-foreground">Sem meta</span></div>;
+  const pct = commercialPercent({ realized, goal });
+  return <div className={`ml-auto w-20 leading-tight ${bandClass(pct)}`}><div className="text-right"><span className="font-medium">{fmtNumber(realized)}</span><span className="text-muted-foreground">/{fmtNumber(goal)}</span></div><Progress value={pct ?? 0} className="commercial-progress mt-0.5 h-1" aria-label="Atingimento" /></div>;
+};
+
+const PerformanceTable: React.FC<{ rows: MyDayTeamRow[]; commercialById: Map<string, CommercialRow>; onSelectMember: (row: MyDayTeamRow) => void }> = ({ rows, commercialById, onSelectMember }) => {
+  const [sort, setSort] = React.useState<{ key: SortKey; dir: 'asc' | 'desc' }>({ key: 'score', dir: 'asc' });
+  const value = (row: MyDayTeamRow, key: SortKey): string | number | null => {
+    const c = commercialById.get(row.user_id);
+    switch (key) {
+      case 'nome': return row.name;
+      case 'filial': return row.filial_nome ?? '';
+      case 'funcao': return myDayMemberFunctionLabel(row);
+      case 'visitas': return c ? commercialPercent(c.visits) : null;
+      case 'ligacoes': return c ? commercialPercent(c.calls) : null;
+      case 'atrasados': return lateOf(row);
+      case 'treinamentos': return trainingProgressOf(row).pending_count;
+      case 'score': return c ? commercialPerformance(c).overall : null;
+    }
+  };
+  const sorted = [...rows].sort((a, b) => {
+    const av = value(a, sort.key), bv = value(b, sort.key);
+    if (av === null || bv === null) return av === bv ? a.name.localeCompare(b.name, 'pt-BR') : av === null ? 1 : -1;
+    const cmp = typeof av === 'string' ? av.localeCompare(String(bv), 'pt-BR') : av - (bv as number);
+    return (sort.dir === 'asc' ? cmp : -cmp) || a.name.localeCompare(b.name, 'pt-BR');
+  });
+  const Head: React.FC<{ k: SortKey; label: string; right?: boolean; className?: string }> = ({ k, label, right, className = '' }) => {
+    const active = sort.key === k;
+    const Icon = !active ? ArrowUpDown : sort.dir === 'asc' ? ArrowUp : ArrowDown;
+    return <TableHead className={`sticky top-0 z-10 h-9 bg-muted px-2 ${right ? 'text-right' : ''} ${className}`} aria-sort={active ? (sort.dir === 'asc' ? 'ascending' : 'descending') : 'none'}>
+      <button type="button" className={`inline-flex items-center gap-1 whitespace-nowrap text-xs font-semibold ${active ? 'text-foreground' : ''}`} onClick={() => setSort((p) => ({ key: k, dir: p.key === k && p.dir === 'asc' ? 'desc' : 'asc' }))}>
+        {label}<Icon className="h-3 w-3" />
+      </button>
+    </TableHead>;
+  };
+  return (
+    <div className="max-h-[70vh] overflow-auto rounded-lg border">
+      <table className="w-full min-w-[720px] caption-bottom text-sm">
+        <TableHeader><TableRow>
+          <Head k="nome" label="Colaborador" className="left-0 z-20 min-w-[200px]" />
+          <Head k="filial" label="Filial" className="hidden md:table-cell" />
+          <Head k="funcao" label="Função" className="hidden lg:table-cell" />
+          <Head k="visitas" label="Visitas" right />
+          <Head k="ligacoes" label="Ligações" right />
+          <Head k="atrasados" label="Atrasados" right />
+          <Head k="treinamentos" label="Trein." right />
+          <Head k="score" label="Score" right />
+        </TableRow></TableHeader>
+        <TableBody>{sorted.map((row) => {
+          const c = commercialById.get(row.user_id);
+          const score = c ? commercialPerformance(c).overall : null;
+          const late = lateOf(row);
+          return (
+            <TableRow key={row.user_id} className="cursor-pointer" tabIndex={0} onClick={() => onSelectMember(row)} onKeyDown={(e) => { if (e.key === 'Enter') onSelectMember(row); }}>
+              <TableCell className="sticky left-0 bg-background px-2 py-1.5"><span className="block font-semibold leading-tight">{row.name}</span><span className="block text-[11px] leading-tight text-muted-foreground">{row.filial_nome ?? '—'} · {myDayMemberFunctionLabel(row)}</span></TableCell>
+              <TableCell className="hidden px-2 py-1.5 text-xs md:table-cell">{row.filial_nome ?? '—'}</TableCell>
+              <TableCell className="hidden px-2 py-1.5 text-xs lg:table-cell">{myDayMemberFunctionLabel(row)}</TableCell>
+              <TableCell className="px-2 py-1.5"><ActivityCell value={c?.visits} /></TableCell>
+              <TableCell className="px-2 py-1.5"><ActivityCell value={c?.calls} /></TableCell>
+              <TableCell className={`px-2 py-1.5 text-right ${late > 0 ? 'font-semibold text-destructive' : 'text-muted-foreground'}`}>{late}</TableCell>
+              <TableCell className="px-2 py-1.5 text-right text-xs">{trainingProgressOf(row).pending_count}</TableCell>
+              <TableCell className="px-2 py-1.5">{score === null ? <span className="block text-right text-xs text-muted-foreground">Sem meta</span> : <div className={`ml-auto w-16 leading-tight ${bandClass(score)}`}><p className="commercial-value text-right font-bold">{formatCommercialPercent(score)}</p><Progress value={score} className="commercial-progress mt-0.5 h-1" aria-label="Score" /></div>}</TableCell>
+            </TableRow>
+          );
+        })}</TableBody>
+      </table>
+    </div>
+  );
+};
