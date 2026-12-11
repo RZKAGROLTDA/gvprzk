@@ -3,6 +3,8 @@ import { supabase } from '@/integrations/supabase/client';
 import type { User, Session } from '@supabase/supabase-js';
 import { clearAllActiveFiliais } from '@/lib/activeFilial';
 import { clearOfflineProfile, isDeviceOffline } from '@/lib/offlineProfile';
+import { clearLocalStoragePreservingQueue, countPendingOfflineActivities, pendingBlockMessage } from '@/lib/offlinePending';
+import { toast } from '@/hooks/use-toast';
 
 /**
  * Sem internet, o supabase-js não consegue renovar um token vencido e devolve
@@ -31,7 +33,7 @@ interface AuthContextType {
   loading: boolean;
   signIn: (email: string, password: string) => Promise<{ error: any }>;
   signUp: (email: string, password: string, userData?: any) => Promise<{ error: any }>;
-  signOut: () => Promise<void>;
+  signOut: (options?: { automatic?: boolean }) => Promise<void>;
 }
 
 export const AuthContext = createContext<AuthContextType | undefined>(undefined);
@@ -111,11 +113,20 @@ export const useAuthProvider = () => {
     });
   };
 
-  const signOut = async () => {
+  /**
+   * Sair manual é bloqueado enquanto houver atividades offline não sincronizadas.
+   * Saída automática (segurança de sessão) encerra a sessão, mas nunca apaga a fila.
+   */
+  const signOut = async (options?: { automatic?: boolean }) => {
+    const pending = countPendingOfflineActivities();
+    if (pending > 0 && !options?.automatic) {
+      toast({ title: 'Saída bloqueada', description: pendingBlockMessage(pending), variant: 'destructive' });
+      return;
+    }
     try {
       await supabase.auth.signOut();
       clearOfflineProfile();
-      localStorage.clear();
+      clearLocalStoragePreservingQueue();
       // Filial ativa é por usuário: nunca deve sobreviver ao logout.
       clearAllActiveFiliais();
       setTimeout(() => {

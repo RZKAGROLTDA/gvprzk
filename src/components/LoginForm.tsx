@@ -1,4 +1,5 @@
 import React, { useState, useEffect } from 'react';
+import { countPendingOfflineActivities, clearLocalStoragePreservingQueue, pendingBlockMessage } from '@/lib/offlinePending';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -178,8 +179,13 @@ export const LoginForm: React.FC = () => {
 
   // Limpar dados locais se houver erro persistente
   const clearLocalData = () => {
+    const pending = countPendingOfflineActivities();
+    if (pending > 0) {
+      toast({ title: "Limpeza bloqueada", description: pendingBlockMessage(pending), variant: "destructive" });
+      return;
+    }
     try {
-      localStorage.clear();
+      clearLocalStoragePreservingQueue();
       sessionStorage.clear();
       
       // Limpar especificamente os dados do Supabase

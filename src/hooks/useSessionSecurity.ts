@@ -20,7 +20,7 @@ export const useSessionSecurity = () => {
           error: error?.message || 'No session found',
           timestamp: new Date().toISOString()
         }, 3);
-        await signOut();
+        await signOut({ automatic: true });
         return false;
       }
       
@@ -60,7 +60,7 @@ export const useSessionSecurity = () => {
             error: refreshError.message,
             time_to_expiry: timeToExpiry
           }, 3);
-          await signOut();
+          await signOut({ automatic: true });
           return false;
         }
         
@@ -78,7 +78,7 @@ export const useSessionSecurity = () => {
       monitorSuspiciousActivity('session_health_check_error', {
         error: error instanceof Error ? error.message : 'Unknown error'
       }, 3);
-      await signOut();
+      await signOut({ automatic: true });
       return false;
     }
   }, [signOut, monitorSuspiciousActivity]);
@@ -97,7 +97,7 @@ export const useSessionSecurity = () => {
       console.warn('Failed to log session activity:', error);
     }
     
-    await signOut();
+    await signOut({ automatic: true });
   }, [signOut, monitorSuspiciousActivity]);
 
   const resetInactivityTimer = useCallback(() => {
