@@ -39,7 +39,6 @@
 
 - Notification history visibility and marking revalidate current roles and branch membership through the same private predicate; rollback-only database tests catch only their exclusive SQLSTATE plus exact message so unexpected failures propagate.
 - Pending activities open the existing TaskEditModal only through useTaskEditor (src/components/tasks/TaskEditorProvider.tsx); it opens as a dialog over the origin screen (filters/scroll preserved), relies on RLS for edit permission, and on save/close invalidates task-related queries via src/lib/taskEditorRefresh.ts so CRM, Meu Dia and notifications counters refresh.
-- RAC uses live RPCs; queued IDs link before removal; transfers use rac_transfer with scoped origin and history.
-- RAC filters: scope only via get_rac_filial_scope; state in URL; never widen scope.
+- RAC uses live RPCs; queued IDs link before removal; transfers use rac_transfer; filters scope only via get_rac_filial_scope, state in URL, never widen.
 - Meu Dia scopes team and detail RPCs by selected and authorized branches; sharing reuses that selection.
-- Task edit form and activity PDF read the commercial negotiation and its items only through get_task_opportunity_snapshot (visible to whoever can see the task), so RAC/CPA/CSA see the same values as the opportunities panel without widening table access.
+- Task edit/PDF read negotiation values via get_task_opportunity_snapshot so anyone who sees the task sees them, without widening table access.
