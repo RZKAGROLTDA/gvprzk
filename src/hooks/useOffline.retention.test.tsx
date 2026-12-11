@@ -56,3 +56,23 @@ describe('Fila offline nunca descarta atividades comuns', () => {
     reloaded.unmount();
   });
 });
+
+describe('Lixeira do indicador offline', () => {
+  it('não apaga pendências ou falhas', async () => {
+    mocks.insert.mockRejectedValue(new Error('rede'));
+    const hook = renderHook(() => useOffline(), { wrapper });
+    await waitFor(() => expect(stored().syncQueue[0].attempts).toBe(1));
+    act(() => { hook.result.current.clearOfflineData(); });
+    expect(stored().syncQueue).toHaveLength(1);
+    expect(stored().tasks).toHaveLength(1);
+    hook.unmount();
+  });
+
+  it('limpa quando não há pendências', async () => {
+    localStorage.setItem(key, JSON.stringify({ tasks: [], syncQueue: [] }));
+    const hook = renderHook(() => useOffline(), { wrapper });
+    act(() => { hook.result.current.clearOfflineData(); });
+    expect(localStorage.getItem(key)).toBeNull();
+    hook.unmount();
+  });
+});

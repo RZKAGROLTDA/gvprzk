@@ -437,8 +437,18 @@ export const useOffline = () => {
   // Limpar dados offline
   const clearOfflineData = () => {
     try {
+      const current = loadOfflineData();
+      if (current.syncQueue.length > 0) {
+        toast({
+          title: "Limpeza bloqueada",
+          description: "Existem atividades aguardando sincronização. Sincronize essas atividades antes de limpar os dados locais.",
+          variant: "destructive",
+        });
+        return false;
+      }
       localStorage.removeItem(STORAGE_KEY);
       setPendingSync(0);
+      setFailedSync(0);
       toast({
         title: "✅ Dados Limpos",
         description: "Cache offline removido com sucesso",
