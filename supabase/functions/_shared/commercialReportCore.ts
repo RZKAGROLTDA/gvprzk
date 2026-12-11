@@ -4,7 +4,7 @@
  * para que tela, PDF, WhatsApp, notificações e e-mails nunca divirjam.
  * Arquivo puro: sem imports.
  */
-export type CommercialPeriod = 'current_week' | 'previous_week' | 'current_month';
+export type CommercialPeriod = 'today' | 'yesterday' | 'current_week' | 'previous_week' | 'current_month' | 'previous_month' | 'last_30_days' | 'custom';
 export interface CommercialActivity { realized: number; goal: number | null }
 export interface CommercialRow {
   user_id: string;
@@ -48,7 +48,8 @@ export const formatCommercialPercent = (percent: number | null): string =>
   percent === null ? 'Não se aplica' : `${percent.toLocaleString('pt-BR', { maximumFractionDigits: 1 })}%`;
 
 export const COMMERCIAL_PERIOD_LABELS: Record<CommercialPeriod, string> = {
-  current_week: 'Semana atual', previous_week: 'Semana anterior', current_month: 'Mês atual',
+  today: 'Hoje', yesterday: 'Ontem', current_week: 'Semana atual', previous_week: 'Semana anterior',
+  current_month: 'Mês atual', previous_month: 'Mês anterior', last_30_days: 'Últimos 30 dias', custom: 'Personalizado',
 };
 
 /* ---------- Linhas da equipe (subconjunto usado aqui) ---------- */

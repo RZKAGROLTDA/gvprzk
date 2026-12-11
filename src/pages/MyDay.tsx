@@ -10,7 +10,8 @@ import { useIsMobile } from '@/hooks/use-mobile';
 import { useMyDaySummary, useMyDayTeamSummary } from '@/hooks/useMyDay';
 import { useUserRole } from '@/hooks/useUserRole';
 import { useFiliaisList } from '@/hooks/useVacations';
-import { ExecutionCards } from '@/components/myday/ExecutionCards';
+import { MyDayKpiCard } from '@/components/myday/MyDayKpiCard';
+import { MapPin, PhoneCall, RotateCcw } from 'lucide-react';
 import { PendingBlock } from '@/components/myday/PendingBlock';
 import { SeeAllDialog } from '@/components/myday/SeeAllDialog';
 import { TeamFilters } from '@/components/myday/TeamFilters';
@@ -30,7 +31,7 @@ import {
 } from '@/lib/myDay';
 import { parseLocalDate } from '@/lib/utils';
 import { useActiveFilialFilter } from '@/hooks/useActiveFilialFilter';
-import { CommercialHeadline, CommercialPeriodFilter } from '@/components/myday/CommercialPerformance';
+import { CommercialHeadline, CommercialPeriodFilter, type PeriodRange } from '@/components/myday/CommercialPerformance';
 import { commercialPerformance, type CommercialPeriod } from '@/lib/myDayPerformance';
 import { MyDayShareMe, MyDayShareTeam } from '@/components/myday/MyDayShare';
 
@@ -40,7 +41,7 @@ const MyDay: React.FC = () => {
   const navigate = useNavigate();
   const isMobile = useIsMobile();
   const [period, setPeriod] = React.useState<CommercialPeriod>('current_week');
-  const { data, isLoading, isFetching, isError, refetch } = useMyDaySummary(period);
+  const [range, setRange] = React.useState<PeriodRange | null>(null);
   const { rawRoles, isLoading: rolesLoading } = useUserRole();
 
   const roles = (rawRoles ?? []) as string[];
@@ -57,17 +58,25 @@ const MyDay: React.FC = () => {
     search: '',
   });
 
-  const { allowedFiliais, isGlobal, isScopeReady } = useActiveFilialFilter();
+  const { allowedFiliais, isGlobal, isScopeReady, filialId: headerFilialId, isLoading: scopeLoading } = useActiveFilialFilter();
+  // A Filial Ativa do cabeçalho alimenta o filtro de filiais do Meu Dia (nunca amplia o escopo).
+  React.useEffect(() => {
+    if (scopeLoading) return;
+    setViewFilters((prev) => ({ ...prev, divisionals: null, filialIds: headerFilialId ? [headerFilialId] : null, userId: null }));
+  }, [headerFilialId, scopeLoading]);
   const { data: filiais = [] } = useFiliaisList();
   const filialOptions = isGlobal
     ? (filiais as { id: string; nome: string }[])
     : allowedFiliais.map((f) => ({ id: f.id, nome: f.nome }));
   const selectedFilialIds = myDaySelectedFiliais(filialOptions, viewFilters);
+  const narrowed = viewFilters.divisionals !== null || viewFilters.filialIds !== null;
+  const { data, isLoading, isFetching, isError, refetch } = useMyDaySummary(period, range, narrowed ? selectedFilialIds : null, !scopeLoading);
   const team = useMyDayTeamSummary(
     { filialId: null, role: null, userId: null },
     showTeam && tab === 'team' && isScopeReady,
     period,
     selectedFilialIds,
+    range,
   );
 
   const filteredTeamRows = React.useMemo(
@@ -149,11 +158,23 @@ const MyDay: React.FC = () => {
             <h2 className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">
               Minha execução
             </h2>
-            <div className="grid grid-cols-1 gap-3 xl:grid-cols-3">
-              <div className="xl:col-span-2">
-                <ExecutionCards visitas={data.goals?.visitas} ligacoes={data.goals?.ligacoes} commercial={data.commercial_rows?.[0]} visitasAtrasadas={data.visit_schedules.overdue_count} />
-              </div>
-              <TrainingCard onClick={() => setTrainingOpen(true)} />
+            <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
+              {(() => {
+                const c = data.commercial_rows?.[0];
+                const left = (a?: { realized: number; goal: number | null }) => a?.goal == null ? '—' : Math.max(Math.ceil(a.goal - a.realized), 0);
+                return <>
+                  <MyDayKpiCard title="Visitas" icon={MapPin} realized={c?.visits.realized ?? 0} goal={c?.visits.goal ?? null} onClick={() => handleSeeAll('visit_schedules', 'overdue')} lines={[
+                    { label: 'Hoje', value: Number(data.goals?.visitas?.realizado_hoje ?? 0) }, { label: 'Faltam', value: left(c?.visits) }, { label: 'Atrasadas', value: data.visit_schedules.overdue_count, alert: true },
+                  ]} />
+                  <MyDayKpiCard title="Ligações" icon={PhoneCall} realized={c?.calls.realized ?? 0} goal={c?.calls.goal ?? null} onClick={() => handleSeeAll('open_tasks', 'today')} lines={[
+                    { label: 'Hoje', value: Number(data.goals?.ligacoes?.realizado_hoje ?? 0) }, { label: 'Faltam', value: left(c?.calls) }, { label: 'Meta de hoje', value: data.goals?.ligacoes?.meta_hoje ?? '—' },
+                  ]} />
+                  <MyDayKpiCard title="Retornos e Ações" icon={RotateCcw} realized={data.returns.overdue_count + data.open_tasks.overdue_count} goal={null} goalLabel="" onClick={() => handleSeeAll('returns', 'overdue')} lines={[
+                    { label: 'Hoje', value: data.returns.today_count + data.open_tasks.today_count }, { label: 'Retornos atrasados', value: data.returns.overdue_count, alert: true }, { label: 'Ações atrasadas', value: data.open_tasks.overdue_count, alert: true },
+                  ]} />
+                  <TrainingCard onClick={() => setTrainingOpen(true)} />
+                </>;
+              })()}
             </div>
           </section>
 
@@ -215,7 +236,10 @@ const MyDay: React.FC = () => {
         </Button>
       </div>
 
-      {(tab === 'team' ? team.data?.commercial_periods : data?.commercial_periods) && <CommercialPeriodFilter period={period} onChange={setPeriod} window={tab === 'team' ? team.data?.commercial_window : data?.commercial_window} />}
+      <CommercialPeriodFilter period={period} onChange={setPeriod} range={range} onRangeChange={setRange} today={data?.user?.today} window={tab === 'team' ? team.data?.commercial_window : data?.commercial_window} />
+      {showTeam && !rolesLoading && filialOptions.length > 0 && (
+        <TeamFilters filiais={filialOptions} filters={viewFilters} onChange={setViewFilters} rows={team.data?.rows ?? []} />
+      )}
 
       {showTeam && !rolesLoading ? (
         <Tabs value={tab} onValueChange={(v) => setTab(v as 'me' | 'team')} className="space-y-4">
@@ -233,12 +257,6 @@ const MyDay: React.FC = () => {
           </TabsContent>
 
           <TabsContent value="team" className="space-y-4">
-            <TeamFilters
-              filiais={filialOptions}
-              filters={viewFilters}
-              onChange={setViewFilters}
-              rows={team.data?.rows ?? []}
-            />
             {team.data && <div className="flex justify-end"><MyDayShareTeam rows={filteredTeamRows} allRows={team.data.rows ?? []} commercialRows={team.data.commercial_rows} window={team.data.commercial_window} period={period} filters={viewFilters} filiais={filialOptions} selectedFilialIds={selectedFilialIds} /></div>}
             <TeamOverview
               data={team.data}

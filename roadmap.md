@@ -90,3 +90,9 @@
 - [x] Preservar e executar chamadas antigas de Minha visão, Minha equipe, notificações e detalhes; parâmetros novos são opcionais
 - [ ] Certificar realização física versus tarefa pendente — bloqueado: o CRM não guarda um indicador independente de realização para todos os acompanhamentos
 - [ ] Conferência visual com login real — sessão indisponível no Supabase externo
+
+## Meu Dia — integração visual (11/12/2026)
+- [x] Filial do cabeçalho e filtros combinados aplicados em Minha visão e Minha equipe
+- [x] Períodos: Hoje, Ontem, semanas, meses, Últimos 30 dias e Personalizado validado
+- [x] Quatro cards compactos, score da equipe e tabela de desempenho individual clicável
+- [ ] Conferência visual com login real pelo usuário
