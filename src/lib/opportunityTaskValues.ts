@@ -7,10 +7,28 @@ import { supabase } from '@/integrations/supabase/client';
  */
 export interface OpportunityValues { status: string | null; valor_total_oportunidade: number | null; valor_venda_fechada: number | null }
 
+export interface TaskNegotiation extends OpportunityValues { id: string; task_id: string; filial: string | null; cliente_nome: string | null; items: any[] }
+
+/** Todas as negociações da atividade (com produtos), na ordem de criação; [] quando não há ou sem acesso. */
+export async function fetchTaskNegotiations(taskId: string): Promise<TaskNegotiation[]> {
+  const { data, error } = await supabase.rpc('get_task_opportunity_snapshot' as never, { p_task_id: taskId } as never);
+  if (error) throw error;
+  return ((data as { opportunities?: TaskNegotiation[] } | null)?.opportunities ?? []);
+}
+
+/** Consolida várias negociações sem duplicar: soma os valores individuais; status único se todas iguais. */
+export function summarizeNegotiations(list: TaskNegotiation[]): OpportunityValues | null {
+  if (!list.length) return null;
+  if (list.length === 1) return list[0];
+  const statuses = [...new Set(list.map(n => n.status).filter(Boolean))];
+  const total = list.reduce((s, n) => s + Number(n.valor_total_oportunidade ?? 0), 0);
+  const sold = list.reduce((s, n) => s + Number(n.valor_venda_fechada ?? 0), 0);
+  const status = statuses.length === 1 ? statuses[0] : sold > 0 ? (sold >= total ? 'Venda Total' : 'Venda Parcial') : (statuses[0] ?? null);
+  return { status, valor_total_oportunidade: total, valor_venda_fechada: sold };
+}
+
 export async function fetchOpportunityValues(taskId: string): Promise<OpportunityValues | null> {
-  const { data } = await supabase.rpc('get_task_opportunity_snapshot' as never, { p_task_id: taskId } as never);
-  const opp = (data as { opportunity?: OpportunityValues } | null)?.opportunity ?? null;
-  return opp;
+  return summarizeNegotiations(await fetchTaskNegotiations(taskId));
 }
 
 const STATUS: Record<string, { salesType: string; salesConfirmed: boolean | null; isProspect: boolean }> = {

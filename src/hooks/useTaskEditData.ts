@@ -1,3 +1,4 @@
+import { fetchTaskNegotiations } from '@/lib/opportunityTaskValues';
 import { currentActiveFilialId } from '@/lib/activeFilial';
 import { useState, useEffect } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
@@ -229,11 +230,12 @@ export const useTaskEditData = (taskId: string | null) => {
       // OTIMIZAÇÃO Disk IO: Selecionar apenas campos necessários
       // Negociação e itens via RPC: quem enxerga a atividade enxerga seus valores comerciais
       // (a leitura direta da tabela ocultava os valores para RAC/CPA/CSA da mesma filial).
-      const { data: snap, error: opportunityError } = await supabase.rpc('get_task_opportunity_snapshot' as never, { p_task_id: taskId } as never);
-      if (opportunityError) throw opportunityError;
-      const snapshot = (snap ?? null) as { opportunity: any; items: any[] } | null;
-      const opportunityData = snapshot?.opportunity ?? null;
-      let itemsData: any[] = opportunityData?.id ? (snapshot?.items ?? []) : [];
+      // Todas as negociações da atividade, com seus produtos. A edição trabalha na primeira
+      // (compatível com o salvamento atual); as demais ficam preservadas em `opportunities`.
+      const negotiations = await fetchTaskNegotiations(taskId);
+      const { items: firstItems = [], ...firstOpp } = negotiations[0] ?? ({} as any);
+      const opportunityData = negotiations.length ? (firstOpp as any) : null;
+      let itemsData: any[] = opportunityData ? [...firstItems] : [];
 
       // Fallback: quando não há opportunity_items, construir a partir de products
       if (itemsData.length === 0) {
@@ -291,6 +293,7 @@ export const useTaskEditData = (taskId: string | null) => {
         documents: media.documents,
         technical_visit_data: media.technicalVisitData,
         opportunity: opportunityData,
+        opportunities: negotiations,
         items: itemsData || [],
         originalProducts: originalProducts || []
       };

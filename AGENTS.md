@@ -41,4 +41,4 @@
 - Pending activities open the existing TaskEditModal only through useTaskEditor (src/components/tasks/TaskEditorProvider.tsx); it opens as a dialog over the origin screen (filters/scroll preserved), relies on RLS for edit permission, and on save/close invalidates task-related queries via src/lib/taskEditorRefresh.ts so CRM, Meu Dia and notifications counters refresh.
 - RAC uses live RPCs; queued IDs link before removal; transfers use rac_transfer; filters scope only via get_rac_filial_scope, state in URL, never widen.
 - Meu Dia scopes team and detail RPCs by selected and authorized branches; sharing reuses that selection.
-- Task edit/PDF read negotiation values via get_task_opportunity_snapshot so anyone who sees the task sees them, without widening table access.
+- Task edit/view/PDF read all negotiations via get_task_opportunity_snapshot (private part repeats the tasks read policy); edit works on the first, view/PDF sum them.

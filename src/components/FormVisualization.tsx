@@ -1,3 +1,4 @@
+import { summarizeNegotiations, type TaskNegotiation } from '@/lib/opportunityTaskValues';
 
 import React, { useEffect, useState } from 'react';
 import { format } from 'date-fns';
@@ -99,7 +100,12 @@ export const FormVisualization: React.FC<FormVisualizationProps> = ({
     if (fullTaskSnapshot) return; // já congelou — não atualizar mais
 
     // Mapear checklist
-    const checklist: ProductType[] = (taskEditData.items || []).map((item) => ({
+    // Visualização: todas as negociações da atividade, cada uma com seus produtos (sem duplicar).
+    const negotiations = ((taskEditData as any).opportunities ?? []) as TaskNegotiation[];
+    const summary = negotiations.length ? summarizeNegotiations(negotiations) : taskEditData.opportunity;
+    const negotiationItems = negotiations.flatMap(n => n.items ?? []);
+    const allItems: any[] = negotiationItems.length ? negotiationItems : (taskEditData.items || []);
+    const checklist: ProductType[] = (allItems).map((item) => ({
       id: item.id,
       name: item.produto,
       category: (item.sku || 'other') as ProductType['category'],
@@ -116,8 +122,8 @@ export const FormVisualization: React.FC<FormVisualizationProps> = ({
     //             (3) sales_value da task → fallback apenas quando não há itens.
     // Nota: NÃO usar task.sales_value como segunda prioridade pois pode conter
     // valor parcial salvo em edições anteriores e contaminar o total.
-    const fromOpportunity = taskEditData.opportunity?.valor_total_oportunidade;
-    const fromItems = (taskEditData.items || []).reduce((sum, i) => {
+    const fromOpportunity = summary?.valor_total_oportunidade;
+    const fromItems = allItems.reduce((sum, i) => {
       return sum + (i.preco_unit || 0) * (i.qtd_ofertada || 0);
     }, 0);
 
@@ -139,7 +145,7 @@ export const FormVisualization: React.FC<FormVisualizationProps> = ({
 
     let calculatedStatus: 'prospect' | 'ganho' | 'perdido' | 'parcial' = 'prospect';
 
-    const opportunityStatus = taskEditData.opportunity?.status;
+    const opportunityStatus = summary?.status;
     if (opportunityStatus) {
       switch (opportunityStatus) {
         case 'Prospect':

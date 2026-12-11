@@ -16,3 +16,17 @@ describe('valores da negociação', () => {
     expect(applyOpportunityValues<any>({}, { status: 'Venda Perdida', valor_total_oportunidade: 800, valor_venda_fechada: 0 }).salesConfirmed).toBe(false);
   });
 });
+
+import { summarizeNegotiations as sumNeg, applyOpportunityValues as applyOV } from './opportunityTaskValues';
+describe('summarizeNegotiations', () => {
+  const n = (status: string, total: number, sold: number) => ({ id: status + total, task_id: 't', filial: null, cliente_nome: null, items: [], status, valor_total_oportunidade: total, valor_venda_fechada: sold });
+  it('uma negociação Venda Total de 1.496,92 preenche o valor da atividade zerada', () => {
+    const t = applyOV({ salesValue: 0 } as any, sumNeg([n('Venda Total', 1496.92, 1496.92)]));
+    expect(t.salesValue).toBe(1496.92); expect(t.salesType).toBe('ganho');
+  });
+  it('sem negociação mantém a atividade', () => { expect(sumNeg([])).toBeNull(); });
+  it('várias negociações somam valores individuais sem duplicar', () => {
+    const s = sumNeg([n('Venda Total', 100, 100), n('Prospect', 50, 0)])!;
+    expect(s.valor_total_oportunidade).toBe(150); expect(s.valor_venda_fechada).toBe(100); expect(s.status).toBe('Venda Parcial');
+  });
+});
