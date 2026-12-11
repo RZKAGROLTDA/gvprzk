@@ -57,6 +57,7 @@ interface StandardTaskFormProps {
     propertyHectares: number;
     // Valor de fallback para casos sem items
     fallbackTotalValue?: number;
+    partialSalesValue?: number;
   };
   filiais?: { id: string; nome: string }[];
   onFormDataChange: (data: any) => void;
@@ -98,13 +99,15 @@ export const StandardTaskForm: React.FC<StandardTaskFormProps> = ({
   }, [formData.products, formData.fallbackTotalValue]);
 
   const valorVendaParcial = useMemo(() => {
+    // Sem produtos cadastrados: preservar o valor parcial já salvo na negociação.
+    if (formData.products.length === 0) return Number(formData.partialSalesValue) || 0;
     return formData.products
       .filter(item => item.incluir_na_venda_parcial)
       .reduce((sum, item) => {
         // CORRETO: usar sempre qtd_vendida para calcular valor da venda parcial
         return sum + (item.qtd_vendida * item.preco_unit);
       }, 0);
-  }, [formData.products]);
+  }, [formData.products, formData.partialSalesValue]);
 
   const valorVenda = useMemo(() => {
     switch (formData.status) {

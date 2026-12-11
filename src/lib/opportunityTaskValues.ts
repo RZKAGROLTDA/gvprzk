@@ -9,7 +9,7 @@ export interface OpportunityValues { status: string | null; valor_total_oportuni
 
 export async function fetchOpportunityValues(taskId: string): Promise<OpportunityValues | null> {
   const { data } = await supabase.from('opportunities')
-    .select('status, valor_total_oportunidade, valor_venda_fechada').eq('task_id', taskId).limit(1).maybeSingle();
+    .select('status, valor_total_oportunidade, valor_venda_fechada').eq('task_id', taskId).order('created_at', { ascending: true }).limit(1).maybeSingle();
   return (data as OpportunityValues | null) ?? null;
 }
 

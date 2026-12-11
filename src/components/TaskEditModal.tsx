@@ -203,12 +203,13 @@ export const TaskEditModal: React.FC<TaskEditModalProps> = ({
       familyProduct: taskData.familyProduct || '',
       equipmentQuantity: taskData.equipmentQuantity || 0,
       propertyHectares: taskData.propertyHectares || 0,
-      fallbackTotalValue: taskData.sales_value || 0,
+      fallbackTotalValue: taskData.opportunity?.valor_total_oportunidade || taskData.sales_value || 0,
       // salesValue deve refletir o TOTAL da oportunidade (todos os produtos ofertados),
       // NUNCA o valor da venda fechada/parcial.
       salesValue: taskData.opportunity?.valor_total_oportunidade || taskData.sales_value || 0,
       prospectValue: taskData.opportunity?.valor_total_oportunidade || taskData.sales_value || 0,
-      partialSalesValue: taskData.partial_sales_value || 0
+      partialSalesValue: taskData.partial_sales_value
+        || (taskData.opportunity?.status === 'Venda Parcial' ? taskData.opportunity?.valor_venda_fechada || 0 : 0)
     };
     
     console.log('🔧 TaskEditModal: Atualizando formData:', newFormData);

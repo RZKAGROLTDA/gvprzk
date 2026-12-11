@@ -231,6 +231,8 @@ export const useTaskEditData = (taskId: string | null) => {
         .from('opportunities')
         .select('id, task_id, status, valor_total_oportunidade, valor_venda_fechada, filial, cliente_nome')
         .eq('task_id', taskId)
+        .order('created_at', { ascending: true })
+        .limit(1)
         .maybeSingle();
 
       if (opportunityError) throw opportunityError;
