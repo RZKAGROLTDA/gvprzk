@@ -20,6 +20,8 @@ export const useOffline = () => {
   const [isOnline, setIsOnline] = useState(navigator.onLine);
   const [isSyncing, setIsSyncing] = useState(false);
   const [pendingSync, setPendingSync] = useState(0);
+  const [failedSync, setFailedSync] = useState(0);
+  const countFailed = (q: any[]) => q.filter(i => i?.syncError || (i?.attempts || 0) >= 3).length;
   
   // Debounce e cache para evitar toasts duplicados
   const lastToastTime = useRef<Record<string, number>>({});
@@ -376,12 +378,14 @@ export const useOffline = () => {
           
           item.attempts = (item.attempts || 0) + 1;
           
-          // Remover após 3 tentativas falhadas
-          if (item.attempts >= 3 && !item.data?.racOpportunityIds?.length) {
-            data.syncQueue = data.syncQueue.filter(queueItem => queueItem.id !== item.id);
-            toast({
-              title: "Erro na Sincronização",
-              description: `Item ${item.data?.name || 'desconhecido'} falhou após 3 tentativas`,
+          item.lastError = error instanceof Error ? error.message : String((error as any)?.message ?? error);
+          // Nunca descartar: após 3 falhas marcar como erro, mantendo todos os dados no dispositivo.
+          if (item.attempts >= 3) {
+            const firstMark = !item.syncError;
+            item.syncError = true;
+            if (firstMark) toast({
+              title: "Sincronização com erro",
+              description: `${item.data?.name || 'Atividade'} continua salva no dispositivo. Use "Tentar novamente".`,
               variant: "destructive",
             });
           }
@@ -397,6 +401,7 @@ export const useOffline = () => {
       data.tasks = latest.tasks.filter(task => !finishedTaskIds.has(task.id));
       saveOfflineData(data);
       setPendingSync(data.syncQueue.length);
+      setFailedSync(countFailed(data.syncQueue));
 
       if (successCount > 0) {
         ['rac-portfolio', 'rac-indicators', 'tasks', 'my-day', 'visit-schedules'].forEach(key => {
@@ -452,6 +457,7 @@ export const useOffline = () => {
   useEffect(() => {
     const data = loadOfflineData();
     setPendingSync(data.syncQueue.length);
+    setFailedSync(countFailed(data.syncQueue));
     
     // Sincronizar automaticamente se estiver online e houver pendências
     if (isOnline && data.syncQueue.length > 0) {
@@ -463,6 +469,7 @@ export const useOffline = () => {
     isOnline,
     isSyncing,
     pendingSync,
+    failedSync,
     saveTaskOffline,
     getOfflineTasks,
     syncData,

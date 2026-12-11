@@ -13,6 +13,7 @@ export const OfflineIndicator: React.FC = () => {
     isOnline,
     isSyncing,
     pendingSync,
+    failedSync,
     syncData,
     clearOfflineData,
     loadOfflineData
@@ -69,6 +70,17 @@ export const OfflineIndicator: React.FC = () => {
             <Trash2 className="h-3 w-3" />
           </Button>
         </div>
+
+        {failedSync > 0 && (
+          <div className="flex items-center justify-between gap-2 p-2 bg-destructive/10 border border-destructive/20 rounded-md">
+            <span className="text-xs text-destructive">
+              {failedSync} {failedSync === 1 ? 'atividade com falha' : 'atividades com falha'} de sincronização (salvas no dispositivo)
+            </span>
+            <Button onClick={syncData} disabled={!isOnline || isSyncing} size="sm" variant="outline" className="h-7 text-xs shrink-0">
+              Tentar novamente
+            </Button>
+          </div>
+        )}
 
         {/* Indicador de Sincronização */}
         {isSyncing && (
