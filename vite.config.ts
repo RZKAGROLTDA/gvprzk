@@ -85,7 +85,7 @@ export default defineConfig(({ mode }) => {
                   // SPA: toda rota usa o mesmo index.html. Sem internet e sem cópia
                   // desta rota, responde com o app-shell já guardado (evita "no-response").
                   handlerDidError: async () => {
-                    const cache = await caches.open('app-pages');
+                    const cache = await (globalThis as any).caches.open('app-pages');
                     const shell = (await cache.match('/', { ignoreSearch: true }))
                       || (await cache.match('/index.html', { ignoreSearch: true }));
                     if (shell) return shell;
