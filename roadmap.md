@@ -96,3 +96,10 @@
 - [x] Períodos: Hoje, Ontem, semanas, meses, Últimos 30 dias e Personalizado validado
 - [x] Quatro cards compactos, score da equipe e tabela de desempenho individual clicável
 - [ ] Conferência visual com login real pelo usuário
+
+## RAC — resultados comerciais e indicadores clicáveis (11/12/2026)
+- [x] Vínculo da negociação salva depois da atividade (mesmo cliente, mesma atividade, sem duplicar valor; várias negociações vão para a lista de falhas)
+- [x] Caso Claudino Signorini (50031) vinculado: Venda realizada
+- [x] Visualização e PDF usam os valores da negociação, sem trocar por zero
+- [x] Indicadores dos três blocos clicáveis; atividades paginadas, uma linha por atividade
+- [ ] Validação na tela pelo usuário

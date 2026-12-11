@@ -5570,6 +5570,31 @@ export type Database = {
           total_value: number
         }[]
       }
+      get_rac_activity_list: {
+        Args: {
+          p_divisionals?: string[]
+          p_filial_ids?: string[]
+          p_kind: string
+          p_limit?: number
+          p_offset?: number
+          p_origin?: string
+          p_responsible?: string
+          p_revisit?: string
+          p_search?: string
+          p_stage?: string
+        }
+        Returns: {
+          activity_date: string
+          activity_id: string
+          client_code: string
+          client_name: string
+          filial_nome: string
+          kind: string
+          opportunities: number
+          responsible: string
+          total_count: number
+        }[]
+      }
       get_rac_client_businesses: {
         Args: { p_rac_id: string }
         Returns: {

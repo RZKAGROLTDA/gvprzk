@@ -10,9 +10,9 @@ describe('valores da negociação', () => {
     expect(applyOpportunityValues({ salesValue: 500 }, { status: 'Prospect', valor_total_oportunidade: 0, valor_venda_fechada: 0 }).salesValue).toBe(500);
   });
   it('Venda Parcial usa o vendido da negociação', () => {
-    expect(applyOpportunityValues({ salesValue: 0 }, { status: 'Venda Parcial', valor_total_oportunidade: 1000, valor_venda_fechada: 400 }).partialSalesValue).toBe(400);
+    expect(applyOpportunityValues<any>({ salesValue: 0 }, { status: 'Venda Parcial', valor_total_oportunidade: 1000, valor_venda_fechada: 400 }).partialSalesValue).toBe(400);
   });
   it('Venda Perdida não confirma venda', () => {
-    expect(applyOpportunityValues({}, { status: 'Venda Perdida', valor_total_oportunidade: 800, valor_venda_fechada: 0 }).salesConfirmed).toBe(false);
+    expect(applyOpportunityValues<any>({}, { status: 'Venda Perdida', valor_total_oportunidade: 800, valor_venda_fechada: 0 }).salesConfirmed).toBe(false);
   });
 });

@@ -16,6 +16,7 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/u
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { ClipboardCheck, Wrench, Tractor, Phone, MapPin, CalendarPlus, ArrowLeft } from 'lucide-react';
 import CreateTask from '@/pages/CreateTask';
+import { RacDrillDialog, type RacDrill } from '@/components/rac/RacDrillDialog';
 import { VisitScheduleForm } from '@/components/crm/VisitScheduleForm';
 import type { Task } from '@/types/task';
 import { formatDateDisplay } from '@/lib/utils';
@@ -35,39 +36,48 @@ const BIZ_STATUS: Record<string, RacBusiness['status']> = { 'Venda Total': 'vend
 const errMsg = (e: unknown, fallback: string) => (typeof e === 'object' && e && 'message' in e && String((e as { message: unknown }).message)) || fallback;
 const rpc = async <T,>(fn: string, args: Record<string, unknown>) => { const { data, error } = await supabase.rpc(fn as never, args as never); if (error) throw error; return data as T; };
 
-const Bar: React.FC<{ label: string; done: number; total: number; pct: number; detail: string }> = ({ label, done, total, pct, detail }) => (
+const Bar: React.FC<{ label: string; done: number; total: number; pct: number; detail: React.ReactNode }> = ({ label, done, total, pct, detail }) => (
   <div className="space-y-1">
     <div className="flex flex-wrap justify-between gap-2 text-sm"><span className="font-medium">{label}</span><span>{done} de {total} · <b>{pct}%</b></span></div>
     <Progress value={pct} className="h-2" />
     <div className="text-xs text-muted-foreground">{detail}</div>
   </div>
 );
-const Line: React.FC<{ label: string; value: React.ReactNode; tone?: string }> = ({ label, value, tone }) => (
-  <div className="flex justify-between gap-3 border-b py-2 text-sm last:border-0"><span className="text-muted-foreground">{label}</span><span className={`font-semibold ${tone ?? ''}`}>{value}</span></div>
+const Line: React.FC<{ label: string; value: React.ReactNode; tone?: string; onClick?: () => void }> = ({ label, value, tone, onClick }) => (
+  <button type="button" disabled={!onClick} onClick={onClick} className="flex w-full justify-between gap-3 border-b py-2 text-left text-sm last:border-0 enabled:hover:bg-muted/50"><span className="text-muted-foreground">{label}</span><span className={`font-semibold ${tone ?? ''} ${onClick ? 'underline-offset-2 hover:underline' : ''}`}>{value}</span></button>
 );
+const Link: React.FC<{ onClick?: () => void; children: React.ReactNode }> = ({ onClick, children }) =>
+  onClick ? <button type="button" className="font-medium text-primary underline-offset-2 hover:underline" onClick={onClick}>{children}</button> : <>{children}</>;
 
-const Indicators: React.FC<{ opps: RacOpportunity[]; biz: RacBusiness[]; activity?: { calls: number; visits: number; scheduled: number } }> = ({ opps, biz, activity }) => {
+
+const Indicators: React.FC<{ opps: RacOpportunity[]; biz: RacBusiness[]; activity?: { calls: number; visits: number; scheduled: number }; onDrill?: (d: RacDrill) => void }> = ({ opps, biz, activity, onDrill }) => {
   const i = computeIndicators(opps, biz);
+  const d = onDrill ? (title: string, mode: 'opps' | 'clients' | 'machines', list: RacOpportunity[]) => () => onDrill({ title, mode, opps: list }) : () => undefined;
+  const has = !!onDrill;
+  const clientRev = new Set(opps.filter(o => o.revisited).map(o => o.clientCode));
+  const machineKey = (o: RacOpportunity) => `${o.clientCode}|${o.serial}`;
+  const machineRev = new Set(opps.filter(o => o.revisited).map(machineKey));
+  const act = (title: string, kind: 'ligacao' | 'visita' | 'agendamento') => onDrill ? () => onDrill({ title, mode: 'activity', kind }) : undefined;
   const lostBiz = biz.filter(b => b.status === 'venda_perdida' && opps.some(o => o.businessId === b.id)).length;
   const negotiating = opps.filter(o => o.stage === 'em_negociacao').length;
   return (
     <div className="grid gap-3 lg:grid-cols-3">
       <Card className="lg:col-span-1"><CardHeader className="pb-2"><CardTitle className="text-base">Execução da carteira</CardTitle></CardHeader><CardContent className="space-y-4">
-        <Bar label="Clientes" done={i.clientsRevisited} total={i.clientsTotal} pct={i.clientsPct} detail={`${i.clientsRevisited} revisitados · ${i.clientsPending} pendentes`} />
-        <Bar label="Máquinas" done={i.machinesRevisited} total={i.machinesTotal} pct={i.machinesPct} detail={`${i.machinesRevisited} revisitadas · ${i.machinesPending} pendentes`} />
-        <Bar label="Oportunidades concluídas" done={i.concluded} total={i.total} pct={i.conclusionPct} detail={`${i.worked} trabalhadas · ${i.open} em aberto · ${i.concluded} concluídas`} />
+        <Bar label="Clientes" done={i.clientsRevisited} total={i.clientsTotal} pct={i.clientsPct} detail={<><Link onClick={has ? d('Clientes revisitados', 'clients', opps.filter(o => clientRev.has(o.clientCode))) : undefined}>{i.clientsRevisited} revisitados</Link> · <Link onClick={has ? d('Clientes pendentes', 'clients', opps.filter(o => !clientRev.has(o.clientCode))) : undefined}>{i.clientsPending} pendentes</Link></>} />
+        <Bar label="Máquinas" done={i.machinesRevisited} total={i.machinesTotal} pct={i.machinesPct} detail={<><Link onClick={has ? d('Máquinas revisitadas', 'machines', opps.filter(o => machineRev.has(machineKey(o)))) : undefined}>{i.machinesRevisited} revisitadas</Link> · <Link onClick={has ? d('Máquinas pendentes', 'machines', opps.filter(o => !machineRev.has(machineKey(o)))) : undefined}>{i.machinesPending} pendentes</Link></>} />
+        <Bar label="Oportunidades concluídas" done={i.concluded} total={i.total} pct={i.conclusionPct} detail={<><Link onClick={has ? d('Oportunidades trabalhadas', 'opps', opps.filter(o => o.stage !== 'nova')) : undefined}>{i.worked} trabalhadas</Link> · <Link onClick={has ? d('Oportunidades em aberto', 'opps', opps.filter(o => !isConcluded(o.stage))) : undefined}>{i.open} em aberto</Link> · <Link onClick={has ? d('Oportunidades concluídas', 'opps', opps.filter(o => isConcluded(o.stage))) : undefined}>{i.concluded} concluídas</Link></>} />
       </CardContent></Card>
       <Card><CardHeader className="pb-2"><CardTitle className="text-base">Resultados comerciais</CardTitle></CardHeader><CardContent>
-        <Line label="Vendas realizadas" value={`${i.won} · ${brl(i.soldValue)}`} />
-        <Line label="Vendas perdidas (valor conhecido)" value={`${i.lost} · ${brl(i.lostValue)}`} tone="text-destructive" />
-        <Line label="Oportunidades em negociação" value={negotiating} />
-        <Line label="Conversão" value={`${i.conversionPct}%`} />
+        <Line label="Vendas realizadas" value={`${i.won} · ${brl(i.soldValue)}`} onClick={has ? d('Vendas realizadas', 'opps', opps.filter(o => o.stage === 'realizada')) : undefined} />
+        <Line label="Vendas perdidas (valor conhecido)" value={`${i.lost} · ${brl(i.lostValue)}`} tone="text-destructive" onClick={has ? d('Vendas perdidas', 'opps', opps.filter(o => o.stage === 'perdida')) : undefined} />
+        <Line label="Oportunidades em negociação" value={negotiating} onClick={has ? d('Oportunidades em negociação', 'opps', opps.filter(o => o.stage === 'em_negociacao')) : undefined} />
+        <Line label="Conversão" value={`${i.conversionPct}%`} onClick={has ? d('Conversão: vendas realizadas e perdidas', 'opps', opps.filter(o => isConcluded(o.stage))) : undefined} />
         {lostBiz > 0 && <div className="pt-1 text-xs text-muted-foreground">Valor perdido considera só negócios com valor informado.</div>}
       </CardContent></Card>
       {activity && <Card><CardHeader className="pb-2"><CardTitle className="text-base">Atividades</CardTitle></CardHeader><CardContent>
-        <Line label="Ligações realizadas" value={<output aria-label="Ligações realizadas">{activity.calls}</output>} />
-        <Line label="Visitas realizadas" value={<output aria-label="Visitas realizadas">{activity.visits}</output>} />
-        <Line label="Visitas programadas" value={<output aria-label="Visitas programadas">{activity.scheduled}</output>} />
+        <Line label="Ligações realizadas" value={<output aria-label="Ligações realizadas">{activity.calls}</output>} onClick={act('Ligações realizadas', 'ligacao')} />
+        <Line label="Visitas realizadas" value={<output aria-label="Visitas realizadas">{activity.visits}</output>} onClick={act('Visitas realizadas', 'visita')} />
+        <Line label="Visitas programadas" value={<output aria-label="Visitas programadas">{activity.scheduled}</output>} onClick={act('Visitas programadas', 'agendamento')} />
       </CardContent></Card>}
     </div>
   );
@@ -131,10 +141,12 @@ const RacPipelineDemoInner: React.FC = () => {
       return all; } });
   const { data: responsibles = [] } = useQuery({ queryKey: ['rac-responsibles'], staleTime: 10 * 60_000, refetchOnWindowFocus: false,
     queryFn: () => rpc<{ user_id: string; name: string }[]>('get_rac_responsibles', {}) });
-  const { data: activity } = useQuery({ queryKey: ['rac-indicators', params.get('div'), params.get('fil'), params.get('rac'), params.get('origem'), params.get('sit'), params.get('rev'), params.get('q')], staleTime: 5 * 60_000, refetchOnWindowFocus: false,
-    queryFn: () => rpc<{ calls: number; visits: number; schedules: number }>('get_rac_indicators', { p_filial_ids: filters.filialIds.length && filters.filialIds[0] !== 'none' ? filters.filialIds : null,
+  const activityArgs = { p_filial_ids: filters.filialIds.length && filters.filialIds[0] !== 'none' ? filters.filialIds : null,
       p_divisionals: filters.divisionals.length ? filters.divisionals : null, p_origin: filters.origin === 'all' ? null : filters.origin,
-      p_search: filters.search.trim() || null }) });
+      p_search: filters.search.trim() || null };
+  const [drill, setDrill] = useState<RacDrill | null>(null);
+  const { data: activity } = useQuery({ queryKey: ['rac-indicators', params.get('div'), params.get('fil'), params.get('rac'), params.get('origem'), params.get('sit'), params.get('rev'), params.get('q')], staleTime: 5 * 60_000, refetchOnWindowFocus: false,
+    queryFn: () => rpc<{ calls: number; visits: number; schedules: number }>('get_rac_indicators', activityArgs) });
   const names = useMemo(() => new Map(responsibles.map(r => [r.user_id, r.name])), [responsibles]);
   const filialName = useMemo(() => new Map(scope.map(f => [f.filial_id, f.filial_nome])), [scope]);
   const opps: RacOpportunity[] = useMemo(() => rows.map(r => ({ id: r.id, clientCode: r.client_code ?? r.machine_key, clientName: r.client_name, filial: filialName.get(r.filial_id ?? '') ?? '',
@@ -270,7 +282,7 @@ const RacPipelineDemoInner: React.FC = () => {
     <Tabs value={tab} onValueChange={go}>
       <TabsList><TabsTrigger value="inicio">Início</TabsTrigger><TabsTrigger value="carteira">Carteira</TabsTrigger><TabsTrigger value="gestao">Gestão</TabsTrigger></TabsList>
       <TabsContent value="inicio" className="space-y-4">
-        <Indicators opps={filtered} biz={biz} activity={{ calls: activity?.calls ?? 0, visits: activity?.visits ?? 0, scheduled: activity?.schedules ?? 0 }} />
+        <Indicators onDrill={setDrill} opps={filtered} biz={biz} activity={{ calls: activity?.calls ?? 0, visits: activity?.visits ?? 0, scheduled: activity?.schedules ?? 0 }} />
         <Button onClick={() => go('carteira')}>Abrir carteira</Button>
       </TabsContent>
       <TabsContent value="carteira" className="space-y-4">
@@ -295,7 +307,7 @@ const RacPipelineDemoInner: React.FC = () => {
           </section>}
         </>}
       </TabsContent>
-      <TabsContent value="gestao" className="space-y-4"><Indicators opps={filtered} biz={biz} />
+      <TabsContent value="gestao" className="space-y-4"><Indicators onDrill={setDrill} opps={filtered} biz={biz} />
         {(isManager || isSupervisor) && <section className="space-y-3 border-t pt-4">
           <h2 className="font-semibold">Distribuição de oportunidades</h2>
           <div className="grid gap-3 lg:grid-cols-[auto_repeat(3,minmax(0,1fr))_auto] lg:items-end">
@@ -330,9 +342,11 @@ const RacPipelineDemoInner: React.FC = () => {
           {!gestao.length && <p className="text-sm text-muted-foreground">Nenhuma oportunidade encontrada com esses filtros.</p>}
           {gestao.length > managementLimit && <Button variant="outline" onClick={() => setManagementLimit(n => n + 100)}>Exibir mais</Button>}
         </section>}
-        {(['pop', 'checklist'] as const).map(origin => <section key={origin} className="space-y-3 border-t pt-4"><h2 className="font-semibold">Origem {origin === 'pop' ? 'POP' : 'Checklist'}</h2><Indicators opps={filtered.filter(o => o.origin === origin)} biz={biz} /></section>)}
+        {(['pop', 'checklist'] as const).map(origin => <section key={origin} className="space-y-3 border-t pt-4"><h2 className="font-semibold">Origem {origin === 'pop' ? 'POP' : 'Checklist'}</h2><Indicators onDrill={setDrill} opps={filtered.filter(o => o.origin === origin)} biz={biz} /></section>)}
       </TabsContent>
     </Tabs></div>}
+    <RacDrillDialog drill={drill} onClose={() => setDrill(null)} biz={biz} activityArgs={activityArgs} onOpenOpportunity={setDetail}
+      divisionalOf={(nome) => scope.find(f => f.filial_nome === nome)?.divisional?.trim() || 'Sem divisional'} />
     {(() => {
       const o = opps.find(o => o.id === detail);
       if (!o) return null;
