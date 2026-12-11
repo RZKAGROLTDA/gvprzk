@@ -145,7 +145,7 @@ const RacPipelineDemoInner: React.FC = () => {
   const activityArgs = { p_filial_ids: filters.filialIds.length && filters.filialIds[0] !== 'none' ? filters.filialIds : null,
       p_divisionals: filters.divisionals.length ? filters.divisionals : null, p_origin: filters.origin === 'all' ? null : filters.origin,
       p_search: filters.search.trim() || null,
-      p_responsible: filters.rac === 'all' ? null : responsibles.find(r => r.name === filters.rac)?.user_id ?? '00000000-0000-0000-0000-000000000000',
+      p_responsible: filters.rac === 'all' ? null : filters.rac === 'Sem responsável' ? '00000000-0000-0000-0000-000000000000' : responsibles.find(r => r.name === filters.rac)?.user_id ?? 'ffffffff-ffff-ffff-ffff-ffffffffffff',
       p_stage: filters.stage === 'all' ? null : filters.stage, p_revisit: filters.revisit === 'all' ? null : filters.revisit };
   const [openSchedule, setOpenSchedule] = useState<VisitSchedule | null>(null);
   const openScheduleById = async (id: string) => {
