@@ -42,3 +42,4 @@
 - RAC uses live RPCs; queued IDs link before removal; transfers use rac_transfer with scoped origin and history.
 - RAC filters: scope only via get_rac_filial_scope; state in URL; never widen scope.
 - Meu Dia scopes team and detail RPCs by selected and authorized branches; sharing reuses that selection.
+- Task edit form and activity PDF read the commercial negotiation and its items only through get_task_opportunity_snapshot (visible to whoever can see the task), so RAC/CPA/CSA see the same values as the opportunities panel without widening table access.

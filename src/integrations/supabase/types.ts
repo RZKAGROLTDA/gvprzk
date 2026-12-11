@@ -6328,6 +6328,10 @@ export type Database = {
           photos: string[]
         }[]
       }
+      get_task_opportunity_snapshot: {
+        Args: { p_task_id: string }
+        Returns: Json
+      }
       get_task_type_counts: {
         Args: {
           p_created_by?: string

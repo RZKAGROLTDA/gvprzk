@@ -227,36 +227,13 @@ export const useTaskEditData = (taskId: string | null) => {
 
       // Fetch opportunity data
       // OTIMIZAÇÃO Disk IO: Selecionar apenas campos necessários
-      const { data: opportunityData, error: opportunityError } = await supabase
-        .from('opportunities')
-        .select('id, task_id, status, valor_total_oportunidade, valor_venda_fechada, filial, cliente_nome')
-        .eq('task_id', taskId)
-        .order('created_at', { ascending: true })
-        .limit(1)
-        .maybeSingle();
-
+      // Negociação e itens via RPC: quem enxerga a atividade enxerga seus valores comerciais
+      // (a leitura direta da tabela ocultava os valores para RAC/CPA/CSA da mesma filial).
+      const { data: snap, error: opportunityError } = await supabase.rpc('get_task_opportunity_snapshot' as never, { p_task_id: taskId } as never);
       if (opportunityError) throw opportunityError;
-
-      // Fetch opportunity items and products
-      let itemsData = [];
-      
-      if (opportunityData?.id) {
-        const { data: fetchedItems, error: itemsError } = await supabase
-          .from('opportunity_items')
-          .select('id, opportunity_id, produto, sku, qtd_ofertada, qtd_vendida, preco_unit, subtotal_ofertado, subtotal_vendido')
-          .eq('opportunity_id', opportunityData.id)
-          .order('produto');
-
-        if (itemsError) throw itemsError;
-        itemsData = fetchedItems || [];
-        console.log('📦 ITEMS CARREGADOS DO BANCO (opportunity_items):', itemsData.map(i => ({
-          id: i.id,
-          produto: i.produto,
-          qtd_ofertada: i.qtd_ofertada,
-          qtd_vendida: i.qtd_vendida,
-          preco_unit: i.preco_unit
-        })));
-      }
+      const snapshot = (snap ?? null) as { opportunity: any; items: any[] } | null;
+      const opportunityData = snapshot?.opportunity ?? null;
+      let itemsData: any[] = opportunityData?.id ? (snapshot?.items ?? []) : [];
 
       // Fallback: quando não há opportunity_items, construir a partir de products
       if (itemsData.length === 0) {

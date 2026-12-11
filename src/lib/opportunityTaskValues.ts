@@ -8,9 +8,9 @@ import { supabase } from '@/integrations/supabase/client';
 export interface OpportunityValues { status: string | null; valor_total_oportunidade: number | null; valor_venda_fechada: number | null }
 
 export async function fetchOpportunityValues(taskId: string): Promise<OpportunityValues | null> {
-  const { data } = await supabase.from('opportunities')
-    .select('status, valor_total_oportunidade, valor_venda_fechada').eq('task_id', taskId).order('created_at', { ascending: true }).limit(1).maybeSingle();
-  return (data as OpportunityValues | null) ?? null;
+  const { data } = await supabase.rpc('get_task_opportunity_snapshot' as never, { p_task_id: taskId } as never);
+  const opp = (data as { opportunity?: OpportunityValues } | null)?.opportunity ?? null;
+  return opp;
 }
 
 const STATUS: Record<string, { salesType: string; salesConfirmed: boolean | null; isProspect: boolean }> = {
