@@ -29,7 +29,10 @@ export const useCommercialReportResults = (scope: ReportResultsScope | null, ena
     const s = scope;
     if (!s) throw new Error('Período não definido');
     let result: CommercialResults;
-    if (s.userIds) {
+    if (s.userIds && s.filialIds) {
+      const slices = s.userIds.flatMap((user) => s.filialIds?.map((filial) => ({ user, filial })) ?? []);
+      result = sumResults(await inBatches(slices, 3, ({ user, filial }) => call(s, filial, user)));
+    } else if (s.userIds) {
       result = s.userIds.length === 1 ? resultsFromFunnel(await call(s, null, s.userIds[0]))
         : sumResults(await inBatches(s.userIds, 3, (id) => call(s, null, id)));
     } else if (s.filialIds && s.filialIds.length > 0) {

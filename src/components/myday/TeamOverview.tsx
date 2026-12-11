@@ -59,7 +59,7 @@ export const TeamOverview: React.FC<TeamOverviewProps> = ({
     const goals = rows.map((row) => row[field]).filter((goal): goal is number => goal !== null && goal !== undefined);
     return goals.length ? goals.reduce((total, goal) => total + goal, 0) : null;
   };
-  const goalLabel = (goal: number | null) => goal === null ? 'Não se aplica' : goal;
+  const goalLabel = (goal: number | null) => goal === null ? 'Não se aplica' : format(goal);
   const open = (title: string, selectedRows = rows) => setDrilldown({ title, rows: selectedRows });
 
   return (

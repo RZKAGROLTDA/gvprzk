@@ -81,3 +81,10 @@
 - [x] Comparar Meu Dia e CRM com dados reais de 10/12/2026, sem alterar atividades históricas nem publicar
 - [x] Permitir transferência individual/em lote de oportunidades RAC entre filiais/divisionais e RACs, com escopo e histórico
 - [x] Validar regras, estrutura e ausência de duplicidades; operação com login real indisponível no Supabase externo, sem publicar
+
+## Meu Dia — consistência e filtros (11/12/2026)
+- [ ] Confirmar o critério do CRM versus realização física, incluindo tarefas pendentes e acompanhamento direto; não alterar status históricos
+- [ ] Integrar seleção combinada de filiais ao Meu Dia inteiro, sem duplicar colaboradores, metas ou atividades
+- [ ] Corrigir apresentação decimal das metas, períodos e resumo compartilhado sem alterar cálculos
+- [ ] Validar filtros e comparar números reais no mesmo escopo; não publicar nem ativar envios
+- [ ] Restante do arquivo enviado — texto recebido termina em “Reutilizar os filtros e regras de acesso já”

@@ -18,7 +18,7 @@ import { TeamOverview } from '@/components/myday/TeamOverview';
 import { UserDayDialog } from '@/components/myday/UserDayDialog';
 import { TrainingCard } from '@/components/myday/TrainingCard';
 import { MyDayTrainingDialog } from '@/components/myday/MyDayTrainingDialog';
-import { filterMyDayTeamRows, sortMyDayTeamRows, type MyDayTeamSort, type MyDayTeamViewFilters } from '@/lib/myDayTraining';
+import { filterScopedMyDayTeamRows, myDaySelectedFiliais, sortMyDayTeamRows, type MyDayTeamSort, type MyDayTeamViewFilters } from '@/lib/myDayTraining';
 import {
   bucketTotal,
   canSeeTeam,
@@ -62,14 +62,16 @@ const MyDay: React.FC = () => {
   const filialOptions = isGlobal
     ? (filiais as { id: string; nome: string }[])
     : allowedFiliais.map((f) => ({ id: f.id, nome: f.nome }));
+  const selectedFilialIds = myDaySelectedFiliais(filialOptions, viewFilters);
   const team = useMyDayTeamSummary(
     { filialId: null, role: null, userId: null },
     showTeam && tab === 'team' && isScopeReady,
     period,
+    selectedFilialIds,
   );
 
   const filteredTeamRows = React.useMemo(
-    () => filterMyDayTeamRows(team.data?.rows ?? [], viewFilters),
+    () => filterScopedMyDayTeamRows(team.data?.rows ?? [], viewFilters),
     [team.data?.rows, viewFilters],
   );
   const teamRows = React.useMemo(
@@ -237,7 +239,7 @@ const MyDay: React.FC = () => {
               onChange={setViewFilters}
               rows={team.data?.rows ?? []}
             />
-            {team.data && <div className="flex justify-end"><MyDayShareTeam rows={filteredTeamRows} allRows={team.data.rows ?? []} commercialRows={team.data.commercial_rows} window={team.data.commercial_window} period={period} filters={viewFilters} filiais={filialOptions} /></div>}
+            {team.data && <div className="flex justify-end"><MyDayShareTeam rows={filteredTeamRows} allRows={team.data.rows ?? []} commercialRows={team.data.commercial_rows} window={team.data.commercial_window} period={period} filters={viewFilters} filiais={filialOptions} selectedFilialIds={selectedFilialIds} /></div>}
             <TeamOverview
               data={team.data}
               rows={teamRows}

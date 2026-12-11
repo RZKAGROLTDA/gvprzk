@@ -81,13 +81,13 @@ export const useMyDayDetails = (
  * Visão de equipe: UMA única chamada agregada (nunca 1 por colaborador).
  * O escopo (própria filial x global) é sempre validado no banco.
  */
-export const useMyDayTeamSummary = (filters: MyDayTeamFilters, enabled: boolean, period: CommercialPeriod = 'current_week') => {
+export const useMyDayTeamSummary = (filters: MyDayTeamFilters, enabled: boolean, period: CommercialPeriod = 'current_week', filialIds: string[] | null = null) => {
   const { user } = useAuth();
   return useQuery({
-    queryKey: ['my-day-team-summary', user?.id, filters.filialId, filters.role, filters.userId, 'commercial'],
+    queryKey: ['my-day-team-summary', user?.id, filters.filialId, filters.role, filters.userId, filialIds, 'commercial'],
     queryFn: async (): Promise<MyDayTeamSummary & CommercialData> => {
-      const { data, error } = await supabase.rpc('get_my_day_commercial_panel' as never, { p_period: 'current_week', p_team: true } as never);
-      if (error?.code === 'PGRST202') {
+      const { data, error } = await supabase.rpc('get_my_day_commercial_panel' as never, { p_period: 'current_week', p_team: true, p_filial_ids: filialIds } as never);
+      if (error?.code === 'PGRST202' && filialIds === null) {
         const existing = await supabase.rpc('get_my_day_team_summary' as never, { p_filial_id: filters.filialId, p_role: filters.role, p_user_id: filters.userId } as never);
         if (existing.error) throw existing.error;
         return existing.data as unknown as MyDayTeamSummary & CommercialData;

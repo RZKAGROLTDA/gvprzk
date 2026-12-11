@@ -56,7 +56,7 @@ const GoalCard: React.FC<GoalCardProps> = ({ title, icon: Icon, goal, noGoalLabe
           )}
         </div>
 
-        {performance !== undefined && <div className="space-y-1"><CommercialMetric label="Atingimento no período" value={performance} />{periodQuantity && <><p className="text-[11px] text-muted-foreground">{periodQuantity.realized} realizadas{periodQuantity.goal !== null ? ` / ${periodQuantity.goal} no período` : ''}</p>{periodRemaining !== null && <p className="text-[11px] text-muted-foreground">{periodRemaining === 0 ? 'Meta do período atingida' : `Faltam ${periodRemaining} no período`}</p>}</>}</div>}
+        {performance !== undefined && <div className="space-y-1"><CommercialMetric label="Atingimento no período" value={performance} />{periodQuantity && <><p className="text-[11px] text-muted-foreground">{periodQuantity.realized} realizadas{periodQuantity.goal !== null ? ` / ${periodQuantity.goal.toLocaleString('pt-BR', { maximumFractionDigits: 1 })} no período` : ''}</p>{periodRemaining !== null && <p className="text-[11px] text-muted-foreground">{periodRemaining === 0 ? 'Meta do período atingida' : `Faltam ${periodRemaining} no período`}</p>}</>}</div>}
         {overdue !== undefined && <div className="flex items-center justify-between border-t pt-2 text-xs"><span className="text-muted-foreground">Visitas atrasadas</span><span className={`font-semibold ${overdue > 0 ? 'text-destructive' : ''}`}>{overdue}</span></div>}
         {/* Bloco HOJE */}
         <div className="space-y-1">

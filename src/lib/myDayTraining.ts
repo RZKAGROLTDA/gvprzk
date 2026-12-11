@@ -81,6 +81,19 @@ const selected = <T extends string>(values: T[] | null, value: T): boolean =>
 
 export const teamPendingTotal = (row: MyDayTeamRow): number => corePendingTotal(row);
 
+/** Filiais escolhidas na tela, sempre limitadas às opções autorizadas. [] significa nenhum resultado. */
+export function myDaySelectedFiliais(filiais: { id: string; nome: string }[], filters: MyDayTeamViewFilters): string[] {
+  return [...new Set(filiais.filter((filial) =>
+    (filters.divisionals === null || filters.divisionals.includes(divisionalOfFilial(filial.nome) as CrmDivisional)) &&
+    (filters.filialIds === null || filters.filialIds.includes(filial.id)),
+  ).map((filial) => filial.id))].sort();
+}
+
+/** O banco já aplicou filiais e vínculos adicionais; não excluir novamente pela filial principal. */
+export function filterScopedMyDayTeamRows(rows: MyDayTeamRow[], filters: MyDayTeamViewFilters): MyDayTeamRow[] {
+  return filterMyDayTeamRows(rows, { ...filters, divisionals: null, filialIds: null });
+}
+
 export function filterMyDayTeamRows(rows: MyDayTeamRow[], filters: MyDayTeamViewFilters): MyDayTeamRow[] {
   const term = filters.search.trim().toLocaleLowerCase('pt-BR');
   return rows.filter((row) => {

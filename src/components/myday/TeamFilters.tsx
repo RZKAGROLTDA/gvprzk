@@ -6,7 +6,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@
 import { MultiCheckFilter } from '@/components/crm/MultiCheckFilter';
 import { CRM_DIVISIONAIS, divisionalOfFilial } from '@/lib/crmDivisional';
 import { SELLER_FUNCTION_LABELS, SELLER_FUNCTION_ORDER, sellerFunctionOf } from '@/lib/crmSellerFunction';
-import { filterMyDayTeamRows, type MyDayTeamViewFilters } from '@/lib/myDayTraining';
+import { filterScopedMyDayTeamRows, type MyDayTeamViewFilters } from '@/lib/myDayTraining';
 import type { MyDayTeamRow } from '@/lib/myDay';
 
 interface TeamFiltersProps {
@@ -31,7 +31,7 @@ export const TeamFilters: React.FC<TeamFiltersProps> = ({ filiais, rows, filters
     .filter((fn) => rows.some((row) => sellerFunctionOf(row.operational_role ?? row.role, row.filial_nome) === fn));
   const functionOptions = (presentFunctions.length > 0 ? presentFunctions : SELLER_FUNCTION_ORDER)
     .map((value) => ({ value, label: SELLER_FUNCTION_LABELS[value] }));
-  const collaboratorRows = filterMyDayTeamRows(rows, { ...filters, userId: null, search: '' });
+  const collaboratorRows = filterScopedMyDayTeamRows(rows, { ...filters, userId: null, search: '' });
   const collaborators = [...collaboratorRows].sort((a, b) => a.name.localeCompare(b.name, 'pt-BR'));
   const hasFilters = filters.divisionals !== null || filters.filialIds !== null || filters.functions !== null || !!filters.userId || !!filters.search;
 

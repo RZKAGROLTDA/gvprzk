@@ -31,9 +31,10 @@ export function MyDayShareMe({ data, period }: { data: (MyDaySummary & { commerc
   return <ShareSummaryDialog report={report} resultsLoading={requested && (results.isLoading || training.isLoading)} resultsError={results.isError || training.isError} onPreviewChange={setRequested} />;
 }
 
-export function MyDayShareTeam({ rows, allRows, commercialRows, window: w, period, filters, filiais }: {
+export function MyDayShareTeam({ rows, allRows, commercialRows, window: w, period, filters, filiais, selectedFilialIds }: {
   rows: MyDayTeamRow[]; allRows: MyDayTeamRow[]; commercialRows: CommercialRow[] | undefined; window?: CommercialWindow;
   period: CommercialPeriod; filters: MyDayTeamViewFilters; filiais: { id: string; nome: string }[];
+  selectedFilialIds: string[];
 }) {
   const [requested, setRequested] = React.useState(false);
   const single = rows.length === 1 && !!filters.userId ? rows[0] : null;
@@ -41,8 +42,8 @@ export function MyDayShareTeam({ rows, allRows, commercialRows, window: w, perio
   const unfiltered = rows.length === allRows.length && !filters.userId && !filters.search.trim() && !filters.functions?.length && !filters.divisionals?.length && !filters.filialIds?.length;
   const scope: ReportResultsScope | null = !w || rows.length === 0 ? null : {
     start: w.start, end: w.end,
-    userIds: single ? [single.user_id] : onlyFiliais ? null : [...new Set(rows.map((r) => r.user_id))],
-    filialIds: onlyFiliais ? filters.filialIds : null,
+    userIds: [...new Set(rows.map((r) => r.user_id))],
+    filialIds: selectedFilialIds,
   };
   const results = useCommercialReportResults(scope, requested && !!scope);
   const report = React.useMemo(() => {

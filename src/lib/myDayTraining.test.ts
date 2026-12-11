@@ -3,6 +3,8 @@ import type { MyDayTeamRow } from '@/lib/myDay';
 import { filteredCommercialRows, teamCommercialPerformance, type CommercialRow } from './myDayPerformance';
 import {
   filterMyDayTeamRows,
+  filterScopedMyDayTeamRows,
+  myDaySelectedFiliais,
   sortMyDayTeamRows,
   summarizeMyDayTeam,
   teamPendingTotal,
@@ -42,6 +44,22 @@ const row = (patch: Partial<MyDayTeamRow>): MyDayTeamRow => ({
 });
 
 describe('Meu Dia — filtros comerciais da equipe', () => {
+  const filiais = [{ id: 'mineiros', nome: 'Mineiros' }, { id: 'querencia', nome: 'Querência' }];
+  const empty = { divisionals: null, filialIds: null, functions: null, userId: null, search: '' };
+  it('seleciona somente Mineiros, somente Querência ou ambas, sem ampliar filiais autorizadas', () => {
+    expect(myDaySelectedFiliais(filiais, { ...empty, filialIds: ['mineiros'] })).toEqual(['mineiros']);
+    expect(myDaySelectedFiliais(filiais, { ...empty, filialIds: ['querencia'] })).toEqual(['querencia']);
+    expect(myDaySelectedFiliais(filiais, empty)).toEqual(['mineiros', 'querencia']);
+    expect(myDaySelectedFiliais(filiais, { ...empty, filialIds: ['outra'] })).toEqual([]);
+  });
+  it('combina divisional e filial sem transformar seleção incompatível em todas', () => {
+    expect(myDaySelectedFiliais(filiais, { ...empty, divisionals: ['GO'], filialIds: ['querencia'] })).toEqual([]);
+    expect(myDaySelectedFiliais(filiais, { ...empty, divisionals: ['GO'] })).toEqual(['mineiros']);
+  });
+  it('preserva membro já autorizado pelo banco por filial adicional e mantém função e colaborador combinados', () => {
+    const members = [row({ user_id: 'a', filial_id: 'querencia', filial_nome: 'Querência', role: 'rac' }), row({ user_id: 'b', role: 'cpa' })];
+    expect(filterScopedMyDayTeamRows(members, { ...empty, filialIds: ['mineiros'], functions: ['rac'], userId: 'a' }).map((r) => r.user_id)).toEqual(['a']);
+  });
   const members = [row({ user_id: 'u1', role: 'rac', filial_nome: 'Mineiros', filial_id: 'f1' }), row({ user_id: 'u2', role: 'cpa', filial_nome: 'Vila Rica', filial_id: 'f2' })];
   const performance: CommercialRow[] = [{ user_id: 'u1', visits: { realized: 3, goal: 3 }, calls: { realized: 3, goal: 3 } }, { user_id: 'u2', visits: { realized: 0, goal: null }, calls: { realized: 0, goal: 5 } }];
   it.each([
