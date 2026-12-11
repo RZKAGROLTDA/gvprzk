@@ -32,7 +32,7 @@ export const MyDayKpiCard: React.FC<{
           </div>
           <p className="text-2xl font-bold leading-none">
             {fmtNumber(realized)}{unit}
-            <span className="text-sm font-medium text-muted-foreground"> / {goal === null ? 'Não se aplica' : `${fmtNumber(goal)}${unit} ${goalLabel}`}</span>
+            <span className="text-sm font-medium text-muted-foreground"> / {goal === null ? 'Não aplicável' : `${fmtNumber(goal)}${unit} ${goalLabel}`}</span>
           </p>
           <Progress value={pct ?? 0} className="commercial-progress h-1.5" aria-label={`${title} realizado versus meta`} />
           <dl className="grid grid-cols-3 gap-1 pt-1">
