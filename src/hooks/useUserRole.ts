@@ -1,4 +1,5 @@
-import { useQuery } from '@tanstack/react-query';
+import { useEffect } from 'react';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { supabase } from '@/integrations/supabase/client';
 import { useAuth } from '@/hooks/useAuth';
 import { isRacEquivalentRole } from '@/lib/roles';
@@ -6,6 +7,7 @@ import { isDeviceOffline, isNetworkFailure } from '@/lib/offlineProfile';
 
 export const useUserRole = () => {
   const { user } = useAuth();
+  const queryClient = useQueryClient();
 
   const { data: userRole, isLoading } = useQuery({
     queryKey: ['user-role', user?.id ?? null],
@@ -82,6 +84,20 @@ export const useUserRole = () => {
     refetchOnMount: false,
     ...(isDeviceOffline() ? { networkMode: 'always' as const, retry: false } : {}),
   });
+
+  // Conexão voltou: buscar os papéis no servidor se a última tentativa falhou ou não há dados.
+  useEffect(() => {
+    if (!user?.id || typeof window === 'undefined') return;
+    const key = ['user-role', user.id];
+    const onOnline = () => {
+      const state = queryClient.getQueryState(key);
+      if (!state || state.status === 'error' || state.data === undefined) {
+        void queryClient.refetchQueries({ queryKey: key, exact: true });
+      }
+    };
+    window.addEventListener('online', onOnline);
+    return () => window.removeEventListener('online', onOnline);
+  }, [user?.id, queryClient]);
 
   return {
     isAdmin: userRole?.isAdmin ?? false,

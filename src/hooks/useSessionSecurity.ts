@@ -7,8 +7,29 @@ import { isDeviceOffline, isNetworkFailure } from '@/lib/offlineProfile';
 const SESSION_TIMEOUT = 30 * 60 * 1000; // 30 minutes
 const WARNING_TIME = 5 * 60 * 1000; // 5 minutes before timeout
 
-// Última atividade do usuário (mesmo critério do timer de inatividade).
+// Última atividade real do usuário, gravada no aparelho para sobreviver a fechar/reabrir.
+const ACTIVITY_KEY_PREFIX = 'gvps_last_activity:';
 let lastActivityAt = Date.now();
+let activityUserId: string | null = null;
+
+const persistActivity = (at: number) => {
+  lastActivityAt = at;
+  if (!activityUserId) return;
+  try { localStorage.setItem(ACTIVITY_KEY_PREFIX + activityUserId, String(at)); } catch { /* armazenamento indisponível */ }
+};
+
+/** Recupera a última atividade gravada; um login mais recente que ela conta como atividade. */
+export const loadLastActivity = (userId: string, lastSignInAt?: string | null): number | null => {
+  let stored: number | null = null;
+  try {
+    const raw = localStorage.getItem(ACTIVITY_KEY_PREFIX + userId);
+    const n = raw ? Number(raw) : NaN;
+    stored = Number.isFinite(n) && n > 0 ? n : null;
+  } catch { stored = null; }
+  const signIn = lastSignInAt ? Date.parse(lastSignInAt) : NaN;
+  if (Number.isFinite(signIn) && (stored === null || signIn > stored)) return signIn;
+  return stored;
+};
 
 /** Falha de conexão (nunca motivo para encerrar a sessão). */
 const isConnectionError = (error: unknown): boolean => {
@@ -134,7 +155,7 @@ export const useSessionSecurity = () => {
 
   const resetInactivityTimer = useCallback(() => {
     // Clear existing timer
-    lastActivityAt = Date.now();
+    persistActivity(Date.now());
     if (typeof window !== 'undefined') {
       clearTimeout(window.sessionTimeoutId);
       
@@ -164,8 +185,21 @@ export const useSessionSecurity = () => {
       document.addEventListener(event, handleActivity, true);
     });
 
-    // Initial timer setup
-    resetInactivityTimer();
+    // Ao abrir/reabrir: recuperar a última atividade gravada antes de iniciar o timer.
+    activityUserId = user.id;
+    const restored = loadLastActivity(user.id, (user as { last_sign_in_at?: string | null }).last_sign_in_at);
+    if (restored === null) {
+      resetInactivityTimer();
+    } else {
+      lastActivityAt = restored;
+      const remaining = SESSION_TIMEOUT - (Date.now() - restored);
+      if (remaining <= 0) {
+        void handleInactivityTimeout();
+      } else if (typeof window !== 'undefined') {
+        clearTimeout(window.sessionTimeoutId);
+        window.sessionTimeoutId = setTimeout(handleInactivityTimeout, remaining);
+      }
+    }
 
     // Cleanup
     return () => {
@@ -177,7 +211,7 @@ export const useSessionSecurity = () => {
         clearTimeout(window.sessionTimeoutId);
       }
     };
-  }, [user, resetInactivityTimer]);
+  }, [user, resetInactivityTimer, handleInactivityTimeout]);
 
   // Periodic session health checks
   useEffect(() => {

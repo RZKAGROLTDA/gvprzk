@@ -136,3 +136,70 @@ describe('useUserRole', () => {
     expect(result.current.role).toBe('none');
   });
 });
+
+describe('última atividade gravada no aparelho (fechar e reabrir)', () => {
+  const MIN = 60 * 1000;
+  const reopen = async (minutesAgo: number, online: boolean) => {
+    vi.resetModules();
+    setOnline(online);
+    h.signOut.mockReset(); h.getSession.mockReset();
+    const user = { id: 'u1', last_sign_in_at: new Date(Date.now() - 120 * MIN).toISOString() };
+    vi.doMock('@/hooks/useAuth', () => ({ useAuth: () => ({ user, signOut: h.signOut }) }));
+    localStorage.setItem('visitapp_offline_data', QUEUE);
+    localStorage.setItem('gvps_last_activity:u1', String(Date.now() - minutesAgo * MIN));
+    const { useSessionSecurity } = await import('./useSessionSecurity');
+    return renderHook(() => useSessionSecurity());
+  };
+  afterEach(() => { setOnline(true); localStorage.clear(); });
+
+  for (const online of [true, false]) {
+    const label = online ? 'online' : 'sem internet';
+    it(`${label}: reabrir após 35 min faz logout automático e mantém a fila`, async () => {
+      await reopen(35, online);
+      await waitFor(() => expect(h.signOut).toHaveBeenCalledWith({ automatic: true }));
+      expect(localStorage.getItem('visitapp_offline_data')).toBe(QUEUE);
+    });
+    it(`${label}: reabrir após 10 min mantém a sessão e não reinicia a contagem`, async () => {
+      const { unmount } = await reopen(10, online);
+      expect(h.signOut).not.toHaveBeenCalled();
+      expect(Date.now() - Number(localStorage.getItem('gvps_last_activity:u1'))).toBeGreaterThanOrEqual(10 * MIN - 1000);
+      unmount();
+    });
+  }
+
+  it('interação real grava o horário no aparelho', async () => {
+    const { result } = await reopen(10, true);
+    result.current.resetInactivityTimer();
+    expect(Date.now() - Number(localStorage.getItem('gvps_last_activity:u1'))).toBeLessThan(1000);
+  });
+
+  it('login mais recente que a atividade gravada não causa logout', async () => {
+    vi.resetModules(); h.signOut.mockReset();
+    const user = { id: 'u1', last_sign_in_at: new Date().toISOString() };
+    vi.doMock('@/hooks/useAuth', () => ({ useAuth: () => ({ user, signOut: h.signOut }) }));
+    localStorage.setItem('gvps_last_activity:u1', String(Date.now() - 300 * MIN));
+    const { useSessionSecurity } = await import('./useSessionSecurity');
+    renderHook(() => useSessionSecurity());
+    expect(h.signOut).not.toHaveBeenCalled();
+  });
+});
+
+describe('useUserRole volta da internet', () => {
+  beforeEach(() => { vi.resetModules(); vi.doMock('@/hooks/useAuth', () => ({ useAuth: () => ({ user: { id: 'u1' } }) })); });
+  afterEach(() => setOnline(true));
+
+  it('falha de rede e retorno da conexão: papéis recuperados automaticamente', async () => {
+    setOnline(false);
+    h.from.mockReturnValue({ select: () => ({ eq: () => Promise.resolve({ data: null, error: { message: 'TypeError: Failed to fetch' } }) }) });
+    const { useUserRole } = await import('./useUserRole');
+    const qc = new QueryClient();
+    const { result } = renderHook(() => useUserRole(), { wrapper: ({ children }: any) => <QueryClientProvider client={qc}>{children}</QueryClientProvider> });
+    await waitFor(() => expect(qc.getQueryState(['user-role', 'u1'])?.status).toBe('error'));
+    expect(result.current.isAdmin).toBe(false);
+    setOnline(true);
+    h.from.mockReturnValue({ select: () => ({ eq: () => Promise.resolve({ data: [{ role: 'supervisor' }], error: null }) }) });
+    window.dispatchEvent(new Event('online'));
+    await waitFor(() => expect(result.current.isSupervisor).toBe(true));
+    expect(result.current.isAdmin).toBe(false);
+  });
+});
