@@ -25,6 +25,7 @@ import { currentActiveFilialId } from '@/lib/activeFilial';
 import { supabase } from '@/integrations/supabase/client';
 import { fetchTaskMedia } from '@/lib/taskMedia';
 import { mapSupabaseTaskToTask } from '@/lib/taskMapper';
+import { applyOpportunityValues, fetchOpportunityValues } from '@/lib/opportunityTaskValues';
 import type { Task } from '@/types/task';
 
 export async function fetchTaskForReport(taskId: string, options?: { strict: boolean; filialId: string | null }): Promise<Task | null> {
@@ -69,5 +70,5 @@ export async function fetchTaskForReport(taskId: string, options?: { strict: boo
     __mediaLoadError: media.ok ? null : (media.error || 'Erro desconhecido'),
   };
 
-  return mapSupabaseTaskToTask(merged);
+  return applyOpportunityValues(mapSupabaseTaskToTask(merged), await fetchOpportunityValues(taskId));
 }

@@ -1,3 +1,4 @@
+import { applyOpportunityValues, fetchOpportunityValues } from '@/lib/opportunityTaskValues';
 import { opportunitySalesType } from '@/lib/salesStatus';
 import { logTaskSaveError, TaskSaveStageError, type TaskSaveStage } from '@/lib/taskSaveErrors';
 import { currentActiveFilialId } from '@/lib/activeFilial';
@@ -823,6 +824,7 @@ export const useTaskDetails = (taskId: string | null, options: UseTaskDetailsOpt
         supabase.from('reminders').select('id, task_id, title, description, date, time, completed').eq('task_id', taskId),
         mediaPromise,
       ]);
+      const opportunityValues = await fetchOpportunityValues(taskId);
 
       if (taskResult.error) throw taskResult.error;
 
@@ -843,7 +845,7 @@ export const useTaskDetails = (taskId: string | null, options: UseTaskDetailsOpt
         products: productsResult.data || [],
         reminders: remindersResult.data || [],
       };
-      return mapSupabaseTaskToTask(taskWithProducts);
+      return applyOpportunityValues(mapSupabaseTaskToTask(taskWithProducts), opportunityValues);
     },
     enabled: !!taskId,
     staleTime: 30 * 1000, // 30s — evita re-fetches ao reabrir o mesmo modal; invalidar via queryClient em mutations
