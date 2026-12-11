@@ -31,7 +31,7 @@
 - Meu Dia team summary aggregates realized followups, actions and returns once per request with member + alias ids; training progress uses alias-id sets so indexes apply.
 
 - Commercial activity goals resolve through private.my_day_activity_goal over the existing configuration table; operational overrides apply to requested functions, while legacy fallbacks preserve other functions' effective goals.
-- Commercial performance uses authorized Meu Dia summaries and alias-aware periods; realized visits/calls come from concluded task_followups, deduplicated, and shared helpers cap each activity before averaging individuals.
+- Commercial performance uses authorized Meu Dia summaries and alias-aware periods; visits/calls use the CRM task_followups source with distinct task-or-followup IDs, never commercial return status; helpers cap each activity before averaging individuals.
 - Commercial performance and reports share a pure core in supabase/functions/_shared/commercialReportCore.ts, re-exported by src/lib helpers; preview, PDF, WhatsApp, internal notices and email HTML use the same calculations.
 
 - Notification data is accessed only through active-approved RPCs with private privilege implementations; schedules are three paused weekly jobs, recipients use active multi-branch membership and operational functions, and generation queries as each recipient then restores context.

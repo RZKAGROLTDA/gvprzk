@@ -38,8 +38,6 @@ export function MyDayShareTeam({ rows, allRows, commercialRows, window: w, perio
 }) {
   const [requested, setRequested] = React.useState(false);
   const single = rows.length === 1 && !!filters.userId ? rows[0] : null;
-  const onlyFiliais = !filters.userId && !filters.search.trim() && !filters.functions?.length && !filters.divisionals?.length && !!filters.filialIds?.length;
-  const unfiltered = rows.length === allRows.length && !filters.userId && !filters.search.trim() && !filters.functions?.length && !filters.divisionals?.length && !filters.filialIds?.length;
   const scope: ReportResultsScope | null = !w || rows.length === 0 ? null : {
     start: w.start, end: w.end,
     userIds: [...new Set(rows.map((r) => r.user_id))],

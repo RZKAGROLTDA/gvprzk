@@ -273,7 +273,9 @@ const MyDay: React.FC = () => {
       <UserDayDialog
         open={!!member}
         member={member}
-        filialId={member?.filial_id ?? null}
+        filialId={selectedFilialIds.length === 1 ? selectedFilialIds[0] : null}
+        filialIds={selectedFilialIds}
+        commercial={team.data?.commercial_rows?.find((row) => row.user_id === member?.user_id)}
         onOpenChange={(open) => {
           if (!open) setMember(null);
         }}

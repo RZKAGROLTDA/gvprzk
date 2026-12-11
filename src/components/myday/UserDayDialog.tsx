@@ -16,6 +16,7 @@ import { SeeAllDialog } from '@/components/myday/SeeAllDialog';
 import { ActivityDetailDialog } from '@/components/myday/ActivityDetailDialog';
 import { myDayMemberFunctionLabel } from '@/lib/myDayTraining';
 import type { MyDayBlock, MyDayBucket, MyDayItem, MyDayTeamRow } from '@/lib/myDay';
+import type { CommercialRow } from '@/lib/myDayPerformance';
 
 const BUCKETS: MyDayBucket[] = ['overdue', 'today', 'upcoming'];
 
@@ -23,12 +24,14 @@ interface UserDayDialogProps {
   open: boolean;
   member: MyDayTeamRow | null;
   filialId?: string | null;
+  filialIds?: string[] | null;
+  commercial?: CommercialRow;
   onOpenChange: (open: boolean) => void;
 }
 
 /** Meu Dia do colaborador em modo somente leitura (carregado sob demanda). Segue a Filial Ativa. */
-export const UserDayDialog: React.FC<UserDayDialogProps> = ({ open, member, filialId, onOpenChange }) => {
-  const { data, isLoading, isError } = useMyDayUserSummary(member?.user_id ?? null, filialId ?? null, open);
+export const UserDayDialog: React.FC<UserDayDialogProps> = ({ open, member, filialId, filialIds, commercial, onOpenChange }) => {
+  const { data, isLoading, isError } = useMyDayUserSummary(member?.user_id ?? null, filialId ?? null, open, filialIds ?? null);
   const [seeAll, setSeeAll] = React.useState<{ block: MyDayBlock; bucket: MyDayBucket } | null>(null);
   const [detail, setDetail] = React.useState<MyDayItem | null>(null);
   const userId = member?.user_id ?? null;
@@ -64,7 +67,7 @@ export const UserDayDialog: React.FC<UserDayDialogProps> = ({ open, member, fili
           </div>
         ) : (
           <div className="space-y-4">
-            <ExecutionCards visitas={data.goals?.visitas} ligacoes={data.goals?.ligacoes} />
+            <ExecutionCards visitas={data.goals?.visitas} ligacoes={data.goals?.ligacoes} commercial={commercial} visitasAtrasadas={data.visit_schedules.overdue_count} />
             <div className="space-y-3">
               {BUCKETS.map((bucket) => (
                 <PendingBlock
@@ -87,6 +90,7 @@ export const UserDayDialog: React.FC<UserDayDialogProps> = ({ open, member, fili
       bucket={seeAll?.bucket ?? null}
       userId={userId}
       filialId={filialId ?? null}
+      filialIds={filialIds}
       onOpenChange={(o) => { if (!o) setSeeAll(null); }}
       onSelect={setDetail}
     />

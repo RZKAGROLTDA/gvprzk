@@ -25,6 +25,7 @@ interface SeeAllDialogProps {
   /** Quando informado, lista as atividades desse colaborador (escopo validado no banco). */
   userId?: string | null;
   filialId?: string | null;
+  filialIds?: string[] | null;
 }
 
 export const SeeAllDialog: React.FC<SeeAllDialogProps> = ({
@@ -35,6 +36,7 @@ export const SeeAllDialog: React.FC<SeeAllDialogProps> = ({
   onSelect,
   userId = null,
   filialId = null,
+  filialIds = null,
 }) => {
   const [page, setPage] = React.useState(0);
 
@@ -44,7 +46,7 @@ export const SeeAllDialog: React.FC<SeeAllDialogProps> = ({
 
   // A consulta só roda com o modal aberto (paginação server-side).
   const own = useMyDayDetails(block, bucket, page, PAGE_SIZE, open && !userId);
-  const other = useMyDayUserDetails(userId, block, bucket, page, PAGE_SIZE, filialId, open && !!userId);
+  const other = useMyDayUserDetails(userId, block, bucket, page, PAGE_SIZE, filialId, open && !!userId, filialIds);
   const { data, isLoading, isFetching, isError, refetch } = userId ? other : own;
 
   const items = React.useMemo(
