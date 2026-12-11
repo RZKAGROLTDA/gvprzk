@@ -13,6 +13,7 @@ import {
 } from '@/lib/appUpdate';
 import { platformLabel, shortDeviceId } from '@/lib/deviceInfo';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
+import { OfflineReadinessStatus } from '@/components/OfflineReadinessStatus';
 import { Badge } from '@/components/ui/badge';
 import { Input } from '@/components/ui/input';
 import { Button } from '@/components/ui/button';
@@ -262,6 +263,11 @@ const UserVersions: React.FC = () => {
           <RefreshCw className={`h-4 w-4 mr-2 ${isFetching ? 'animate-spin' : ''}`} />
           Atualizar dados
         </Button>
+      </div>
+
+      <div className="max-w-md space-y-1">
+        <p className="text-xs font-medium text-muted-foreground">Este aparelho</p>
+        <OfflineReadinessStatus />
       </div>
 
       {/* Informação de versão */}

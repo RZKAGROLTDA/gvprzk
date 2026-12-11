@@ -1,6 +1,7 @@
 import { TaskEditorProvider } from '@/components/tasks/TaskEditorProvider';
 import React from 'react';
 import { retryPageImport } from '@/lib/appUpdate';
+import { clearOfflineProfile } from '@/lib/offlineProfile';
 
 const lazyPage: typeof React.lazy = (load) => React.lazy(() => retryPageImport(load));
 import { Toaster } from "@/components/ui/toaster";
@@ -218,6 +219,8 @@ const AuthAwareWrapper: React.FC = () => {
     // Limpeza só quando o user_id REALMENTE muda (troca de conta ou logout),
     // impedindo vazamento de cache entre usuários.
     if (lastQueryClientUserId !== currentUserId) {
+      // Perfil offline é por usuário: nunca sobrevive à troca de conta ou ao logout.
+      clearOfflineProfile(currentUserId);
       queryClient.clear();
       clearAllActiveFiliais();
       lastQueryClientUserId = currentUserId;

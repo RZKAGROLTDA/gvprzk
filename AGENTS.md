@@ -8,9 +8,10 @@
 
 - Special Conditions loads date-scoped rows through RLS with ascending-ID keyset pages of at most 1,000; only complete results feed the table, indicators and Excel, preventing truncated totals.
 - Special Conditions period, type validation, manual margin parsing and weighted-margin math live in src/lib/specialConditions.ts so their business rules remain independently testable.
-- Special Conditions Excel row mapping lives in src/lib/specialConditionExcel.ts and is shared by the screen export and file-readability validation, keeping validation faithful to the shipped mapping.
+- Special Conditions Excel mapping (src/lib/specialConditionExcel.ts) is shared by export and validation so they match.
 
 - The Regularização PDF uses the official RZK Agro A4 letterhead extracted from the supplied DOCX as a full-page background on every page, preserving visual fidelity and safe content margins.
+- Updates never drop SW/precache (reload after new SW activates); offline start: offlineReadiness/offlineProfile.
 - App update flow lives only in src/lib/appUpdate.ts: HTML is never precached (NetworkFirst navigations), reloads happen only after the new version is confirmed reachable, retries are spaced and capped per build, and route changes apply a detected update only when no work is pending, so users never stay stuck on an old shell nor loop.
 - Validação e Regularização de Máquinas filial selection lives only in src/lib/parkFilialScope.ts and the park/regularization RPCs' p_filial_ids/p_include_sem_filial; the server (equipment_park_scope) is the authority, so the UI never widens scope.
 - The two machine panels initialize local selection through useParkFilialSelection and gate data requests until ready; header changes do not reinitialize selection, and explicit scope requests send no legacy active-filial override.

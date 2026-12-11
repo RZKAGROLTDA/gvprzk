@@ -10,6 +10,8 @@
  * - Nunca limpa localStorage/IndexedDB operacional (sessão, rascunhos, fila offline preservados).
  */
 
+import { getOfflineReadiness, retryOfflinePreparation } from '@/lib/offlineReadiness';
+
 export const CURRENT_VERSION = (import.meta.env.VITE_APP_VERSION as string) || 'dev';
 export const CURRENT_BUILD_TIME = (import.meta.env.VITE_BUILD_TIME as string) || '';
 export const CURRENT_BUILD_HASH = (import.meta.env.VITE_BUILD_HASH as string) || 'dev';
@@ -192,17 +194,14 @@ export const isDifferentVersion = (remote: RemoteVersion | null): boolean => {
 };
 
 /**
- * Limpa SOMENTE o precache do Workbox (cópia do app-shell: html/js/css do build).
- * Preservados: cache de imagens do Storage, fontes, localStorage e IndexedDB
- * (sessão, rascunhos, fotos e fila offline).
+ * Remove apenas o cache legado "app-pages" (estratégia antiga de navegação).
+ * O precache do Workbox NUNCA é apagado pelo app: a versão nova se instala por
+ * cima e o próprio Service Worker remove os arquivos antigos ao ativar.
  */
-const isSafeAppShellCache = (name: string) => /^workbox-precache-/.test(name) || name === 'app-pages';
-
-const clearAppShellCaches = async () => {
-  if (!('caches' in window)) return;
+const clearLegacyPageCache = async () => {
+  if (typeof caches === 'undefined') return;
   try {
-    const names = await caches.keys();
-    await Promise.allSettled(names.filter(isSafeAppShellCache).map((n) => caches.delete(n)));
+    await caches.delete('app-pages');
   } catch {
     /* ignore */
   }
@@ -247,23 +246,68 @@ const verifyNewVersionAvailable = async (): Promise<PrepareResult> => {
   }
 };
 
+/** Tempo máximo para o Service Worker novo baixar e guardar todos os arquivos. */
+export const SW_INSTALL_TIMEOUT_MS = 3 * 60 * 1000;
+
+const waitForWorkerState = (worker: ServiceWorker, ms: number): Promise<string> =>
+  new Promise((resolve) => {
+    if (ms <= 0) return resolve('timeout');
+    const timer = setTimeout(() => { worker.removeEventListener('statechange', onChange); resolve('timeout'); }, ms);
+    const onChange = () => { clearTimeout(timer); worker.removeEventListener('statechange', onChange); resolve(worker.state); };
+    worker.addEventListener('statechange', onChange);
+  });
+
 /**
- * Troca para a versão nova: verifica disponibilidade, desliga o SW antigo
- * (o novo é registrado no próximo carregamento), limpa só o app-shell e recarrega.
- * Se algo falhar, NÃO recarrega: o app continua utilizável.
+ * Instala a versão nova POR CIMA da atual: pede a atualização do Service Worker e
+ * espera ele terminar a instalação (o Workbox só conclui depois de guardar todos os
+ * arquivos) e ficar ativo. Se a instalação falhar, nada muda: o Service Worker e o
+ * cache da versão atual continuam funcionando e a página não é recarregada.
+ */
+export const prepareServiceWorkerForUpdate = async (timeoutMs = SW_INSTALL_TIMEOUT_MS): Promise<PrepareResult> => {
+  if (typeof navigator === 'undefined' || !('serviceWorker' in navigator)) return { ok: true };
+  let reg: ServiceWorkerRegistration | undefined;
+  try {
+    reg = await navigator.serviceWorker.getRegistration();
+  } catch {
+    reg = undefined;
+  }
+  if (!reg) return { ok: true }; // sem Service Worker: nada a preservar
+  try {
+    await reg.update();
+  } catch {
+    return { ok: false, reason: navigator.onLine === false ? 'offline' : 'unavailable' };
+  }
+  const deadline = Date.now() + timeoutMs;
+  for (;;) {
+    const pending = reg.installing || reg.waiting;
+    const active = reg.active;
+    if (!pending && active && active.state === 'activated') break;
+    const worker = pending || active;
+    if (!worker) return { ok: false, reason: 'unavailable' };
+    if (worker === reg.waiting) worker.postMessage({ type: 'SKIP_WAITING' });
+    const state = await waitForWorkerState(worker, deadline - Date.now());
+    if (state === 'redundant' && worker !== reg.active) return { ok: false, reason: 'unavailable' };
+    if (state === 'timeout') return { ok: false, reason: 'unavailable' };
+  }
+  // Conferência final: arquivos do Service Worker ativo presentes no cache.
+  const readiness = await getOfflineReadiness();
+  if (readiness.state === 'preparing' || readiness.state === 'failed') {
+    await retryOfflinePreparation();
+  }
+  return { ok: true };
+};
+
+/**
+ * Troca para a versão nova: verifica disponibilidade no servidor, instala a nova
+ * versão por cima da atual e só então recarrega. Se algo falhar, NÃO recarrega:
+ * o app continua utilizável e abrindo offline com a versão atual.
  */
 const applyUpdate = async (): Promise<PrepareResult> => {
   const check = await verifyNewVersionAvailable();
   if (!check.ok) return check;
-  if ('serviceWorker' in navigator) {
-    try {
-      const regs = await navigator.serviceWorker.getRegistrations();
-      await Promise.allSettled(regs.map((r) => r.unregister()));
-    } catch {
-      /* ignore */
-    }
-  }
-  await clearAppShellCaches();
+  const prepared = await prepareServiceWorkerForUpdate();
+  if (!prepared.ok) return prepared;
+  await clearLegacyPageCache();
   const url = new URL(window.location.href);
   url.searchParams.set('_v', Date.now().toString());
   window.location.replace(url.toString());

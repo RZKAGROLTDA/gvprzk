@@ -2,6 +2,28 @@ import { useState, useEffect, createContext, useContext } from 'react';
 import { supabase } from '@/integrations/supabase/client';
 import type { User, Session } from '@supabase/supabase-js';
 import { clearAllActiveFiliais } from '@/lib/activeFilial';
+import { clearOfflineProfile, isDeviceOffline } from '@/lib/offlineProfile';
+
+/**
+ * Sem internet, o supabase-js não consegue renovar um token vencido e devolve
+ * sessão nula, mas MANTÉM a sessão no armazenamento (falha temporária). Nesse caso
+ * usamos essa mesma sessão só para identificar o usuário e abrir o app; nenhuma
+ * credencial nova é guardada. Com a conexão de volta, o próprio supabase-js renova
+ * ou encerra a sessão (SIGNED_OUT), e o servidor continua decidindo permissões.
+ */
+const readStoredSessionWhenOffline = async (): Promise<Session | null> => {
+  if (!isDeviceOffline()) return null;
+  try {
+    const auth = supabase.auth as unknown as { storage?: { getItem: (k: string) => unknown }; storageKey?: string };
+    if (!auth.storage || !auth.storageKey) return null;
+    const raw = await auth.storage.getItem(auth.storageKey);
+    const parsed = typeof raw === 'string' ? JSON.parse(raw) : raw;
+    const s = (parsed as { currentSession?: Session })?.currentSession ?? parsed;
+    return s && typeof s === 'object' && (s as Session).user?.id && (s as Session).refresh_token ? (s as Session) : null;
+  } catch {
+    return null;
+  }
+};
 
 interface AuthContextType {
   user: User | null;
@@ -37,7 +59,11 @@ export const useAuthProvider = () => {
       setUser(nextSession?.user ?? null);
     };
 
-    const { data: { subscription } } = supabase.auth.onAuthStateChange((_event, nextSession) => {
+    const { data: { subscription } } = supabase.auth.onAuthStateChange((event, nextSession) => {
+      if (event === 'INITIAL_SESSION' && !nextSession && isDeviceOffline()) {
+        // Leitura inicial sem internet: a busca abaixo decide (sessão local, se existir).
+        return;
+      }
       applySession(nextSession);
       // Determinístico: qualquer evento de auth libera o gate.
       if (active) setLoading(false);
@@ -48,7 +74,7 @@ export const useAuthProvider = () => {
     (async () => {
       try {
         const { data } = await supabase.auth.getSession();
-        applySession(data.session ?? null);
+        applySession(data.session ?? (await readStoredSessionWhenOffline()));
       } catch (error) {
         console.warn('useAuthProvider: falha ao ler sessão local', error);
         applySession(null);
@@ -88,6 +114,7 @@ export const useAuthProvider = () => {
   const signOut = async () => {
     try {
       await supabase.auth.signOut();
+      clearOfflineProfile();
       localStorage.clear();
       // Filial ativa é por usuário: nunca deve sobreviver ao logout.
       clearAllActiveFiliais();

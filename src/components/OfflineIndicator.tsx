@@ -5,6 +5,7 @@ import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Separator } from '@/components/ui/separator';
 import { useOffline } from '@/hooks/useOffline';
 import { useProfile } from '@/hooks/useProfile';
+import { OfflineReadinessStatus } from '@/components/OfflineReadinessStatus';
 import { Wifi, WifiOff, RefreshCw, Database, Clock, Trash2, User, Building } from 'lucide-react';
 import { format } from 'date-fns';
 import { ptBR } from 'date-fns/locale';
@@ -81,6 +82,8 @@ export const OfflineIndicator: React.FC = () => {
             </Button>
           </div>
         )}
+
+        <OfflineReadinessStatus />
 
         {/* Indicador de Sincronização */}
         {isSyncing && (
