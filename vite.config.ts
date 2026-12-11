@@ -65,37 +65,22 @@ export default defineConfig(({ mode }) => {
         clientsClaim: true,
         skipWaiting: true,
         cleanupOutdatedCaches: true,
-        // HTML fora do precache: a tela inicial vem sempre da rede (NetworkFirst abaixo).
-        globPatterns: ['**/*.{js,css,ico,png,svg,woff,woff2}'],
+        // index.html no precache: qualquer rota do app abre offline (SPA).
+        // version.json fica fora (sempre consultado direto na rede).
+        globPatterns: ['**/*.{js,css,html,ico,png,svg,woff,woff2}'],
         maximumFileSizeToCacheInBytes: 5 * 1024 * 1024, // 5 MB limit
-        navigateFallback: null,
+        navigateFallback: '/index.html',
+        navigateFallbackDenylist: [
+          /^\/~oauth/,
+          /^\/api\//,
+          /^\/auth\//,
+          /^\/rest\//,
+          /^\/functions\//,
+          /^\/storage\//,
+          /^\/realtime\//,
+          /\/[^/?]+\.[^/]+$/, // arquivos com extensão (version.json, sw.js, manifest etc.)
+        ],
         runtimeCaching: [
-          {
-            // Navegação: rede primeiro; cópia local só sem internet (offline preservado).
-            urlPattern: ({ request, url }: any) =>
-              request.mode === 'navigate' && !url.pathname.startsWith('/~oauth') && !url.pathname.startsWith('/api'),
-            handler: 'NetworkFirst',
-            options: {
-              cacheName: 'app-pages',
-              networkTimeoutSeconds: 5,
-              expiration: { maxEntries: 30 },
-              cacheableResponse: { statuses: [200] },
-              plugins: [
-                {
-                  // SPA: toda rota usa o mesmo index.html. Sem internet e sem cópia
-                  // desta rota, responde com o app-shell já guardado (evita "no-response").
-                  handlerDidError: async () => {
-                    const cache = await (globalThis as any).caches.open('app-pages');
-                    const shell = (await cache.match('/', { ignoreSearch: true }))
-                      || (await cache.match('/index.html', { ignoreSearch: true }));
-                    if (shell) return shell;
-                    const keys = await cache.keys();
-                    return keys.length ? (await cache.match(keys[0])) || undefined : undefined;
-                  },
-                },
-              ],
-            },
-          },
           // ⚠️ Removido cache NetworkFirst do Supabase API:
           // ele segurava requisições antigas por até 24h (inclusive bundles antigos
           // já invalidados que continuavam fazendo upsert direto em tabelas).
