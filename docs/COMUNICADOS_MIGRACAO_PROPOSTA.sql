@@ -42,7 +42,7 @@ CREATE OR REPLACE FUNCTION public.can_manage_announcement(p_filiais uuid[], p_di
 RETURNS boolean LANGUAGE sql STABLE SECURITY DEFINER SET search_path = public AS $$
   SELECT auth.uid() IS NOT NULL AND public.is_active_approved_user() AND (
     public.has_role(auth.uid(),'admin') OR public.has_role(auth.uid(),'manager')
-    OR (public.has_role(auth.uid(),'supervisor')   -- ver pergunta pendente
+    OR (public.has_role(auth.uid(),'supervisor')   -- supervisor: só filiais principal + adicionais ativas
         AND cardinality(public.announcement_filial_ids(p_filiais,p_divs)) > 0
         AND public.announcement_filial_ids(p_filiais,p_divs) <@ public.get_user_filial_ids(auth.uid())));
 $$;
