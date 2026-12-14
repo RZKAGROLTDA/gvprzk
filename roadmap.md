@@ -105,3 +105,4 @@
 - [x] Correção pontual das 2 atividades (12 oportunidades)
 - [x] Filtros de RAC, situação e revisita também nas atividades; agendamento abre a programação
 - [ ] Validação na tela pelo usuário
+- Comunicados: aguardando autorização do SQL (docs/COMUNICADOS_MIGRACAO_PROPOSTA.sql) e definição de gerente com abrangência limitada; depois bucket, tela, menu e card no Meu Dia.
