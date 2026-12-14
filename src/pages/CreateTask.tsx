@@ -14,7 +14,8 @@ import { format } from 'date-fns';
 import { ptBR } from 'date-fns/locale';
 import { Calendar as CalendarIcon, Clock, MapPin, User, Building, CheckSquare, Camera, FileText, Plus, X, Download, RotateCcw, Phone, Wrench, Search, Check, CheckCircle, XCircle, Settings, ShoppingCart } from 'lucide-react';
 import { Task, ProductType, Reminder } from '@/types/task';
-import { cn } from '@/lib/utils';
+import { cn, formatDateToLocal, parseLocalDate } from '@/lib/utils';
+import { earliestRetroactiveDate, isAllowedRealizationDate } from '@/lib/retroactiveActivityDate';
 import { PhotoUpload } from '@/components/PhotoUpload';
 import { PRODUCT_PHOTOS_BUCKET } from '@/lib/mediaStorage';
 import { CheckInLocation } from '@/components/CheckInLocation';
@@ -167,6 +168,7 @@ const CreateTask: React.FC<CreateTaskProps> = ({
   const [taskCategory, setTaskCategory] = useState<'field-visit' | 'call' | 'workshop-checklist'>(selectedTaskType);
   const [whatsappWebhook, setWhatsappWebhook] = useState('');
   const [isSubmitting, setIsSubmitting] = useState(false);
+  const [realizationDate, setRealizationDate] = useState(() => formatDateToLocal(new Date()));
   const submissionLockRef = useRef(false);
   // Identificador único desta operação de criação. Gerado quando o formulário
   // é iniciado e mantido durante toda a sua vida — inclusive em retries.
@@ -588,6 +590,7 @@ const CreateTask: React.FC<CreateTaskProps> = ({
 
   // Função para resetar todos os campos do formulário
   const resetAllFields = () => {
+    setRealizationDate(formatDateToLocal(new Date()));
     // Reset task state (mantém apenas filial)
     setTask({
       name: '',
@@ -955,9 +958,16 @@ ${taskData.observations ? `📝 *Observações:* ${taskData.observations}` : ''}
       return;
     }
 
-    // Capturar data e hora atual exatos no momento da criação
-    const now = new Date();
-    const currentTime = format(now, 'HH:mm');
+    // Data de realização (até 3 dias úteis retroativos); created_at no banco preserva o momento real do lançamento
+    if (!isAllowedRealizationDate(realizationDate)) {
+      submissionLockRef.current = false;
+      setIsSubmitting(false);
+      toast({ title: "Data de realização inválida", description: "Escolha uma data entre os últimos 3 dias úteis e hoje.", variant: "destructive" });
+      return;
+    }
+    const realNow = new Date();
+    const now = realizationDate === formatDateToLocal(realNow) ? realNow : parseLocalDate(realizationDate);
+    const currentTime = format(realNow, 'HH:mm');
     const taskData = {
       ...task,
       taskType: getTaskTypeFromCategory(taskCategory),
@@ -1878,6 +1888,23 @@ ${taskData.observations ? `📝 *Observações:* ${taskData.observations}` : ''}
           </CardHeader>
           <CardContent className="space-y-4">
             
+          </CardContent>
+        </Card>
+        <Card className="mt-6">
+          <CardContent className="pt-6 grid grid-cols-1 md:grid-cols-3 gap-4">
+            <div className="space-y-2">
+              <Label htmlFor="realizationDate">Data de realização</Label>
+              <input
+                id="realizationDate"
+                type="date"
+                className="flex h-10 w-full rounded-md border border-input bg-background px-3 py-2 text-sm"
+                min={earliestRetroactiveDate()}
+                max={formatDateToLocal(new Date())}
+                value={realizationDate}
+                onChange={(e) => setRealizationDate(e.target.value)}
+              />
+              <p className="text-xs text-muted-foreground">Permitido até 3 dias úteis anteriores.</p>
+            </div>
           </CardContent>
         </Card>
         {/* Próxima Ação - visita a campo e ligação */}
