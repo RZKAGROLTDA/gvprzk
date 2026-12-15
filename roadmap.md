@@ -112,4 +112,5 @@
 - [x] Painel recolhível até três comunicados, mural e gestão sem novo item no menu.
 - [x] 15 testes direcionados e 22 verificações de RLS em transação revertida; build aprovado.
 - [ ] Conferência visual e envio real com login — sessão de teste indisponível neste Supabase externo; validação operacional do usuário.
-- [ ] Publicar — aguardando aprovação operacional do usuário.
+- [x] Publicar — aprovado pelo usuário; publicação solicitada em 15/12/2026.
+- [ ] Apertar a regra de leitura dos anexos para valer só para quem vê o comunicado — aguardando a resposta da pergunta aberta.
