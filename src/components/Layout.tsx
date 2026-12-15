@@ -25,6 +25,11 @@ const useNavigationItems = () => {
   return useMemo(() => ({
     navItems: [
       {
+        path: '/comunicados',
+        icon: Megaphone,
+        label: 'Comunicados e Destaques'
+      },
+      {
         path: '/meu-dia',
         icon: Sunrise,
         label: 'Meu Dia'

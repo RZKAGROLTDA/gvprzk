@@ -15,25 +15,29 @@ vi.mock('@/hooks/useAnnouncements', () => ({
 import { AnnouncementsPanel } from './AnnouncementsPanel';
 const row = (id: string) => ({ id, title: `Comunicado ${id}`, description: 'Descrição', category: 'geral', starts_on:'2020-01-01', ends_on:'2099-12-31', active:true, pinned:false, created_at:'2026-12-15', author_global:true, target_divisionais:[], target_filial_ids:['f1'] });
 beforeEach(() => { cleanup(); localStorage.clear(); m.roles = { isAdmin:false, isManager:true, isSupervisor:false }; m.rows=['1','2','3','4'].map(row); });
-describe('painel dentro do Meu Dia', () => {
-  it('mostra até três, expande o mural completo e recolhe o painel', () => {
+describe('página Comunicados e Destaques', () => {
+  it('mostra todos os vigentes, com os destaques no topo', () => {
     m.rows[3].pinned=true;
     render(<AnnouncementsPanel filiais={[{id:'f1',nome:'Filial 1'}]} />);
-    expect(screen.getByRole('button',{name:/Comunicado 4/})).toBeTruthy();
-    expect(screen.queryByRole('button',{name:/Comunicado 3/})).toBeNull();
-    fireEvent.click(screen.getByRole('button',{name:'Ver todos'}));
+    const cards = screen.getAllByRole('button',{name:/Comunicado \d/});
+    expect(cards).toHaveLength(4);
+    expect(cards[0].textContent).toContain('Comunicado 4');
+    expect(screen.getByRole('region',{name:'Destaques'}).textContent).toContain('Comunicado 4');
+    fireEvent.click(cards[1]);
     expect(screen.getByRole('dialog')).toBeTruthy();
-    expect(screen.getByRole('dialog').textContent).toContain('Comunicado 3');
-    fireEvent.click(screen.getByRole('button',{name:'Close'}));
-    fireEvent.click(screen.getByRole('button',{name:'Recolher ou expandir comunicados'}));
-    expect(screen.queryByRole('button',{name:/Comunicado 4/})).toBeNull();
-    expect(localStorage.getItem('gvps:comunicados-recolhido')).toBe('1');
+  });
+  it('sem comunicados vigentes mostra a mensagem, inclusive para usuário comum', () => {
+    m.roles={isAdmin:false,isManager:false,isSupervisor:false};
+    m.rows=[{...row('1'), ends_on:'2020-01-02'}];
+    render(<AnnouncementsPanel filiais={[]} />);
+    expect(screen.getByText('Nenhum comunicado disponível no momento')).toBeTruthy();
+    expect(screen.queryByRole('button',{name:/Comunicado 1/})).toBeNull();
   });
   it('usuário comum não tem botão de gestão', () => {
     m.roles={isAdmin:false,isManager:false,isSupervisor:false};
     render(<AnnouncementsPanel filiais={[]} />);
     expect(screen.queryByRole('button',{name:'Gerenciar'})).toBeNull();
-    expect(screen.getByRole('button',{name:'Ver todos'})).toBeTruthy();
+    expect(screen.getAllByRole('button',{name:/Comunicado \d/})).toHaveLength(4);
   });
   it('supervisor não recebe edição/desativação de comunicado da administração', () => {
     m.roles={isAdmin:false,isManager:false,isSupervisor:true};

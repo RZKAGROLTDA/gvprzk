@@ -1,5 +1,5 @@
 import React from 'react';
-import { ChevronDown, ExternalLink, FileText, Megaphone, Pin, Plus, Settings2 } from 'lucide-react';
+import { ExternalLink, FileText, Megaphone, Pin, Plus, Settings2 } from 'lucide-react';
 import { Card } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
@@ -10,7 +10,6 @@ import { Switch } from '@/components/ui/switch';
 import { Checkbox } from '@/components/ui/checkbox';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog';
-import { Collapsible, CollapsibleContent, CollapsibleTrigger } from '@/components/ui/collapsible';
 import { useToast } from '@/hooks/use-toast';
 import { useUserRole } from '@/hooks/useUserRole';
 import { useUserFiliais } from '@/hooks/useUserFiliais';
@@ -22,7 +21,6 @@ import {
   useSetAnnouncementActive,
 } from '@/hooks/useAnnouncements';
 import {
-  ANNOUNCEMENT_PANEL_LIMIT,
   CATEGORY_LABELS,
   STATUS_LABELS,
   announcementStatus,
@@ -39,12 +37,9 @@ import {
 } from '@/lib/announcements';
 import { formatDateDisplay, formatDateToLocal } from '@/lib/utils';
 
-const COLLAPSE_KEY = 'gvps:comunicados-recolhido';
-
 type View =
-  | { mode: 'all' }
   | { mode: 'manage' }
-  | { mode: 'detail'; item: Announcement; back: 'all' | 'manage' | null }
+  | { mode: 'detail'; item: Announcement; back: 'manage' | null }
   | { mode: 'form'; item: Announcement | null };
 
 interface Props {
@@ -61,9 +56,9 @@ const AnnouncementCard: React.FC<{ item: Announcement; onOpen: () => void }> = (
   <button
     type="button"
     onClick={onOpen}
-    className="flex w-full items-stretch gap-3 overflow-hidden rounded-md border bg-card p-2.5 text-left transition-colors hover:bg-muted/50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+    className="flex h-full w-full items-stretch gap-3 overflow-hidden rounded-md border bg-card p-3 text-left transition-colors hover:bg-muted/50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
   >
-    {item.image_path && <Thumb path={item.image_path} className="h-16 w-16 shrink-0 rounded object-cover" />}
+    {item.image_path && <Thumb path={item.image_path} className="h-20 w-20 shrink-0 rounded object-cover sm:h-24 sm:w-24" />}
     <div className="min-w-0 flex-1 space-y-1">
       <div className="flex flex-wrap items-center gap-1.5">
         {item.pinned && (
@@ -74,8 +69,12 @@ const AnnouncementCard: React.FC<{ item: Announcement; onOpen: () => void }> = (
         <Badge variant="secondary" className="px-1.5 py-0 text-[10px]">{CATEGORY_LABELS[item.category]}</Badge>
       </div>
       <p className="truncate text-sm font-semibold">{item.title}</p>
-      {item.description && <p className="line-clamp-2 text-xs text-muted-foreground">{item.description}</p>}
-      <p className="text-[11px] text-muted-foreground">Até {formatDateDisplay(item.ends_on)}</p>
+      {item.description && <p className="line-clamp-3 whitespace-pre-line text-xs text-muted-foreground">{item.description}</p>}
+      <p className="flex flex-wrap items-center gap-x-3 gap-y-1 text-[11px] text-muted-foreground">
+        <span>Até {formatDateDisplay(item.ends_on)}</span>
+        {item.attachment_path && <span className="inline-flex items-center gap-1"><FileText className="h-3 w-3" /> PDF anexo</span>}
+        {item.link_url && <span className="inline-flex items-center gap-1"><ExternalLink className="h-3 w-3" /> Link</span>}
+      </p>
     </div>
   </button>
 );
@@ -278,23 +277,16 @@ export const AnnouncementsPanel: React.FC<Props> = ({ filiais }) => {
   const { filialIds } = useUserFiliais();
   const { data: all = [], isLoading, isError } = useAnnouncements();
   const setActive = useSetAnnouncementActive();
-  const [open, setOpen] = React.useState(() => {
-    try { return localStorage.getItem(COLLAPSE_KEY) !== '1'; } catch { return true; }
-  });
   const [view, setView] = React.useState<View | null>(null);
 
   const today = formatDateToLocal(new Date());
   const manager = { isGlobal: !!(isAdmin || isManager), isSupervisor: !!isSupervisor };
   const canManage = canManageAnnouncements(manager);
   const mural = React.useMemo(() => muralAnnouncements(all, today), [all, today]);
-  const shown = mural.slice(0, ANNOUNCEMENT_PANEL_LIMIT);
+  const pinned = mural.filter((a) => a.pinned);
+  const others = mural.filter((a) => !a.pinned);
   const filialNames = React.useMemo(() => Object.fromEntries(filiais.map((f) => [f.id, f.nome])), [filiais]);
   const filialOptions = manager.isGlobal ? filiais : filiais.filter((f) => filialIds.includes(f.id));
-
-  const changeOpen = (value: boolean) => {
-    setOpen(value);
-    try { localStorage.setItem(COLLAPSE_KEY, value ? '0' : '1'); } catch { /* preferência visual apenas */ }
-  };
 
   const toggleActive = async (item: Announcement) => {
     try {
@@ -305,55 +297,62 @@ export const AnnouncementsPanel: React.FC<Props> = ({ filiais }) => {
     }
   };
 
-  // Sem comunicados e sem permissão de gestão: nada a mostrar, o Meu Dia fica como sempre.
-  if (isLoading || isError || (mural.length === 0 && !canManage)) return null;
-
   const title =
-    view?.mode === 'all' ? 'Comunicados e Destaques'
-    : view?.mode === 'manage' ? 'Gerenciar comunicados'
+    view?.mode === 'manage' ? 'Gerenciar comunicados'
     : view?.mode === 'form' ? (view.item ? 'Editar comunicado' : 'Novo comunicado')
     : view?.mode === 'detail' ? view.item.title : '';
 
   return (
     <>
-      <Collapsible open={open} onOpenChange={changeOpen}>
-        <Card className="p-3">
-          <div className="flex flex-wrap items-center gap-2">
-            <CollapsibleTrigger asChild>
-              <button type="button" className="flex min-w-0 flex-1 items-center gap-2 text-left" aria-label="Recolher ou expandir comunicados">
-                <Megaphone className="h-4 w-4 shrink-0 text-primary" />
-                <span className="truncate text-sm font-semibold">Comunicados e Destaques</span>
-                <Badge variant="secondary" className="shrink-0">{mural.length}</Badge>
-                <ChevronDown className={`h-4 w-4 shrink-0 text-muted-foreground transition-transform ${open ? 'rotate-180' : ''}`} />
-              </button>
-            </CollapsibleTrigger>
-            <div className="flex shrink-0 items-center gap-1">
-              {mural.length > 0 && (
-                <Button variant="ghost" size="sm" className="h-8 px-2" onClick={() => setView({ mode: 'all' })}>Ver todos</Button>
-              )}
-              {canManage && (
-                <Button variant="outline" size="sm" className="h-8 px-2" onClick={() => setView({ mode: 'manage' })}>
-                  <Settings2 className="mr-1.5 h-4 w-4" /> Gerenciar
-                </Button>
-              )}
-            </div>
-          </div>
-          {!open && shown[0] && (
-            <p className="mt-1 truncate text-xs text-muted-foreground">{shown[0].pinned ? 'Destaque: ' : ''}{shown[0].title}</p>
+      <div className="space-y-4">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <h1 className="flex items-center gap-2 text-2xl font-bold">
+            <Megaphone className="h-6 w-6 shrink-0 text-primary" /> Comunicados e Destaques
+          </h1>
+          {canManage && (
+            <Button variant="outline" size="sm" onClick={() => setView({ mode: 'manage' })}>
+              <Settings2 className="mr-1.5 h-4 w-4" /> Gerenciar
+            </Button>
           )}
-          <CollapsibleContent>
-            {shown.length === 0 ? (
-              <p className="mt-2 text-xs text-muted-foreground">Nenhum comunicado vigente.</p>
-            ) : (
-              <div className="mt-3 grid gap-2 md:grid-cols-3">
-                {shown.map((item) => (
-                  <AnnouncementCard key={item.id} item={item} onOpen={() => setView({ mode: 'detail', item, back: null })} />
-                ))}
-              </div>
+        </div>
+
+        {isLoading ? (
+          <div className="flex justify-center py-16" role="status" aria-label="Carregando comunicados">
+            <div className="h-8 w-8 animate-spin rounded-full border-b-2 border-primary" />
+          </div>
+        ) : isError ? (
+          <Card className="p-6 text-center text-sm text-muted-foreground">
+            Não foi possível carregar os comunicados. Verifique a conexão e tente novamente.
+          </Card>
+        ) : mural.length === 0 ? (
+          <Card className="p-8 text-center text-sm text-muted-foreground">Nenhum comunicado disponível no momento</Card>
+        ) : (
+          <>
+            {pinned.length > 0 && (
+              <section aria-label="Destaques" className="space-y-2">
+                <h2 className="flex items-center gap-1.5 text-sm font-semibold text-muted-foreground">
+                  <Pin className="h-4 w-4" /> Destaques
+                </h2>
+                <div className="grid gap-3 md:grid-cols-2">
+                  {pinned.map((item) => (
+                    <AnnouncementCard key={item.id} item={item} onOpen={() => setView({ mode: 'detail', item, back: null })} />
+                  ))}
+                </div>
+              </section>
             )}
-          </CollapsibleContent>
-        </Card>
-      </Collapsible>
+            {others.length > 0 && (
+              <section aria-label="Comunicados" className="space-y-2">
+                {pinned.length > 0 && <h2 className="text-sm font-semibold text-muted-foreground">Demais comunicados</h2>}
+                <div className="grid gap-3 md:grid-cols-2 xl:grid-cols-3">
+                  {others.map((item) => (
+                    <AnnouncementCard key={item.id} item={item} onOpen={() => setView({ mode: 'detail', item, back: null })} />
+                  ))}
+                </div>
+              </section>
+            )}
+          </>
+        )}
+      </div>
 
       <Dialog open={!!view} onOpenChange={(o) => !o && setView(null)}>
         <DialogContent className="max-h-[90vh] w-[calc(100vw-1.5rem)] max-w-2xl overflow-y-auto">
@@ -362,20 +361,12 @@ export const AnnouncementsPanel: React.FC<Props> = ({ filiais }) => {
             <DialogDescription className="sr-only">Comunicados e Destaques da Semana</DialogDescription>
           </DialogHeader>
 
-          {view?.mode === 'all' && (
-            <div className="grid gap-2 sm:grid-cols-2">
-              {mural.map((item) => (
-                <AnnouncementCard key={item.id} item={item} onOpen={() => setView({ mode: 'detail', item, back: 'all' })} />
-              ))}
-            </div>
-          )}
-
           {view?.mode === 'detail' && (
             <>
               <Detail item={view.item} />
               {view.back && (
                 <DialogFooter>
-                  <Button variant="outline" onClick={() => setView({ mode: view.back as 'all' | 'manage' })}>Voltar</Button>
+                  <Button variant="outline" onClick={() => setView({ mode: 'manage' })}>Voltar</Button>
                 </DialogFooter>
               )}
             </>

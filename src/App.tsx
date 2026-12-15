@@ -9,7 +9,7 @@ import { Toaster as Sonner } from "@/components/ui/sonner";
 import { Toaster as HotToaster } from "react-hot-toast";
 import { TooltipProvider } from "@/components/ui/tooltip";
 import { useQueryClient } from "@tanstack/react-query";
-import { BrowserRouter, Routes, Route, useLocation } from "react-router-dom";
+import { Navigate, BrowserRouter, Routes, Route, useLocation } from "react-router-dom";
 import { applyUpdateOnNavigation } from "@/lib/appUpdate";
 import { Layout } from "@/components/Layout";
 import { AuthProvider } from '@/components/AuthProvider';
@@ -25,7 +25,7 @@ const SalesFunnel = lazyPage(() => import("./components/SalesFunnel").then((m) =
 const NotificationsAdmin = lazyPage(() => import("./pages/NotificationsAdmin"));
 const MyDay = lazyPage(() => import("./pages/MyDay"));
 const Projecao = lazyPage(() => import("./pages/Projecao"));
-const MyDayLanding = lazyPage(() => import("@/components/myday/MyDayLanding").then((m) => ({ default: m.MyDayLanding })));
+const Announcements = lazyPage(() => import("./pages/Announcements"));
 const CreateTask = lazyPage(() => import("./pages/CreateTask"));
 const CreateFieldVisit = lazyPage(() => import("./pages/CreateFieldVisit"));
 const CreateCall = lazyPage(() => import("./pages/CreateCall"));
@@ -118,7 +118,8 @@ const ProtectedRoutes: React.FC<ProtectedRoutesProps> = ({ user, profile }) => {
     <TaskEditorProvider>
     <React.Suspense fallback={<RouteFallback />}>
     <Routes>
-      <Route path="/" element={<Layout><MyDayLanding /></Layout>} />
+      <Route path="/" element={<Navigate to="/comunicados" replace />} />
+      <Route path="/comunicados" element={<Layout><ErrorBoundary title="Não foi possível exibir os Comunicados"><Announcements /></ErrorBoundary></Layout>} />
       <Route path="/meu-dia" element={<Layout><ErrorBoundary title="Não foi possível exibir o Meu Dia"><MyDay /></ErrorBoundary></Layout>} />
       <Route path="/admin/notificacoes" element={<Layout><ErrorBoundary title="Não foi possível exibir as notificações"><NotificationsAdmin /></ErrorBoundary></Layout>} />
       <Route path="/dashboard" element={<Layout><SalesFunnel /></Layout>} />

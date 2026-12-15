@@ -34,7 +34,6 @@ import { useActiveFilialFilter } from '@/hooks/useActiveFilialFilter';
 import { CommercialHeadline, CommercialPeriodFilter, type PeriodRange } from '@/components/myday/CommercialPerformance';
 import { commercialPerformance, type CommercialPeriod } from '@/lib/myDayPerformance';
 import { MyDayShareMe, MyDayShareTeam } from '@/components/myday/MyDayShare';
-import { AnnouncementsPanel } from '@/components/myday/AnnouncementsPanel';
 
 const BUCKETS: MyDayBucket[] = ['overdue', 'today', 'upcoming'];
 
@@ -236,8 +235,6 @@ const MyDay: React.FC = () => {
           Atualizar
         </Button>
       </div>
-
-      <AnnouncementsPanel filiais={filiais} />
 
       <CommercialPeriodFilter period={period} onChange={setPeriod} range={range} onRangeChange={setRange} today={data?.user?.today} window={tab === 'team' ? team.data?.commercial_window : data?.commercial_window} />
       {showTeam && !rolesLoading && filialOptions.length > 0 && (
