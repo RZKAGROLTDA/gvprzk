@@ -1,0 +1,1 @@
+- Announcements live only inside MyDay; table/storage RLS enforce scope and immutable authorship, files use announcement-ID folders and unique replacement names so private paths cannot cross records.

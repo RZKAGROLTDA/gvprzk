@@ -106,3 +106,10 @@
 - [x] Filtros de RAC, situação e revisita também nas atividades; agendamento abre a programação
 - [ ] Validação na tela pelo usuário
 - Comunicados: aguardando autorização do SQL (docs/COMUNICADOS_MIGRACAO_PROPOSTA.sql) e definição de gerente com abrangência limitada; depois bucket, tela, menu e card no Meu Dia.
+
+## Comunicados dentro do Meu Dia
+- [x] Migração, autoria imutável e acesso de anexos por comunicado; bucket privado criado.
+- [x] Painel recolhível até três comunicados, mural e gestão sem novo item no menu.
+- [x] 15 testes direcionados e 22 verificações de RLS em transação revertida; build aprovado.
+- [ ] Conferência visual e envio real com login — sessão de teste indisponível neste Supabase externo; validação operacional do usuário.
+- [ ] Publicar — aguardando aprovação operacional do usuário.

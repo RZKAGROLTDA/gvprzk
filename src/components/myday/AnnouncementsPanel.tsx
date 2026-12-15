@@ -391,7 +391,7 @@ export const AnnouncementsPanel: React.FC<Props> = ({ filiais }) => {
               {all.length === 0 && <p className="text-sm text-muted-foreground">Nenhum comunicado cadastrado.</p>}
               {sortAnnouncements(all).map((item) => {
                 const status = announcementStatus(item, today);
-                const editable = canEditAnnouncement(item, manager);
+                const editable = canEditAnnouncement(item, manager) && (manager.isGlobal || (item.target_divisionais.length === 0 && item.target_filial_ids.length > 0 && item.target_filial_ids.every((id) => filialIds.includes(id))));
                 return (
                   <div key={item.id} className="flex flex-col gap-2 rounded-md border p-2.5 sm:flex-row sm:items-center">
                     <button type="button" className="min-w-0 flex-1 text-left" onClick={() => setView({ mode: 'detail', item, back: 'manage' })}>

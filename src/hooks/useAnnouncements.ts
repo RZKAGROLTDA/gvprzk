@@ -1,3 +1,4 @@
+import { useRef } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { supabase } from '@/integrations/supabase/client';
 import { useAuth } from '@/hooks/useAuth';
@@ -18,13 +19,18 @@ export const useAnnouncements = () => {
     queryKey: [KEY, user?.id ?? null],
     enabled: !!user?.id,
     queryFn: async () => {
-      const { data, error } = await supabase
-        .from('announcements')
-        .select(ANNOUNCEMENT_COLUMNS)
-        .order('created_at', { ascending: false })
-        .limit(300);
-      if (error) throw error;
-      return (data ?? []) as unknown as Announcement[];
+      const rows: Announcement[] = [];
+      let cursor: string | null = null;
+      do {
+        let request = supabase.from('announcements').select(ANNOUNCEMENT_COLUMNS).order('id').limit(500);
+        if (cursor) request = request.gt('id', cursor);
+        const { data, error } = await request;
+        if (error) throw error;
+        const page = (data ?? []) as unknown as Announcement[];
+        rows.push(...page);
+        cursor = page.length === 500 ? page[page.length - 1].id : null;
+      } while (cursor);
+      return rows;
     },
     staleTime: 5 * 60 * 1000,
     refetchOnWindowFocus: false,
@@ -45,10 +51,11 @@ export const useAnnouncementDivisionais = (enabled: boolean) =>
   });
 
 /** Endereço temporário do arquivo privado; o servidor só libera se o comunicado é visível ao usuário. */
-export const useAnnouncementFileUrl = (path: string | null | undefined) =>
-  useQuery({
-    queryKey: [KEY, 'file', path ?? null],
-    enabled: !!path,
+export const useAnnouncementFileUrl = (path: string | null | undefined) => {
+  const { user } = useAuth();
+  return useQuery({
+    queryKey: [KEY, 'file', user?.id ?? null, path ?? null],
+    enabled: !!path && !!user,
     queryFn: async () => {
       const { data, error } = await supabase.storage.from(ANNOUNCEMENTS_BUCKET).createSignedUrl(path as string, 3600);
       if (error) throw error;
@@ -59,6 +66,7 @@ export const useAnnouncementFileUrl = (path: string | null | undefined) =>
     refetchOnWindowFocus: false,
     retry: 1,
   });
+};
 
 async function uploadFile(announcementId: string, file: File): Promise<string> {
   const path = announcementFilePath(announcementId, file.type, crypto.randomUUID());
@@ -78,6 +86,7 @@ export interface SaveAnnouncementInput {
 
 export const useSaveAnnouncement = () => {
   const qc = useQueryClient();
+  const createdId = useRef<string | null>(null);
   return useMutation({
     mutationFn: async ({ id, form, image, attachment }: SaveAnnouncementInput) => {
       const fields = {
@@ -91,7 +100,7 @@ export const useSaveAnnouncement = () => {
         target_filial_ids: form.target_filial_ids,
         pinned: form.pinned,
       };
-      let announcementId = id;
+      let announcementId = id ?? createdId.current;
       if (announcementId) {
         const { data, error } = await supabase.from('announcements').update(fields).eq('id', announcementId).select('id');
         if (error) throw error;
@@ -100,6 +109,7 @@ export const useSaveAnnouncement = () => {
         const { data, error } = await supabase.from('announcements').insert(fields).select('id').single();
         if (error) throw error;
         announcementId = data.id;
+        createdId.current = data.id;
       }
       // Arquivos só depois que o comunicado existe: o caminho fica preso à pasta dele.
       const paths: { image_path?: string; attachment_path?: string } = {};
@@ -111,7 +121,7 @@ export const useSaveAnnouncement = () => {
       }
       return announcementId as string;
     },
-    onSuccess: () => qc.invalidateQueries({ queryKey: [KEY] }),
+    onSettled: () => qc.invalidateQueries({ queryKey: [KEY] }),
   });
 };
 
@@ -123,6 +133,6 @@ export const useSetAnnouncementActive = () => {
       if (error) throw error;
       if (!data?.length) throw new Error('Você não tem permissão para alterar este comunicado.');
     },
-    onSuccess: () => qc.invalidateQueries({ queryKey: [KEY] }),
+    onSettled: () => qc.invalidateQueries({ queryKey: [KEY] }),
   });
 };
