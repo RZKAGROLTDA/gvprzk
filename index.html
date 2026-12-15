@@ -28,7 +28,95 @@
   </head>
 
   <body>
-    <div id="root"></div>
+    <div id="root">
+      <div id="boot-screen" style="min-height:100vh;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:16px;padding:24px;font-family:system-ui,-apple-system,'Segoe UI',Roboto,sans-serif;color:#334155;text-align:center;background:#ffffff">
+        <style>@keyframes boot-spin{to{transform:rotate(360deg)}}</style>
+        <div id="boot-spinner" style="width:48px;height:48px;border-radius:50%;border:4px solid #e2e8f0;border-top-color:#3b82f6;animation:boot-spin 0.9s linear infinite"></div>
+        <p id="boot-message" style="margin:0;max-width:420px;font-size:15px;line-height:1.5">Carregando o GVPS…</p>
+        <button id="boot-reload" type="button" style="display:none;padding:10px 24px;border:0;border-radius:8px;background:#3b82f6;color:#ffffff;font-size:15px;font-weight:600;cursor:pointer">Recarregar</button>
+      </div>
+    </div>
+    <script>
+      // Abertura protegida: indicador imediato e recuperação quando o arquivo principal
+      // não carrega (cópia antiga no aparelho). Uma única recarga automática por aba;
+      // nunca apaga cache, armazenamento, sessão ou fila offline.
+      (function () {
+        var KEY = 'gvps-boot-recovery';
+        var msg = document.getElementById('boot-message');
+        var btn = document.getElementById('boot-reload');
+        var spin = document.getElementById('boot-spinner');
+        var busy = false;
+        var touched = false;
+        function alive() { return !!document.getElementById('boot-screen'); }
+        function show(text, withButton) {
+          if (!alive()) return;
+          touched = true;
+          msg.textContent = text;
+          btn.style.display = withButton ? 'inline-block' : 'none';
+          spin.style.display = withButton ? 'none' : 'block';
+        }
+        function getFlag() { try { return sessionStorage.getItem(KEY); } catch (e) { return 'x'; } }
+        function setFlag() {
+          try { sessionStorage.setItem(KEY, String(Date.now())); return sessionStorage.getItem(KEY) !== null; } catch (e) { return false; }
+        }
+        function fail() {
+          show('Não foi possível abrir o GVPS. Seus dados, atividades pendentes e fotos estão preservados neste aparelho. Toque em Recarregar para tentar novamente.', true);
+        }
+        // Pede ao navegador a versão atual e espera ela ficar ativa (nada é apagado aqui).
+        function fetchCurrentVersion() {
+          if (!('serviceWorker' in navigator)) return Promise.resolve(true);
+          return navigator.serviceWorker.getRegistration().then(function (reg) {
+            if (!reg) return true;
+            return reg.update().then(function () {
+              var w = reg.installing || reg.waiting;
+              if (!w) return true;
+              return new Promise(function (resolve) {
+                var timer = setTimeout(function () { resolve(false); }, 180000);
+                function check() {
+                  if (w.state === 'activated') { clearTimeout(timer); resolve(true); }
+                  else if (w.state === 'redundant') { clearTimeout(timer); resolve(false); }
+                }
+                w.addEventListener('statechange', check);
+                check();
+              });
+            });
+          }).catch(function () { return false; });
+        }
+        function recover(manual) {
+          if (busy || !alive()) return;
+          if (navigator.onLine === false) {
+            show('Sem conexão com a internet. Seus dados salvos neste aparelho estão preservados. Reconecte e toque em Recarregar.', true);
+            return;
+          }
+          if (!manual && (getFlag() || !setFlag())) { fail(); return; }
+          busy = true;
+          show('Atualizando o GVPS…', false);
+          fetchCurrentVersion().then(function (ok) {
+            busy = false;
+            if (ok) window.location.reload(); else fail();
+          });
+        }
+        window.addEventListener('error', function (e) {
+          var t = e.target;
+          if (t && t.tagName === 'SCRIPT' && t.type === 'module') recover(false);
+        }, true);
+        btn.addEventListener('click', function () { recover(true); });
+        var slow = setTimeout(function () {
+          if (alive() && !busy && !touched) show('O carregamento está demorando mais que o normal. Aguarde ou toque em Recarregar.', true);
+        }, 20000);
+        // App abriu: encerra a vigilância e libera uma futura recuperação automática.
+        var root = document.getElementById('root');
+        if (root && 'MutationObserver' in window) {
+          var obs = new MutationObserver(function () {
+            if (alive()) return;
+            obs.disconnect();
+            clearTimeout(slow);
+            try { sessionStorage.removeItem(KEY); } catch (e) { /* ignore */ }
+          });
+          obs.observe(root, { childList: true });
+        }
+      })();
+    </script>
     <script type="module" src="/src/main.tsx"></script>
   </body>
 </html>
