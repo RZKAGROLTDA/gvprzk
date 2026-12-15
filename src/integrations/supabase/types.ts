@@ -94,6 +94,67 @@ export type Database = {
         }
         Relationships: []
       }
+      announcements: {
+        Row: {
+          active: boolean
+          attachment_path: string | null
+          author_global: boolean
+          category: string
+          created_at: string
+          created_by: string | null
+          description: string
+          ends_on: string
+          id: string
+          image_path: string | null
+          link_url: string | null
+          pinned: boolean
+          starts_on: string
+          target_divisionais: string[]
+          target_filial_ids: string[]
+          title: string
+          updated_at: string
+        }
+        ComputedFields: never
+        Insert: {
+          active?: boolean
+          attachment_path?: string | null
+          author_global?: boolean
+          category?: string
+          created_at?: string
+          created_by?: string | null
+          description?: string
+          ends_on: string
+          id?: string
+          image_path?: string | null
+          link_url?: string | null
+          pinned?: boolean
+          starts_on?: string
+          target_divisionais?: string[]
+          target_filial_ids?: string[]
+          title: string
+          updated_at?: string
+        }
+        Update: {
+          active?: boolean
+          attachment_path?: string | null
+          author_global?: boolean
+          category?: string
+          created_at?: string
+          created_by?: string | null
+          description?: string
+          ends_on?: string
+          id?: string
+          image_path?: string | null
+          link_url?: string | null
+          pinned?: boolean
+          starts_on?: string
+          target_divisionais?: string[]
+          target_filial_ids?: string[]
+          title?: string
+          updated_at?: string
+        }
+        Relationships: []
+      }
       audit_log: {
         Row: {
           created_at: string | null
@@ -4333,6 +4394,14 @@ export type Database = {
       }
     }
     Functions: {
+      announcement_filial_ids: {
+        Args: { p_divs: string[]; p_filiais: string[] }
+        Returns: string[]
+      }
+      announcement_targets_me: {
+        Args: { p_divs: string[]; p_filiais: string[] }
+        Returns: boolean
+      }
       calculate_task_partial_sales_value: {
         Args: { task_id: string }
         Returns: number
@@ -4351,6 +4420,14 @@ export type Database = {
         Returns: boolean
       }
       can_insert_vacation: { Args: { p_filial_id: string }; Returns: boolean }
+      can_manage_announcement: {
+        Args: {
+          p_author_global: boolean
+          p_divs: string[]
+          p_filiais: string[]
+        }
+        Returns: boolean
+      }
       can_manage_equipment_regularization: {
         Args: Record<PropertyKey, never>
         Returns: boolean
@@ -4926,6 +5003,12 @@ export type Database = {
           p_start_date?: string
         }
         Returns: Json
+      }
+      get_announcement_divisionais: {
+        Args: Record<PropertyKey, never>
+        Returns: {
+          divisional: string
+        }[]
       }
       get_clients_overview_v2: {
         Args: {
