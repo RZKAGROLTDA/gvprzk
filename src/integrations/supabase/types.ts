@@ -4394,14 +4394,6 @@ export type Database = {
       }
     }
     Functions: {
-      announcement_filial_ids: {
-        Args: { p_divs: string[]; p_filiais: string[] }
-        Returns: string[]
-      }
-      announcement_targets_me: {
-        Args: { p_divs: string[]; p_filiais: string[] }
-        Returns: boolean
-      }
       calculate_task_partial_sales_value: {
         Args: { task_id: string }
         Returns: number
@@ -4420,14 +4412,6 @@ export type Database = {
         Returns: boolean
       }
       can_insert_vacation: { Args: { p_filial_id: string }; Returns: boolean }
-      can_manage_announcement: {
-        Args: {
-          p_author_global: boolean
-          p_divs: string[]
-          p_filiais: string[]
-        }
-        Returns: boolean
-      }
       can_manage_equipment_regularization: {
         Args: Record<PropertyKey, never>
         Returns: boolean
