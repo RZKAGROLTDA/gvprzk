@@ -113,4 +113,5 @@
 - [x] 15 testes direcionados e 22 verificações de RLS em transação revertida; build aprovado.
 - [ ] Conferência visual e envio real com login — sessão de teste indisponível neste Supabase externo; validação operacional do usuário.
 - [x] Publicar — aprovado pelo usuário; publicação solicitada em 15/12/2026.
-- [ ] Apertar a regra de leitura dos anexos para valer só para quem vê o comunicado — aguardando a resposta da pergunta aberta.
+- [x] Reforçar leitura dos anexos com sessão ativa/aprovada e a mesma abrangência/vigência do comunicado; oito verificações revertidas, bucket privado e alerta crítico ausente na nova revisão.
+- [ ] Republicar a correção dos anexos — autorizado pelo usuário em 15/12/2026.
