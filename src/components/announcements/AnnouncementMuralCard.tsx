@@ -9,20 +9,20 @@ import { cn, formatDateDisplay } from '@/lib/utils';
 const LONG_DESCRIPTION = 900;
 
 /** Materiais do comunicado: PDF e link sempre à mão. */
-export const AnnouncementMaterials: React.FC<{ item: Announcement }> = ({ item }) => {
+export const AnnouncementMaterials: React.FC<{ item: Announcement; compact?: boolean }> = ({ item, compact }) => {
   const attachment = useAnnouncementFileUrl(item.attachment_path);
   if (!item.attachment_path && !item.link_url) return null;
   return (
-    <div className="flex flex-wrap gap-2">
+    <div className={cn('flex min-w-0 flex-wrap', compact ? 'gap-1.5' : 'gap-2')}>
       {item.attachment_path && (
-        <Button asChild variant="outline" size="sm" disabled={!attachment.data}>
+        <Button asChild variant="outline" size="sm" className={compact ? 'h-8 px-3 text-xs' : undefined} disabled={!attachment.data}>
           <a href={attachment.data ?? undefined} target="_blank" rel="noopener noreferrer">
             <FileText className="mr-2 h-4 w-4" /> {attachment.isError ? 'Anexo indisponível' : 'Abrir PDF'}
           </a>
         </Button>
       )}
       {item.link_url && (
-        <Button asChild variant="outline" size="sm">
+        <Button asChild variant="outline" size="sm" className={compact ? 'h-8 px-3 text-xs' : undefined}>
           <a href={item.link_url} target="_blank" rel="noopener noreferrer">
             <ExternalLink className="mr-2 h-4 w-4" /> Abrir link
           </a>
@@ -60,11 +60,27 @@ export const AnnouncementMuralCard: React.FC<{
 }> = ({ item, featured, onZoom }) => {
   const long = item.description.length > LONG_DESCRIPTION;
   const [expanded, setExpanded] = React.useState(false);
+  const [canExpand, setCanExpand] = React.useState(false);
+  const descriptionRef = React.useRef<HTMLParagraphElement>(null);
+
+  React.useLayoutEffect(() => {
+    if (!featured || expanded) return;
+    const paragraph = descriptionRef.current;
+    if (!paragraph) return;
+    const measure = () => setCanExpand(paragraph.scrollHeight > paragraph.clientHeight + 1);
+    measure();
+    if (typeof ResizeObserver === 'undefined') return;
+    const observer = new ResizeObserver(measure);
+    observer.observe(paragraph);
+    return () => observer.disconnect();
+  }, [expanded, featured, item.description]);
+
+  const collapsible = featured ? canExpand : long;
   return (
     <article
       aria-label={item.title}
       className={cn(
-        'flex flex-col overflow-hidden rounded-lg border bg-card text-card-foreground shadow-sm',
+        'flex max-w-full flex-col overflow-hidden rounded-lg border bg-card text-card-foreground shadow-sm',
         featured && 'border-primary/40 lg:flex-row',
       )}
     >
@@ -72,33 +88,40 @@ export const AnnouncementMuralCard: React.FC<{
         path={item.image_path}
         title={item.title}
         onZoom={onZoom}
-        className={cn('w-full', featured && 'lg:w-[46%] lg:shrink-0')}
-        imgClassName={featured ? 'max-h-[34rem]' : 'max-h-[26rem]'}
+        className={cn('w-full min-w-0', featured && 'max-h-[200px] lg:w-[30%] lg:shrink-0 lg:self-start')}
+        imgClassName={featured ? 'max-h-[200px]' : 'max-h-[26rem]'}
       />
-      <div className="flex min-w-0 flex-1 flex-col gap-3 p-4 sm:p-6">
+      <div className={cn('flex min-w-0 flex-1 flex-col', featured ? 'gap-2 p-3 sm:p-4' : 'gap-3 p-4 sm:p-6')}>
         <div className="flex flex-wrap items-center gap-1.5">
           {item.pinned && <Badge className="gap-1"><Pin className="h-3 w-3" /> Destaque</Badge>}
           <Badge variant="secondary">{CATEGORY_LABELS[item.category]}</Badge>
         </div>
-        <h3 className={cn('break-words font-bold leading-tight', featured ? 'text-2xl sm:text-3xl' : 'text-xl sm:text-2xl')}>{item.title}</h3>
+        <h3 className={cn('break-words font-bold leading-tight', featured ? 'text-[21px]' : 'text-xl sm:text-2xl')}>{item.title}</h3>
         {item.description && (
-          <div>
-            <p className={cn('whitespace-pre-line break-words text-sm leading-relaxed sm:text-base', long && !expanded && 'line-clamp-[12]')}>
+          <div className="min-w-0">
+            <p
+              ref={descriptionRef}
+              className={cn(
+                'whitespace-pre-line break-words text-sm',
+                featured ? 'leading-5' : 'leading-relaxed sm:text-base',
+                !expanded && (featured ? 'line-clamp-4' : long && 'line-clamp-[12]'),
+              )}
+            >
               {item.description}
             </p>
-            {long && (
-              <Button variant="link" size="sm" className="h-auto px-0 pt-1" onClick={() => setExpanded((v) => !v)}>
-                {expanded ? 'Mostrar menos' : 'Ler descrição completa'}
+            {collapsible && (
+              <Button variant="link" size="sm" className={cn('h-auto px-0 pt-1', featured && 'text-xs')} onClick={() => setExpanded((v) => !v)}>
+                {expanded ? 'Mostrar menos' : featured ? 'Ler mais' : 'Ler descrição completa'}
               </Button>
             )}
           </div>
         )}
-        <div className="mt-auto flex flex-wrap items-center justify-between gap-3 border-t pt-3">
-          <p className="inline-flex items-center gap-1.5 text-sm font-medium">
+        <div className={cn('mt-auto flex flex-wrap items-center justify-between border-t', featured ? 'gap-2 pt-2' : 'gap-3 pt-3')}>
+          <p className={cn('inline-flex items-center gap-1.5 font-medium', featured ? 'text-xs sm:text-sm' : 'text-sm')}>
             <CalendarDays className="h-4 w-4 shrink-0 text-primary" />
             Vigência: {formatDateDisplay(item.starts_on)} a {formatDateDisplay(item.ends_on)}
           </p>
-          <AnnouncementMaterials item={item} />
+          <AnnouncementMaterials item={item} compact={featured} />
         </div>
       </div>
     </article>

@@ -105,7 +105,7 @@ export const AnnouncementsPanel: React.FC<Props> = ({ filiais }) => {
                 <h2 className="flex items-center gap-2 text-lg font-semibold">
                   <Pin className="h-5 w-5 text-primary" /> Destaques
                 </h2>
-                <div className="grid gap-5">
+                <div className="grid gap-3">
                   {pinned.map((item) => <AnnouncementMuralCard key={item.id} item={item} featured onZoom={setZoom} />)}
                 </div>
               </section>
