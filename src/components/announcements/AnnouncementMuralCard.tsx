@@ -77,7 +77,7 @@ export const AnnouncementMuralCard: React.FC<{
     <article
       aria-label={item.title}
       className={cn(
-        'flex max-w-full flex-col overflow-hidden rounded-lg border bg-card text-card-foreground shadow-sm lg:flex-row',
+        'flex max-w-full flex-col overflow-hidden rounded-lg border bg-card text-card-foreground shadow-sm sm:flex-row',
         featured && 'border-primary/40',
       )}
     >
@@ -85,7 +85,7 @@ export const AnnouncementMuralCard: React.FC<{
         path={item.image_path}
         title={item.title}
         onZoom={onZoom}
-        className="w-full min-w-0 max-h-[200px] lg:w-[30%] lg:shrink-0 lg:self-start"
+        className="w-full min-w-0 max-h-[200px] sm:w-[30%] sm:shrink-0 sm:self-start"
         imgClassName="max-h-[200px]"
       />
       <div className="flex min-w-0 flex-1 flex-col gap-2 p-3 sm:p-4">
