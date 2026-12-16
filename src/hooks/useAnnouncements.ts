@@ -136,3 +136,18 @@ export const useSetAnnouncementActive = () => {
     onSettled: () => qc.invalidateQueries({ queryKey: [KEY] }),
   });
 };
+
+/** Exclusão lógica, somente administrador: o servidor confere o perfil e esconde o comunicado de todos. */
+export const useDeleteAnnouncement = () => {
+  const qc = useQueryClient();
+  const { user } = useAuth();
+  return useMutation({
+    mutationFn: async (id: string) => {
+      const { data, error } = await supabase.rpc('delete_announcement', { p_id: id });
+      if (error) throw new Error(error.code === '42501' ? 'Somente administradores podem excluir comunicados.' : error.message);
+      if (!data) throw new Error('Comunicado não encontrado ou já excluído.');
+      qc.setQueryData<Announcement[]>([KEY, user?.id ?? null], (rows) => rows?.filter((a) => a.id !== id));
+    },
+    onSettled: () => qc.invalidateQueries({ queryKey: [KEY] }),
+  });
+};

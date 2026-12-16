@@ -24,6 +24,16 @@ describe('resumo compartilhado dos comunicados', () => {
     expect(text.endsWith(ANNOUNCEMENTS_SHARE_URL)).toBe(true);
     expect(ANNOUNCEMENTS_SHARE_URL).toBe('https://gvprzk.lovable.app/comunicados');
   });
+  it('dentro de cada categoria lista do mais recente para o mais antigo pela publicação', () => {
+    const text = buildShareMessage([
+      ann({ id: '1', title: 'Fixado antigo', pinned: true, created_at: '2026-12-02T10:00:00Z' }),
+      ann({ id: '2', title: 'Mais novo', created_at: '2026-12-14T10:00:00Z', starts_on: '2026-12-01' }),
+      ann({ id: '3', title: 'Do meio', created_at: '2026-12-08T10:00:00Z', starts_on: '2026-12-15' }),
+    ], { today: '2026-12-16', channel: 'email', filialNames: {} });
+    expect(text.indexOf('Mais novo')).toBeLessThan(text.indexOf('Do meio'));
+    expect(text.indexOf('Do meio')).toBeLessThan(text.indexOf('Fixado antigo'));
+  });
+
   it('e-mail usa o mesmo conteúdo sem a marcação do WhatsApp; sem itens não gera mensagem', () => {
     const text = buildShareMessage([ann({})], { today: '2026-12-16', channel: 'email', filialNames: {} });
     expect(text).not.toContain('*');

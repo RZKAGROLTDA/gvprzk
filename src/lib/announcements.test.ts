@@ -3,9 +3,11 @@ import {
   ANNOUNCEMENT_PANEL_LIMIT,
   announcementFilePath,
   announcementStatus,
+  canDeleteAnnouncement,
   canEditAnnouncement,
   canManageAnnouncements,
   muralAnnouncements,
+  sortByPublication,
   validateAnnouncement,
   validateAnnouncementFile,
   type Announcement,
@@ -30,17 +32,31 @@ describe('vigência', () => {
 
   it('mural mostra só vigentes, fixados primeiro e depois os mais recentes', () => {
     const list = [
-      { ...base, id: 'antigo', starts_on: '2026-12-01' },
+      { ...base, id: 'antigo', created_at: '2026-12-01T10:00:00Z' },
       { ...base, id: 'vencido', ends_on: '2026-12-14', pinned: true },
-      { ...base, id: 'recente', starts_on: '2026-12-14' },
-      { ...base, id: 'fixado', starts_on: '2026-12-02', pinned: true },
+      { ...base, id: 'recente', created_at: '2026-12-14T10:00:00Z' },
+      { ...base, id: 'fixado', created_at: '2026-12-02T10:00:00Z', pinned: true },
       { ...base, id: 'inativo', active: false },
     ];
     expect(muralAnnouncements(list, today).map((a) => a.id)).toEqual(['fixado', 'recente', 'antigo']);
   });
 
+  it('ordena pela data original de publicação, não pela vigência nem pela edição', () => {
+    const list = [
+      { ...base, id: 'publicado-05', created_at: '2026-12-05T09:00:00Z', starts_on: '2026-12-15' },
+      { ...base, id: 'publicado-12', created_at: '2026-12-12T09:00:00+00:00', starts_on: '2026-12-01', active: false },
+      { ...base, id: 'publicado-08', created_at: '2026-12-08T09:00:00Z', ends_on: '2026-12-09' },
+      { ...base, id: 'fixado-03', created_at: '2026-12-03T09:00:00Z', pinned: true },
+      { ...base, id: 'fixado-10', created_at: '2026-12-10T09:00:00Z', pinned: true },
+    ];
+    // Gerenciamento: qualquer situação, mais recente primeiro.
+    expect(sortByPublication(list).map((a) => a.id)).toEqual(['publicado-12', 'fixado-10', 'publicado-08', 'publicado-05', 'fixado-03']);
+    // Mural: fixados no topo, também do mais recente para o mais antigo.
+    expect(muralAnnouncements(list, today).map((a) => a.id)).toEqual(['fixado-10', 'fixado-03', 'publicado-05']);
+  });
+
   it('painel apresenta até três, priorizando destaques', () => {
-    const list = ['1', '2', '3', '4'].map((id) => ({ ...base, id, starts_on: `2026-12-1${id}` }));
+    const list = ['1', '2', '3', '4'].map((id) => ({ ...base, id, created_at: `2026-12-1${id}T10:00:00Z` }));
     list[0].pinned = true;
     const shown = muralAnnouncements(list, today).slice(0, ANNOUNCEMENT_PANEL_LIMIT);
     expect(shown).toHaveLength(3);
@@ -52,6 +68,11 @@ describe('permissões na tela', () => {
   const admin = { isGlobal: true, isSupervisor: false };
   const supervisor = { isGlobal: false, isSupervisor: true };
   const consultor = { isGlobal: false, isSupervisor: false };
+
+  it('somente administrador exclui', () => {
+    expect(canDeleteAnnouncement({ isAdmin: true })).toBe(true);
+    expect(canDeleteAnnouncement({ isAdmin: false })).toBe(false);
+  });
 
   it('somente administrador, gerente e supervisor gerenciam', () => {
     expect(canManageAnnouncements(admin)).toBe(true);

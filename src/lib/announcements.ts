@@ -54,14 +54,18 @@ export function announcementStatus(a: Pick<Announcement, 'active' | 'starts_on' 
   return 'vigente';
 }
 
-/** Fixados primeiro; depois os mais recentes. */
-export function sortAnnouncements<T extends Pick<Announcement, 'pinned' | 'starts_on' | 'created_at'>>(list: T[]): T[] {
-  return [...list].sort(
-    (a, b) =>
-      Number(b.pinned) - Number(a.pinned) ||
-      b.starts_on.localeCompare(a.starts_on) ||
-      b.created_at.localeCompare(a.created_at),
-  );
+/**
+ * Do mais recente para o mais antigo pela data original de publicação (`created_at`, que o servidor
+ * não deixa alterar). Editar o comunicado ou mudar a vigência não muda a posição.
+ */
+export function sortByPublication<T extends Pick<Announcement, 'id' | 'created_at'>>(list: T[]): T[] {
+  const time = (a: T) => Date.parse(a.created_at) || 0;
+  return [...list].sort((a, b) => time(b) - time(a) || b.id.localeCompare(a.id));
+}
+
+/** Mural: fixados primeiro; dentro de cada grupo, do mais recente para o mais antigo. */
+export function sortAnnouncements<T extends Pick<Announcement, 'id' | 'pinned' | 'created_at'>>(list: T[]): T[] {
+  return sortByPublication(list).sort((a, b) => Number(b.pinned) - Number(a.pinned));
 }
 
 /** Mural: somente ativos e vigentes, já ordenados. */
@@ -79,6 +83,11 @@ export function canManageAnnouncements(m: AnnouncementManager): boolean {
 }
 
 /** Supervisor não edita nem desativa comunicado publicado por administrador ou gerente. */
+/** Excluir é exclusivo do administrador; o servidor repete a regra em delete_announcement. */
+export function canDeleteAnnouncement(m: { isAdmin: boolean }): boolean {
+  return m.isAdmin;
+}
+
 export function canEditAnnouncement(a: Pick<Announcement, 'author_global'>, m: AnnouncementManager): boolean {
   return m.isGlobal || (m.isSupervisor && !a.author_global);
 }

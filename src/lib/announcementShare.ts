@@ -1,6 +1,6 @@
 // "Compartilhar resumo" dos Comunicados e Destaques: seleção, texto e destinatários.
 // Trabalha somente sobre o que o servidor já entregou ao usuário (RLS); nunca amplia o público.
-import { CATEGORY_LABELS, audienceLabel, groupByCategory, type Announcement, type AnnouncementCategory } from '@/lib/announcements';
+import { CATEGORY_LABELS, audienceLabel, groupByCategory, sortByPublication, type Announcement, type AnnouncementCategory } from '@/lib/announcements';
 import { divisionalOfFilial } from '@/lib/crmDivisional';
 import { sellerFunctionOf } from '@/lib/crmSellerFunction';
 import { formatDateDisplay } from '@/lib/utils';
@@ -72,7 +72,8 @@ export function buildShareMessage(
   if (items.length === 0) return '';
   const bold = (s: string) => (opts.channel === 'whatsapp' ? `*${s}*` : s);
   const lines: string[] = [bold('GVPS | RZK'), bold('📢 Comunicados e Destaques'), `📅 Vigentes em ${formatDateDisplay(opts.today)}`, ''];
-  for (const group of groupByCategory(items)) {
+  // Dentro de cada categoria: do mais recente para o mais antigo, pela data de publicação.
+  for (const group of groupByCategory(sortByPublication(items))) {
     lines.push(bold(CATEGORY_LABELS[group.category].toUpperCase()), '');
     for (const a of group.items) {
       lines.push(`${a.pinned ? '📌' : '•'} ${bold(a.title.trim())}`);

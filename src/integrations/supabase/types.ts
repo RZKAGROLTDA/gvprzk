@@ -102,6 +102,8 @@ export type Database = {
           category: string
           created_at: string
           created_by: string | null
+          deleted_at: string | null
+          deleted_by: string | null
           description: string
           ends_on: string
           id: string
@@ -122,6 +124,8 @@ export type Database = {
           category?: string
           created_at?: string
           created_by?: string | null
+          deleted_at?: string | null
+          deleted_by?: string | null
           description?: string
           ends_on: string
           id?: string
@@ -141,6 +145,8 @@ export type Database = {
           category?: string
           created_at?: string
           created_by?: string | null
+          deleted_at?: string | null
+          deleted_by?: string | null
           description?: string
           ends_on?: string
           id?: string
@@ -4652,6 +4658,7 @@ export type Database = {
           security_level: string
         }[]
       }
+      delete_announcement: { Args: { p_id: string }; Returns: boolean }
       detect_customer_data_theft_attempts: {
         Args: Record<PropertyKey, never>
         Returns: {

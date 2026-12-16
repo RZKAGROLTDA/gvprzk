@@ -6,12 +6,13 @@ import { Dialog, DialogContent, DialogDescription, DialogTitle } from '@/compone
 import { useToast } from '@/hooks/use-toast';
 import { useUserRole } from '@/hooks/useUserRole';
 import { useUserFiliais } from '@/hooks/useUserFiliais';
-import { useAnnouncements, useSetAnnouncementActive } from '@/hooks/useAnnouncements';
+import { useAnnouncements, useDeleteAnnouncement, useSetAnnouncementActive } from '@/hooks/useAnnouncements';
 import { AnnouncementMuralCard } from '@/components/announcements/AnnouncementMuralCard';
 import { AnnouncementsManageDialog, type ManageView } from '@/components/announcements/AnnouncementsManageDialog';
 import { AnnouncementsShareDialog } from '@/components/announcements/AnnouncementsShareDialog';
 import {
   CATEGORY_LABELS,
+  canDeleteAnnouncement,
   canManageAnnouncements,
   groupByCategory,
   muralAnnouncements,
@@ -29,6 +30,7 @@ export const AnnouncementsPanel: React.FC<Props> = ({ filiais }) => {
   const { filialIds } = useUserFiliais();
   const { data: all = [], isLoading, isError } = useAnnouncements();
   const setActive = useSetAnnouncementActive();
+  const remove = useDeleteAnnouncement();
   const [view, setView] = React.useState<ManageView | null>(null);
   const [zoom, setZoom] = React.useState<{ url: string; title: string } | null>(null);
 
@@ -47,6 +49,15 @@ export const AnnouncementsPanel: React.FC<Props> = ({ filiais }) => {
       toast({ title: item.active ? 'Comunicado desativado' : 'Comunicado reativado' });
     } catch (err) {
       toast({ title: 'Não foi possível alterar o comunicado', description: (err as Error).message, variant: 'destructive' });
+    }
+  };
+
+  const deleteItem = async (item: Announcement) => {
+    try {
+      await remove.mutateAsync(item.id);
+      toast({ title: 'Comunicado excluído' });
+    } catch (err) {
+      toast({ title: 'Não foi possível excluir o comunicado', description: (err as Error).message, variant: 'destructive' });
     }
   };
 
@@ -127,6 +138,9 @@ export const AnnouncementsPanel: React.FC<Props> = ({ filiais }) => {
         filialNames={filialNames}
         togglePending={setActive.isPending}
         onToggleActive={(item) => void toggleActive(item)}
+        canDelete={canDeleteAnnouncement({ isAdmin: !!isAdmin })}
+        deletePending={remove.isPending}
+        onDelete={deleteItem}
         onZoom={setZoom}
       />
 

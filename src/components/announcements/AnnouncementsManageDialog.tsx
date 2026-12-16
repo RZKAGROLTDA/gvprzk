@@ -1,9 +1,13 @@
 import React from 'react';
-import { Pin, Plus, Search } from 'lucide-react';
+import { Pin, Plus, Search, Trash2 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
 import { Input } from '@/components/ui/input';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
+import {
+  AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription,
+  AlertDialogFooter, AlertDialogHeader, AlertDialogTitle,
+} from '@/components/ui/alert-dialog';
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { AnnouncementFormView } from '@/components/announcements/AnnouncementForm';
 import { AnnouncementImage, AnnouncementMaterials } from '@/components/announcements/AnnouncementMuralCard';
@@ -14,7 +18,7 @@ import {
   announcementStatus,
   audienceLabel,
   canEditAnnouncement,
-  sortAnnouncements,
+  sortByPublication,
   type Announcement,
   type AnnouncementCategory,
   type AnnouncementManager,
@@ -53,20 +57,25 @@ interface Props {
   filialNames: Record<string, string>;
   togglePending: boolean;
   onToggleActive: (item: Announcement) => void;
+  /** Somente administrador; ausente para os demais. */
+  canDelete: boolean;
+  deletePending: boolean;
+  onDelete: (item: Announcement) => Promise<void>;
   onZoom: (image: { url: string; title: string }) => void;
 }
 
 /** Painel de gerenciamento: janela ampla, sem rolagem horizontal, com as ações sempre visíveis. */
 export const AnnouncementsManageDialog: React.FC<Props> = ({
-  view, onViewChange, all, today, manager, filialIds, filialOptions, filialNames, togglePending, onToggleActive, onZoom,
+  view, onViewChange, all, today, manager, filialIds, filialOptions, filialNames, togglePending, onToggleActive, canDelete, deletePending, onDelete, onZoom,
 }) => {
+  const [toDelete, setToDelete] = React.useState<Announcement | null>(null);
   const [search, setSearch] = React.useState('');
   const [status, setStatus] = React.useState<AnnouncementStatus | 'all'>('all');
   const [category, setCategory] = React.useState<AnnouncementCategory | 'all'>('all');
 
   const rows = React.useMemo(() => {
     const q = search.trim().toLowerCase();
-    return sortAnnouncements(all).filter((a) =>
+    return sortByPublication(all).filter((a) =>
       (status === 'all' || announcementStatus(a, today) === status)
       && (category === 'all' || a.category === category)
       && (!q || a.title.toLowerCase().includes(q) || a.description.toLowerCase().includes(q)));
@@ -153,6 +162,15 @@ export const AnnouncementsManageDialog: React.FC<Props> = ({
                             </Button>
                           </>
                         )}
+                        {canDelete && (
+                          <Button
+                            variant="ghost" size="icon" className="h-8 w-8 text-muted-foreground hover:text-destructive"
+                            aria-label={`Excluir ${item.title}`} title="Excluir" disabled={deletePending}
+                            onClick={() => setToDelete(item)}
+                          >
+                            <Trash2 className="h-4 w-4" />
+                          </Button>
+                        )}
                       </div>
                     </li>
                   );
@@ -175,6 +193,30 @@ export const AnnouncementsManageDialog: React.FC<Props> = ({
           )}
         </div>
       </DialogContent>
+
+      <AlertDialog open={!!toDelete} onOpenChange={(o) => !o && !deletePending && setToDelete(null)}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>Excluir comunicado?</AlertDialogTitle>
+            <AlertDialogDescription className="break-words">
+              O comunicado <strong className="text-foreground">“{toDelete?.title}”</strong> deixará de aparecer no mural, no gerenciamento e no resumo de compartilhamento para todos os usuários.
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel disabled={deletePending}>Cancelar</AlertDialogCancel>
+            <AlertDialogAction
+              className="bg-destructive text-destructive-foreground hover:bg-destructive/90"
+              disabled={deletePending}
+              onClick={(e) => {
+                e.preventDefault();
+                if (toDelete) void onDelete(toDelete).then(() => setToDelete(null));
+              }}
+            >
+              {deletePending ? 'Excluindo…' : 'Excluir'}
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
     </Dialog>
   );
 };
