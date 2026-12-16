@@ -11,9 +11,8 @@
 - Special Conditions Excel mapping (src/lib/specialConditionExcel.ts) is shared by export and validation so they match.
 
 - The Regularização PDF uses the official RZK Agro A4 letterhead extracted from the supplied DOCX as a full-page background on every page, preserving visual fidelity and safe content margins.
-- Updates never drop SW/precache; offline start: offlineReadiness/offlineProfile.
-- sw.js stays generateSW in one file with sw-prelude.js prepended by the build (fails if missing): the SW fetches app files without cookies and rejects an index.html from another publication, because hosting pins pages by `__dpl` but always serves the current sw.js.
-- App update flow lives only in src/lib/appUpdate.ts: reload only after the new version is reachable and installed, retries capped per build, route-change updates only with no pending work; fetches omit cookies and clear only hosting cookie `__dpl` (pins old publications).
+- Updates never drop SW/precache; offline start: offlineReadiness/offlineProfile; sw.js = one-file generateSW + build-prepended sw-prelude.js (cookie-less, refuses foreign index.html).
+- App update flow lives only in src/lib/appUpdate.ts: reload only once the new version is reachable and installed, capped retries, route-change updates only without pending work; cookie-less fetches, clears only `__dpl`.
 - Validação e Regularização de Máquinas filial selection lives only in src/lib/parkFilialScope.ts and the park/regularization RPCs' p_filial_ids/p_include_sem_filial; the server (equipment_park_scope) is the authority, so the UI never widens scope.
 - The two machine panels initialize local selection through useParkFilialSelection and gate data requests until ready; header changes do not reinitialize selection, and explicit scope requests send no legacy active-filial override.
 - Situação JD (v3) is computed live inside jd_audit_status_of from all checklists (first by start_date,id per normalized chassis = ok, later = duplicado); it stays internal so report RPCs enforce visibility, and legacy JD base/import tables are kept untouched.
@@ -44,4 +43,4 @@
 - RAC uses live RPCs; queued IDs link before removal; transfers use rac_transfer; filters scope only via get_rac_filial_scope, state in URL, never widen.
 - Meu Dia scopes team and detail RPCs by selected and authorized branches; sharing reuses that selection.
 - Task edit/view/PDF read all negotiations via get_task_opportunity_snapshot; edit uses the first, view/PDF sum all.
-- Boot protection lives only in index.html: failed entry script gets one SW update-then-reload per tab, else Recarregar; never clears storage.
+- Boot protection only in index.html: one SW update-then-reload per tab, else Recarregar; never clears storage.
