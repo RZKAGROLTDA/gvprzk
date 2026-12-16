@@ -6,8 +6,6 @@ import { useAnnouncementFileUrl } from '@/hooks/useAnnouncements';
 import { CATEGORY_LABELS, type Announcement } from '@/lib/announcements';
 import { cn, formatDateDisplay } from '@/lib/utils';
 
-const LONG_DESCRIPTION = 900;
-
 /** Materiais do comunicado: PDF e link sempre à mão. */
 export const AnnouncementMaterials: React.FC<{ item: Announcement; compact?: boolean }> = ({ item, compact }) => {
   const attachment = useAnnouncementFileUrl(item.attachment_path);
@@ -58,13 +56,12 @@ export const AnnouncementImage: React.FC<{
 export const AnnouncementMuralCard: React.FC<{
   item: Announcement; featured?: boolean; onZoom: (image: { url: string; title: string }) => void;
 }> = ({ item, featured, onZoom }) => {
-  const long = item.description.length > LONG_DESCRIPTION;
   const [expanded, setExpanded] = React.useState(false);
   const [canExpand, setCanExpand] = React.useState(false);
   const descriptionRef = React.useRef<HTMLParagraphElement>(null);
 
   React.useLayoutEffect(() => {
-    if (!featured || expanded) return;
+    if (expanded) return;
     const paragraph = descriptionRef.current;
     if (!paragraph) return;
     const measure = () => setCanExpand(paragraph.scrollHeight > paragraph.clientHeight + 1);
@@ -73,55 +70,54 @@ export const AnnouncementMuralCard: React.FC<{
     const observer = new ResizeObserver(measure);
     observer.observe(paragraph);
     return () => observer.disconnect();
-  }, [expanded, featured, item.description]);
+  }, [expanded, item.description]);
 
-  const collapsible = featured ? canExpand : long;
+  const collapsible = canExpand;
   return (
     <article
       aria-label={item.title}
       className={cn(
-        'flex max-w-full flex-col overflow-hidden rounded-lg border bg-card text-card-foreground shadow-sm',
-        featured && 'border-primary/40 lg:flex-row',
+        'flex max-w-full flex-col overflow-hidden rounded-lg border bg-card text-card-foreground shadow-sm lg:flex-row',
+        featured && 'border-primary/40',
       )}
     >
       <AnnouncementImage
         path={item.image_path}
         title={item.title}
         onZoom={onZoom}
-        className={cn('w-full min-w-0', featured && 'max-h-[200px] lg:w-[30%] lg:shrink-0 lg:self-start')}
-        imgClassName={featured ? 'max-h-[200px]' : 'max-h-[26rem]'}
+        className="w-full min-w-0 max-h-[200px] lg:w-[30%] lg:shrink-0 lg:self-start"
+        imgClassName="max-h-[200px]"
       />
-      <div className={cn('flex min-w-0 flex-1 flex-col', featured ? 'gap-2 p-3 sm:p-4' : 'gap-3 p-4 sm:p-6')}>
+      <div className="flex min-w-0 flex-1 flex-col gap-2 p-3 sm:p-4">
         <div className="flex flex-wrap items-center gap-1.5">
           {item.pinned && <Badge className="gap-1"><Pin className="h-3 w-3" /> Destaque</Badge>}
           <Badge variant="secondary">{CATEGORY_LABELS[item.category]}</Badge>
         </div>
-        <h3 className={cn('break-words font-bold leading-tight', featured ? 'text-[21px]' : 'text-xl sm:text-2xl')}>{item.title}</h3>
+        <h3 className="break-words font-bold leading-tight text-[21px]">{item.title}</h3>
         {item.description && (
           <div className="min-w-0">
             <p
               ref={descriptionRef}
               className={cn(
-                'whitespace-pre-line break-words text-sm',
-                featured ? 'leading-5' : 'leading-relaxed sm:text-base',
-                !expanded && (featured ? 'line-clamp-4' : long && 'line-clamp-[12]'),
+                'whitespace-pre-line break-words text-sm leading-5',
+                !expanded && 'line-clamp-4',
               )}
             >
               {item.description}
             </p>
             {collapsible && (
-              <Button variant="link" size="sm" className={cn('h-auto px-0 pt-1', featured && 'text-xs')} onClick={() => setExpanded((v) => !v)}>
-                {expanded ? 'Mostrar menos' : featured ? 'Ler mais' : 'Ler descrição completa'}
+              <Button variant="link" size="sm" className="h-auto px-0 pt-1 text-xs" onClick={() => setExpanded((v) => !v)}>
+                {expanded ? 'Mostrar menos' : 'Ler mais'}
               </Button>
             )}
           </div>
         )}
-        <div className={cn('mt-auto flex flex-wrap items-center justify-between border-t', featured ? 'gap-2 pt-2' : 'gap-3 pt-3')}>
-          <p className={cn('inline-flex items-center gap-1.5 font-medium', featured ? 'text-xs sm:text-sm' : 'text-sm')}>
+        <div className="mt-auto flex flex-wrap items-center justify-between border-t gap-2 pt-2">
+          <p className="inline-flex items-center gap-1.5 font-medium text-xs sm:text-sm">
             <CalendarDays className="h-4 w-4 shrink-0 text-primary" />
             Vigência: {formatDateDisplay(item.starts_on)} a {formatDateDisplay(item.ends_on)}
           </p>
-          <AnnouncementMaterials item={item} compact={featured} />
+          <AnnouncementMaterials item={item} compact />
         </div>
       </div>
     </article>

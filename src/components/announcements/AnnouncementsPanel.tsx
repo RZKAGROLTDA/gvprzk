@@ -116,9 +116,9 @@ export const AnnouncementsPanel: React.FC<Props> = ({ filiais }) => {
                   {CATEGORY_LABELS[group.category]}
                   <span className="text-sm font-normal text-muted-foreground">{group.items.length}</span>
                 </h2>
-                <div className={group.items.length === 1 ? 'grid gap-5' : 'grid items-start gap-5 xl:grid-cols-2'}>
+                <div className="grid gap-3">
                   {group.items.map((item) => (
-                    <AnnouncementMuralCard key={item.id} item={item} featured={group.items.length === 1} onZoom={setZoom} />
+                    <AnnouncementMuralCard key={item.id} item={item} onZoom={setZoom} />
                   ))}
                 </div>
               </section>
