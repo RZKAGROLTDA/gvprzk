@@ -142,10 +142,27 @@ let inFlight: Promise<FetchResult> | null = null;
 let lastResult: FetchResult = null;
 let lastFetchAt = 0;
 
+/**
+ * O servidor de publicação grava o cookie `__dpl`, que mantém o navegador ligado a
+ * UMA publicação por 7 dias: com ele, version.json e sw.js voltam da publicação
+ * antiga e o aparelho nunca enxerga a nova. Remove somente esse cookie (nenhum
+ * outro cookie, cache ou armazenamento é tocado).
+ */
+export const clearDeploymentPin = () => {
+  try {
+    document.cookie = '__dpl=; Max-Age=0; Path=/; Secure; SameSite=Lax';
+  } catch {
+    /* ignore */
+  }
+};
+
+/** Leitura sem cookies: sempre responde a publicação real, nunca a fixada. */
+const UNPINNED: RequestInit = { cache: 'no-store', credentials: 'omit' };
+
 const doFetch = async (): Promise<FetchResult> => {
   try {
     const res = await fetch(`/version.json?t=${Date.now()}`, {
-      cache: 'no-store',
+      ...UNPINNED,
       headers: { 'cache-control': 'no-cache' },
     });
     if (!res.ok) return null;
@@ -155,7 +172,10 @@ const doFetch = async (): Promise<FetchResult> => {
       return NOT_A_VERSION_FILE; // ambiente sem version.json (dev/preview)
     }
     try {
-      return JSON.parse(body) as RemoteVersion;
+      const remote = JSON.parse(body) as RemoteVersion;
+      // Há publicação mais nova: solta o aparelho da antiga para poder baixá-la.
+      if (isDifferentVersion(remote)) clearDeploymentPin();
+      return remote;
     } catch {
       return NOT_A_VERSION_FILE;
     }
@@ -228,17 +248,18 @@ const verifyNewVersionAvailable = async (): Promise<PrepareResult> => {
   if (typeof navigator !== 'undefined' && navigator.onLine === false) {
     return { ok: false, reason: 'offline' };
   }
+  clearDeploymentPin();
   try {
     const t = Date.now();
-    const v = await fetch(`/version.json?t=${t}`, { cache: 'no-store' });
+    const v = await fetch(`/version.json?t=${t}`, UNPINNED);
     if (!v.ok) return { ok: false, reason: 'unavailable' };
     JSON.parse(await v.text());
-    const html = await fetch(`/?_v=${t}`, { cache: 'no-store' });
+    const html = await fetch(`/?_v=${t}`, UNPINNED);
     if (!html.ok) return { ok: false, reason: 'unavailable' };
     const body = await html.text();
     const entry = body.match(/<script[^>]+type="module"[^>]+src="([^"]+)"/)?.[1];
     if (!entry) return { ok: false, reason: 'unavailable' };
-    const js = await fetch(entry, { cache: 'no-store' });
+    const js = await fetch(entry, UNPINNED);
     if (!js.ok) return { ok: false, reason: 'unavailable' };
     return { ok: true };
   } catch {
@@ -272,6 +293,7 @@ export const prepareServiceWorkerForUpdate = async (timeoutMs = SW_INSTALL_TIMEO
     reg = undefined;
   }
   if (!reg) return { ok: true }; // sem Service Worker: nada a preservar
+  clearDeploymentPin(); // o sw.js precisa vir da publicação atual
   try {
     await reg.update();
   } catch {

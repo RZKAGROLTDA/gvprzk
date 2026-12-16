@@ -90,6 +90,8 @@
           }
           if (!manual && (getFlag() || !setFlag())) { fail(); return; }
           busy = true;
+          // Solta o aparelho da publicação antiga (somente o cookie __dpl).
+          try { document.cookie = '__dpl=; Max-Age=0; Path=/; Secure; SameSite=Lax'; } catch (e) { /* ignore */ }
           show('Atualizando o GVPS…', false);
           fetchCurrentVersion().then(function (ok) {
             busy = false;

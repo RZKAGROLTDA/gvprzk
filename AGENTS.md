@@ -1,6 +1,6 @@
 # Project Architecture Rules
 
-- Route imports retry transport failures only and remain inside an ErrorBoundary; module recovery uses appUpdate's verified reload so unavailable deployments never blank the app or discard offline work.
+- Route imports retry transport failures only, inside an ErrorBoundary; module recovery uses appUpdate's verified reload so offline work is never discarded.
 
 - Bulk activity PDFs use RLS-scoped keyset task listing and revalidate each activity before strict hydration through generateReportPDF; generators return their existing PDF as a Blob only for ZIP export, leaving individual downloads unchanged.
 
@@ -12,7 +12,7 @@
 
 - The Regularização PDF uses the official RZK Agro A4 letterhead extracted from the supplied DOCX as a full-page background on every page, preserving visual fidelity and safe content margins.
 - Updates never drop SW/precache (reload after new SW activates); offline start: offlineReadiness/offlineProfile.
-- App update flow lives only in src/lib/appUpdate.ts: reloads only after the new version is confirmed reachable and installed, retries spaced and capped per build, route changes apply an update only when no work is pending, avoiding stuck shells and loops.
+- App update flow lives only in src/lib/appUpdate.ts: reload only after the new version is reachable and installed, retries capped per build, route-change updates only with no pending work; its fetches omit cookies and clear only hosting cookie `__dpl`, which pins browsers to old publications.
 - Validação e Regularização de Máquinas filial selection lives only in src/lib/parkFilialScope.ts and the park/regularization RPCs' p_filial_ids/p_include_sem_filial; the server (equipment_park_scope) is the authority, so the UI never widens scope.
 - The two machine panels initialize local selection through useParkFilialSelection and gate data requests until ready; header changes do not reinitialize selection, and explicit scope requests send no legacy active-filial override.
 - Situação JD (v3) is computed live inside jd_audit_status_of from all checklists (first by start_date,id per normalized chassis = ok, later = duplicado); it stays internal so report RPCs enforce visibility, and legacy JD base/import tables are kept untouched.
