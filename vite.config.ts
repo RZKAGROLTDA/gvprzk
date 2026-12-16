@@ -1,6 +1,7 @@
 import { defineConfig } from "vite";
 import react from "@vitejs/plugin-react-swc";
 import path from "path";
+import fs from "fs";
 import { componentTagger } from "lovable-tagger";
 import { VitePWA } from "vite-plugin-pwa";
 
@@ -64,6 +65,9 @@ export default defineConfig(({ mode }) => {
       workbox: {
         clientsClaim: true,
         skipWaiting: true,
+        // sw.js em arquivo único: a hospedagem entrega só o sw.js sempre da publicação
+        // atual; um arquivo auxiliar poderia vir de uma publicação antiga (cookie __dpl).
+        inlineWorkboxRuntime: true,
         cleanupOutdatedCaches: true,
         // index.html no precache: qualquer rota do app abre offline (SPA).
         // version.json fica fora (sempre consultado direto na rede).
@@ -131,6 +135,34 @@ export default defineConfig(({ mode }) => {
         enabled: false, // Desabilitar em dev para evitar problemas
       },
     }),
+    // Coloca o sw-prelude.js no início do sw.js gerado: o Service Worker passa a buscar
+    // os arquivos do app sem o cookie de fixação (__dpl) e confere a página inicial.
+    // Se não for possível aplicar, o build falha (nunca publica sem a proteção).
+    ((): any => {
+      let outDir = 'dist';
+      return {
+        name: 'gvps-sw-unpinned-precache',
+        apply: 'build',
+        enforce: 'post',
+        configResolved(config: any) { outDir = path.resolve(config.root, config.build.outDir); },
+        closeBundle: {
+          sequential: true,
+          order: 'post',
+          handler() {
+            const swPath = path.join(outDir, 'sw.js');
+            const html = fs.readFileSync(path.join(outDir, 'index.html'), 'utf8');
+            const entry = html.match(/<script[^>]+type="module"[^>]+src="\/?(assets\/[^"]+\.js)"/)?.[1];
+            const sw = fs.readFileSync(swPath, 'utf8');
+            if (!entry || !sw.includes(`"${entry}"`)) {
+              throw new Error('[gvps-sw] arquivo principal não encontrado no index.html ou no precache');
+            }
+            if (sw.includes('GVPS: página inicial')) return;
+            const prelude = fs.readFileSync(path.resolve(__dirname, 'sw-prelude.js'), 'utf8').replace('__GVPS_ENTRY__', entry);
+            fs.writeFileSync(swPath, `${prelude}\n${sw}`);
+          },
+        },
+      };
+    })(),
   ].filter(Boolean),
   define: {
     __APP_VERSION__: JSON.stringify(packageJson.version),

@@ -12,6 +12,7 @@
 
 - The Regularização PDF uses the official RZK Agro A4 letterhead extracted from the supplied DOCX as a full-page background on every page, preserving visual fidelity and safe content margins.
 - Updates never drop SW/precache; offline start: offlineReadiness/offlineProfile.
+- sw.js stays generateSW in one file with sw-prelude.js prepended by the build (fails if missing): the SW fetches app files without cookies and rejects an index.html from another publication, because hosting pins pages by `__dpl` but always serves the current sw.js.
 - App update flow lives only in src/lib/appUpdate.ts: reload only after the new version is reachable and installed, retries capped per build, route-change updates only with no pending work; fetches omit cookies and clear only hosting cookie `__dpl` (pins old publications).
 - Validação e Regularização de Máquinas filial selection lives only in src/lib/parkFilialScope.ts and the park/regularization RPCs' p_filial_ids/p_include_sem_filial; the server (equipment_park_scope) is the authority, so the UI never widens scope.
 - The two machine panels initialize local selection through useParkFilialSelection and gate data requests until ready; header changes do not reinitialize selection, and explicit scope requests send no legacy active-filial override.
