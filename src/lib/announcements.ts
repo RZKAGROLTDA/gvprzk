@@ -141,3 +141,13 @@ export function audienceLabel(
   ];
   return parts.join(', ');
 }
+
+/** Ordem das seções do mural e do resumo compartilhado. */
+export const CATEGORY_ORDER: AnnouncementCategory[] = ['campanha', 'direcionamento', 'processo', 'geral'];
+
+/** Agrupa por categoria na ordem do mural, preservando a ordem recebida e omitindo categorias vazias. */
+export function groupByCategory<T extends Pick<Announcement, 'category'>>(list: T[]): { category: AnnouncementCategory; items: T[] }[] {
+  return CATEGORY_ORDER
+    .map((category) => ({ category, items: list.filter((a) => a.category === category) }))
+    .filter((g) => g.items.length > 0);
+}

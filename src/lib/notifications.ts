@@ -1,10 +1,12 @@
 import { supabase } from '@/integrations/supabase/client';
 import type { NotificationKind, NotificationPayload } from '@/lib/commercialReport';
 import { divisionalOfFilial } from '@/lib/crmDivisional';
+import type { AnnouncementDigestConfig } from '@/lib/announcementShare';
 
 export interface NotificationSettings {
   email_enabled: boolean; internal_enabled: boolean; timezone: string;
-  schedules: Record<NotificationKind, { enabled: boolean; dow: number; time: string }>;
+  /** `announcements_digest`: envio semanal do resumo de Comunicados por e-mail (somente configuração). */
+  schedules: Record<NotificationKind, { enabled: boolean; dow: number; time: string }> & { announcements_digest?: AnnouncementDigestConfig };
   recipients: { divisionals: string[]; divisional_filial_ids: string[]; filial_ids: string[]; functions: string[]; user_ids: string[]; admin_consolidated: boolean };
   criteria: { mode: 'performance' | 'pending' | 'both'; performance_below: number; pending_min: number };
   sender_email: string | null;

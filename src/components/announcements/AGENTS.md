@@ -1,0 +1,3 @@
+- The mural share summary is built only by src/lib/announcementShare.ts over the RLS-scoped vigentes (full selection = no filter, restricted announcements enter only when the chosen audience belongs to them) and always ends with the mural link; WhatsApp stays manual and e-mail sending stays disabled.
+- The weekly announcements e-mail is configuration only, stored as `schedules.announcements_digest` inside the existing notification settings (no new table, no cron job); normalizeDigest forces `enabled: false` until sending is authorized.
+- Management lives in AnnouncementsManageDialog (fixed header with filters and Novo comunicado, scrolling body, wrapping rows) so actions never need horizontal scrolling; edit rights still come from canEditAnnouncement and RLS.

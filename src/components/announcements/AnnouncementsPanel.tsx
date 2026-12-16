@@ -1,275 +1,27 @@
 import React from 'react';
-import { ExternalLink, FileText, Megaphone, Pin, Plus, Settings2 } from 'lucide-react';
+import { Megaphone, Pin, Settings2 } from 'lucide-react';
 import { Card } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
-import { Badge } from '@/components/ui/badge';
-import { Input } from '@/components/ui/input';
-import { Label } from '@/components/ui/label';
-import { Textarea } from '@/components/ui/textarea';
-import { Switch } from '@/components/ui/switch';
-import { Checkbox } from '@/components/ui/checkbox';
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
-import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog';
+import { Dialog, DialogContent, DialogDescription, DialogTitle } from '@/components/ui/dialog';
 import { useToast } from '@/hooks/use-toast';
 import { useUserRole } from '@/hooks/useUserRole';
 import { useUserFiliais } from '@/hooks/useUserFiliais';
-import {
-  useAnnouncementDivisionais,
-  useAnnouncementFileUrl,
-  useAnnouncements,
-  useSaveAnnouncement,
-  useSetAnnouncementActive,
-} from '@/hooks/useAnnouncements';
+import { useAnnouncements, useSetAnnouncementActive } from '@/hooks/useAnnouncements';
+import { AnnouncementMuralCard } from '@/components/announcements/AnnouncementMuralCard';
+import { AnnouncementsManageDialog, type ManageView } from '@/components/announcements/AnnouncementsManageDialog';
+import { AnnouncementsShareDialog } from '@/components/announcements/AnnouncementsShareDialog';
 import {
   CATEGORY_LABELS,
-  STATUS_LABELS,
-  announcementStatus,
-  audienceLabel,
-  canEditAnnouncement,
   canManageAnnouncements,
+  groupByCategory,
   muralAnnouncements,
-  sortAnnouncements,
-  validateAnnouncement,
-  validateAnnouncementFile,
   type Announcement,
-  type AnnouncementCategory,
-  type AnnouncementForm,
 } from '@/lib/announcements';
-import { formatDateDisplay, formatDateToLocal } from '@/lib/utils';
-
-type View =
-  | { mode: 'manage' }
-  | { mode: 'detail'; item: Announcement; back: 'manage' | null }
-  | { mode: 'form'; item: Announcement | null };
+import { formatDateToLocal } from '@/lib/utils';
 
 interface Props {
   filiais: { id: string; nome: string }[];
 }
-
-const Thumb: React.FC<{ path: string | null; className?: string }> = ({ path, className }) => {
-  const { data: url } = useAnnouncementFileUrl(path);
-  if (!path || !url) return null;
-  return <img src={url} alt="" loading="lazy" className={className} />;
-};
-
-const AnnouncementCard: React.FC<{ item: Announcement; onOpen: () => void }> = ({ item, onOpen }) => (
-  <button
-    type="button"
-    onClick={onOpen}
-    className="flex h-full w-full items-stretch gap-3 overflow-hidden rounded-md border bg-card p-3 text-left transition-colors hover:bg-muted/50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-  >
-    {item.image_path && <Thumb path={item.image_path} className="h-20 w-20 shrink-0 rounded object-cover sm:h-24 sm:w-24" />}
-    <div className="min-w-0 flex-1 space-y-1">
-      <div className="flex flex-wrap items-center gap-1.5">
-        {item.pinned && (
-          <Badge className="gap-1 px-1.5 py-0 text-[10px]">
-            <Pin className="h-3 w-3" /> Destaque
-          </Badge>
-        )}
-        <Badge variant="secondary" className="px-1.5 py-0 text-[10px]">{CATEGORY_LABELS[item.category]}</Badge>
-      </div>
-      <p className="truncate text-sm font-semibold">{item.title}</p>
-      {item.description && <p className="line-clamp-3 whitespace-pre-line text-xs text-muted-foreground">{item.description}</p>}
-      <p className="flex flex-wrap items-center gap-x-3 gap-y-1 text-[11px] text-muted-foreground">
-        <span>Até {formatDateDisplay(item.ends_on)}</span>
-        {item.attachment_path && <span className="inline-flex items-center gap-1"><FileText className="h-3 w-3" /> PDF anexo</span>}
-        {item.link_url && <span className="inline-flex items-center gap-1"><ExternalLink className="h-3 w-3" /> Link</span>}
-      </p>
-    </div>
-  </button>
-);
-
-const Detail: React.FC<{ item: Announcement }> = ({ item }) => {
-  const attachment = useAnnouncementFileUrl(item.attachment_path);
-  return (
-    <div className="space-y-3">
-      <div className="flex flex-wrap items-center gap-1.5">
-        {item.pinned && <Badge className="gap-1"><Pin className="h-3 w-3" /> Destaque</Badge>}
-        <Badge variant="secondary">{CATEGORY_LABELS[item.category]}</Badge>
-        <span className="text-xs text-muted-foreground">
-          {formatDateDisplay(item.starts_on)} a {formatDateDisplay(item.ends_on)}
-        </span>
-      </div>
-      <Thumb path={item.image_path} className="max-h-72 w-full rounded-md object-contain bg-muted" />
-      {item.description && <p className="whitespace-pre-wrap text-sm">{item.description}</p>}
-      <div className="flex flex-wrap gap-2">
-        {item.attachment_path && (
-          <Button asChild variant="outline" size="sm" disabled={!attachment.data}>
-            <a href={attachment.data ?? undefined} target="_blank" rel="noopener noreferrer">
-              <FileText className="mr-2 h-4 w-4" /> {attachment.isError ? 'Anexo indisponível' : 'Abrir PDF'}
-            </a>
-          </Button>
-        )}
-        {item.link_url && (
-          <Button asChild variant="outline" size="sm">
-            <a href={item.link_url} target="_blank" rel="noopener noreferrer">
-              <ExternalLink className="mr-2 h-4 w-4" /> Abrir link
-            </a>
-          </Button>
-        )}
-      </div>
-    </div>
-  );
-};
-
-const emptyForm = (today: string): AnnouncementForm => ({
-  title: '', description: '', category: 'geral', starts_on: today, ends_on: today,
-  link_url: '', target_divisionais: [], target_filial_ids: [], pinned: false,
-});
-
-const toggle = (list: string[], value: string) => (list.includes(value) ? list.filter((v) => v !== value) : [...list, value]);
-
-const FormView: React.FC<{
-  item: Announcement | null;
-  today: string;
-  isGlobal: boolean;
-  isSupervisor: boolean;
-  filialOptions: { id: string; nome: string }[];
-  allowedFilialIds: string[];
-  onDone: () => void;
-}> = ({ item, today, isGlobal, isSupervisor, filialOptions, allowedFilialIds, onDone }) => {
-  const { toast } = useToast();
-  const save = useSaveAnnouncement();
-  const { data: divisionais = [] } = useAnnouncementDivisionais(isGlobal);
-  const [form, setForm] = React.useState<AnnouncementForm>(() =>
-    item
-      ? {
-          title: item.title, description: item.description, category: item.category,
-          starts_on: item.starts_on, ends_on: item.ends_on, link_url: item.link_url ?? '',
-          target_divisionais: item.target_divisionais, target_filial_ids: item.target_filial_ids, pinned: item.pinned,
-        }
-      : emptyForm(today),
-  );
-  const [image, setImage] = React.useState<File | null>(null);
-  const [attachment, setAttachment] = React.useState<File | null>(null);
-  const set = <K extends keyof AnnouncementForm>(key: K, value: AnnouncementForm[K]) => setForm((f) => ({ ...f, [key]: value }));
-
-  const pickFile = (kind: 'image' | 'pdf', e: React.ChangeEvent<HTMLInputElement>) => {
-    const file = e.target.files?.[0] ?? null;
-    const problem = file ? validateAnnouncementFile(file, kind) : null;
-    if (problem) {
-      toast({ title: problem, variant: 'destructive' });
-      e.target.value = '';
-      return;
-    }
-    if (kind === 'image') setImage(file); else setAttachment(file);
-  };
-
-  const submit = async () => {
-    const problem = validateAnnouncement(form, { isGlobal, isSupervisor, allowedFilialIds });
-    if (problem) return toast({ title: problem, variant: 'destructive' });
-    try {
-      await save.mutateAsync({ id: item?.id, form, image, attachment });
-      toast({ title: item ? 'Comunicado atualizado' : 'Comunicado publicado' });
-      onDone();
-    } catch (err) {
-      const message = (err as { message?: string })?.message ?? '';
-      toast({
-        title: 'Não foi possível salvar o comunicado',
-        description: /row-level security|permission/i.test(message)
-          ? 'O público escolhido está fora da sua abrangência.'
-          : message || 'Tente novamente.',
-        variant: 'destructive',
-      });
-    }
-  };
-
-  const everyone = form.target_divisionais.length === 0 && form.target_filial_ids.length === 0;
-
-  return (
-    <div className="space-y-3">
-      <div className="space-y-1">
-        <Label htmlFor="ann-title">Título</Label>
-        <Input id="ann-title" value={form.title} maxLength={140} onChange={(e) => set('title', e.target.value)} />
-      </div>
-      <div className="space-y-1">
-        <Label htmlFor="ann-desc">Descrição</Label>
-        <Textarea id="ann-desc" rows={4} value={form.description} maxLength={4000} onChange={(e) => set('description', e.target.value)} />
-      </div>
-      <div className="grid gap-3 sm:grid-cols-3">
-        <div className="space-y-1">
-          <Label>Categoria</Label>
-          <Select value={form.category} onValueChange={(v) => set('category', v as AnnouncementCategory)}>
-            <SelectTrigger aria-label="Categoria"><SelectValue /></SelectTrigger>
-            <SelectContent>
-              {(Object.keys(CATEGORY_LABELS) as AnnouncementCategory[]).map((c) => (
-                <SelectItem key={c} value={c}>{CATEGORY_LABELS[c]}</SelectItem>
-              ))}
-            </SelectContent>
-          </Select>
-        </div>
-        <div className="space-y-1">
-          <Label htmlFor="ann-start">Início</Label>
-          <Input id="ann-start" type="date" value={form.starts_on} onChange={(e) => set('starts_on', e.target.value)} />
-        </div>
-        <div className="space-y-1">
-          <Label htmlFor="ann-end">Término</Label>
-          <Input id="ann-end" type="date" value={form.ends_on} min={form.starts_on} onChange={(e) => set('ends_on', e.target.value)} />
-        </div>
-      </div>
-
-      <div className="space-y-2 rounded-md border p-3">
-        <p className="text-sm font-medium">
-          Público{' '}
-          <span className="font-normal text-muted-foreground">
-            {everyone ? (isGlobal ? '— todos os usuários' : '— escolha as filiais') : ''}
-          </span>
-        </p>
-        {isGlobal && divisionais.length > 0 && (
-          <div>
-            <p className="mb-1 text-xs text-muted-foreground">Divisionais</p>
-            <div className="flex flex-wrap gap-x-4 gap-y-1.5">
-              {divisionais.map((d) => (
-                <label key={d} className="flex items-center gap-1.5 text-sm">
-                  <Checkbox checked={form.target_divisionais.includes(d)} onCheckedChange={() => set('target_divisionais', toggle(form.target_divisionais, d))} />
-                  {d}
-                </label>
-              ))}
-            </div>
-          </div>
-        )}
-        <div>
-          <p className="mb-1 text-xs text-muted-foreground">Filiais</p>
-          <div className="grid max-h-36 grid-cols-1 gap-1.5 overflow-y-auto sm:grid-cols-2">
-            {filialOptions.map((f) => (
-              <label key={f.id} className="flex items-center gap-1.5 text-sm">
-                <Checkbox checked={form.target_filial_ids.includes(f.id)} onCheckedChange={() => set('target_filial_ids', toggle(form.target_filial_ids, f.id))} />
-                <span className="truncate">{f.nome}</span>
-              </label>
-            ))}
-          </div>
-        </div>
-        {isGlobal && <p className="text-xs text-muted-foreground">Sem nenhuma divisional ou filial marcada, o comunicado vale para todos.</p>}
-      </div>
-
-      <div className="grid gap-3 sm:grid-cols-2">
-        <div className="space-y-1">
-          <Label htmlFor="ann-image">Imagem (opcional){item?.image_path ? ' — enviar outra substitui a atual' : ''}</Label>
-          <Input id="ann-image" type="file" accept="image/jpeg,image/png,image/webp" onChange={(e) => pickFile('image', e)} />
-        </div>
-        <div className="space-y-1">
-          <Label htmlFor="ann-pdf">PDF (opcional){item?.attachment_path ? ' — enviar outro substitui o atual' : ''}</Label>
-          <Input id="ann-pdf" type="file" accept="application/pdf" onChange={(e) => pickFile('pdf', e)} />
-        </div>
-      </div>
-      <div className="space-y-1">
-        <Label htmlFor="ann-link">Link (opcional)</Label>
-        <Input id="ann-link" type="url" placeholder="https://" value={form.link_url} onChange={(e) => set('link_url', e.target.value)} />
-      </div>
-      <label className="flex items-center gap-2 text-sm">
-        <Switch checked={form.pinned} onCheckedChange={(v) => set('pinned', v)} />
-        Fixar como destaque
-      </label>
-
-      <DialogFooter className="gap-2">
-        <Button variant="outline" onClick={onDone} disabled={save.isPending}>Cancelar</Button>
-        <Button onClick={() => void submit()} disabled={save.isPending}>
-          {save.isPending ? 'Salvando…' : item ? 'Salvar alterações' : 'Publicar'}
-        </Button>
-      </DialogFooter>
-    </div>
-  );
-};
 
 export const AnnouncementsPanel: React.FC<Props> = ({ filiais }) => {
   const { toast } = useToast();
@@ -277,14 +29,15 @@ export const AnnouncementsPanel: React.FC<Props> = ({ filiais }) => {
   const { filialIds } = useUserFiliais();
   const { data: all = [], isLoading, isError } = useAnnouncements();
   const setActive = useSetAnnouncementActive();
-  const [view, setView] = React.useState<View | null>(null);
+  const [view, setView] = React.useState<ManageView | null>(null);
+  const [zoom, setZoom] = React.useState<{ url: string; title: string } | null>(null);
 
   const today = formatDateToLocal(new Date());
   const manager = { isGlobal: !!(isAdmin || isManager), isSupervisor: !!isSupervisor };
   const canManage = canManageAnnouncements(manager);
   const mural = React.useMemo(() => muralAnnouncements(all, today), [all, today]);
   const pinned = mural.filter((a) => a.pinned);
-  const others = mural.filter((a) => !a.pinned);
+  const groups = groupByCategory(mural.filter((a) => !a.pinned));
   const filialNames = React.useMemo(() => Object.fromEntries(filiais.map((f) => [f.id, f.nome])), [filiais]);
   const filialOptions = manager.isGlobal ? filiais : filiais.filter((f) => filialIds.includes(f.id));
 
@@ -297,23 +50,31 @@ export const AnnouncementsPanel: React.FC<Props> = ({ filiais }) => {
     }
   };
 
-  const title =
-    view?.mode === 'manage' ? 'Gerenciar comunicados'
-    : view?.mode === 'form' ? (view.item ? 'Editar comunicado' : 'Novo comunicado')
-    : view?.mode === 'detail' ? view.item.title : '';
-
   return (
     <>
-      <div className="space-y-4">
-        <div className="flex flex-wrap items-center justify-between gap-2">
-          <h1 className="flex items-center gap-2 text-2xl font-bold">
-            <Megaphone className="h-6 w-6 shrink-0 text-primary" /> Comunicados e Destaques
+      <div className="space-y-6">
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <h1 className="flex items-center gap-2 text-2xl font-bold sm:text-3xl">
+            <Megaphone className="h-7 w-7 shrink-0 text-primary" /> Comunicados e Destaques
           </h1>
-          {canManage && (
-            <Button variant="outline" size="sm" onClick={() => setView({ mode: 'manage' })}>
-              <Settings2 className="mr-1.5 h-4 w-4" /> Gerenciar
-            </Button>
-          )}
+          <div className="flex flex-wrap items-center gap-2">
+            <AnnouncementsShareDialog
+              mural={mural}
+              today={today}
+              filiais={filiais}
+              filialOptions={filialOptions}
+              filialNames={filialNames}
+              isGlobal={manager.isGlobal}
+              canManage={canManage}
+              isAdmin={!!isAdmin}
+              disabled={isLoading || mural.length === 0}
+            />
+            {canManage && (
+              <Button variant="ghost" size="sm" onClick={() => setView({ mode: 'manage' })}>
+                <Settings2 className="mr-1.5 h-4 w-4" /> Gerenciar
+              </Button>
+            )}
+          </div>
         </div>
 
         {isLoading ? (
@@ -329,97 +90,51 @@ export const AnnouncementsPanel: React.FC<Props> = ({ filiais }) => {
         ) : (
           <>
             {pinned.length > 0 && (
-              <section aria-label="Destaques" className="space-y-2">
-                <h2 className="flex items-center gap-1.5 text-sm font-semibold text-muted-foreground">
-                  <Pin className="h-4 w-4" /> Destaques
+              <section aria-label="Destaques" className="space-y-3">
+                <h2 className="flex items-center gap-2 text-lg font-semibold">
+                  <Pin className="h-5 w-5 text-primary" /> Destaques
                 </h2>
-                <div className="grid gap-3 md:grid-cols-2">
-                  {pinned.map((item) => (
-                    <AnnouncementCard key={item.id} item={item} onOpen={() => setView({ mode: 'detail', item, back: null })} />
-                  ))}
+                <div className="grid gap-5">
+                  {pinned.map((item) => <AnnouncementMuralCard key={item.id} item={item} featured onZoom={setZoom} />)}
                 </div>
               </section>
             )}
-            {others.length > 0 && (
-              <section aria-label="Comunicados" className="space-y-2">
-                {pinned.length > 0 && <h2 className="text-sm font-semibold text-muted-foreground">Demais comunicados</h2>}
-                <div className="grid gap-3 md:grid-cols-2 xl:grid-cols-3">
-                  {others.map((item) => (
-                    <AnnouncementCard key={item.id} item={item} onOpen={() => setView({ mode: 'detail', item, back: null })} />
+            {groups.map((group) => (
+              <section key={group.category} aria-label={CATEGORY_LABELS[group.category]} className="space-y-3">
+                <h2 className="flex items-baseline gap-2 border-b pb-2 text-lg font-semibold">
+                  {CATEGORY_LABELS[group.category]}
+                  <span className="text-sm font-normal text-muted-foreground">{group.items.length}</span>
+                </h2>
+                <div className={group.items.length === 1 ? 'grid gap-5' : 'grid items-start gap-5 xl:grid-cols-2'}>
+                  {group.items.map((item) => (
+                    <AnnouncementMuralCard key={item.id} item={item} featured={group.items.length === 1} onZoom={setZoom} />
                   ))}
                 </div>
               </section>
-            )}
+            ))}
           </>
         )}
       </div>
 
-      <Dialog open={!!view} onOpenChange={(o) => !o && setView(null)}>
-        <DialogContent className="max-h-[90vh] w-[calc(100vw-1.5rem)] max-w-2xl overflow-y-auto">
-          <DialogHeader>
-            <DialogTitle>{title}</DialogTitle>
-            <DialogDescription className="sr-only">Comunicados e Destaques da Semana</DialogDescription>
-          </DialogHeader>
+      <AnnouncementsManageDialog
+        view={view}
+        onViewChange={setView}
+        all={all}
+        today={today}
+        manager={manager}
+        filialIds={filialIds}
+        filialOptions={filialOptions}
+        filialNames={filialNames}
+        togglePending={setActive.isPending}
+        onToggleActive={(item) => void toggleActive(item)}
+        onZoom={setZoom}
+      />
 
-          {view?.mode === 'detail' && (
-            <>
-              <Detail item={view.item} />
-              {view.back && (
-                <DialogFooter>
-                  <Button variant="outline" onClick={() => setView({ mode: 'manage' })}>Voltar</Button>
-                </DialogFooter>
-              )}
-            </>
-          )}
-
-          {view?.mode === 'manage' && (
-            <div className="space-y-2">
-              <div className="flex justify-end">
-                <Button size="sm" onClick={() => setView({ mode: 'form', item: null })}>
-                  <Plus className="mr-1.5 h-4 w-4" /> Novo comunicado
-                </Button>
-              </div>
-              {all.length === 0 && <p className="text-sm text-muted-foreground">Nenhum comunicado cadastrado.</p>}
-              {sortAnnouncements(all).map((item) => {
-                const status = announcementStatus(item, today);
-                const editable = canEditAnnouncement(item, manager) && (manager.isGlobal || (item.target_divisionais.length === 0 && item.target_filial_ids.length > 0 && item.target_filial_ids.every((id) => filialIds.includes(id))));
-                return (
-                  <div key={item.id} className="flex flex-col gap-2 rounded-md border p-2.5 sm:flex-row sm:items-center">
-                    <button type="button" className="min-w-0 flex-1 text-left" onClick={() => setView({ mode: 'detail', item, back: 'manage' })}>
-                      <p className="truncate text-sm font-medium">{item.pinned && <Pin className="mr-1 inline h-3 w-3" />}{item.title}</p>
-                      <p className="truncate text-xs text-muted-foreground">
-                        {CATEGORY_LABELS[item.category]} · {formatDateDisplay(item.starts_on)} a {formatDateDisplay(item.ends_on)} · {audienceLabel(item, filialNames)}
-                      </p>
-                    </button>
-                    <div className="flex shrink-0 items-center gap-1.5">
-                      <Badge variant={status === 'vigente' ? 'default' : 'outline'}>{STATUS_LABELS[status]}</Badge>
-                      {editable && (
-                        <>
-                          <Button variant="outline" size="sm" className="h-8 px-2" onClick={() => setView({ mode: 'form', item })}>Editar</Button>
-                          <Button variant="ghost" size="sm" className="h-8 px-2" disabled={setActive.isPending} onClick={() => void toggleActive(item)}>
-                            {item.active ? 'Desativar' : 'Reativar'}
-                          </Button>
-                        </>
-                      )}
-                    </div>
-                  </div>
-                );
-              })}
-            </div>
-          )}
-
-          {view?.mode === 'form' && (
-            <FormView
-              key={view.item?.id ?? 'novo'}
-              item={view.item}
-              today={today}
-              isGlobal={manager.isGlobal}
-              isSupervisor={manager.isSupervisor}
-              filialOptions={filialOptions}
-              allowedFilialIds={filialIds}
-              onDone={() => setView({ mode: 'manage' })}
-            />
-          )}
+      <Dialog open={!!zoom} onOpenChange={(o) => !o && setZoom(null)}>
+        <DialogContent className="w-auto max-w-[96vw] gap-2 p-2 sm:p-3">
+          <DialogTitle className="pr-8 text-base">{zoom?.title}</DialogTitle>
+          <DialogDescription className="sr-only">Imagem ampliada do comunicado</DialogDescription>
+          {zoom && <img src={zoom.url} alt={zoom.title} className="mx-auto h-auto max-h-[84vh] w-auto max-w-full object-contain" />}
         </DialogContent>
       </Dialog>
     </>
