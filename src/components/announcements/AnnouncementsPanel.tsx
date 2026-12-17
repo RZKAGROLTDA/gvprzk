@@ -63,7 +63,7 @@ export const AnnouncementsPanel: React.FC<Props> = ({ filiais }) => {
 
   return (
     <>
-      <div className="space-y-6">
+      <div className="space-y-4">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <h1 className="flex items-center gap-2 text-2xl font-bold sm:text-3xl">
             <Megaphone className="h-7 w-7 shrink-0 text-primary" /> Comunicados e Destaques
@@ -101,22 +101,22 @@ export const AnnouncementsPanel: React.FC<Props> = ({ filiais }) => {
         ) : (
           <>
             {pinned.length > 0 && (
-              <section aria-label="Destaques" className="space-y-3">
+              <section aria-label="Destaques" className="space-y-2">
                 <h2 className="flex items-center gap-2 text-lg font-semibold">
                   <Pin className="h-5 w-5 text-primary" /> Destaques
                 </h2>
-                <div className="grid gap-3">
+                <div className="grid gap-2">
                   {pinned.map((item) => <AnnouncementMuralCard key={item.id} item={item} featured onZoom={setZoom} />)}
                 </div>
               </section>
             )}
             {groups.map((group) => (
-              <section key={group.category} aria-label={CATEGORY_LABELS[group.category]} className="space-y-3">
-                <h2 className="flex items-baseline gap-2 border-b pb-2 text-lg font-semibold">
+              <section key={group.category} aria-label={CATEGORY_LABELS[group.category]} className="space-y-2">
+                <h2 className="flex items-baseline gap-2 border-b pb-1.5 text-lg font-semibold">
                   {CATEGORY_LABELS[group.category]}
                   <span className="text-sm font-normal text-muted-foreground">{group.items.length}</span>
                 </h2>
-                <div className="grid gap-3">
+                <div className="grid gap-2">
                   {group.items.map((item) => (
                     <AnnouncementMuralCard key={item.id} item={item} onZoom={setZoom} />
                   ))}

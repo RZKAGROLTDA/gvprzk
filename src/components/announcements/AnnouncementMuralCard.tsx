@@ -13,16 +13,16 @@ export const AnnouncementMaterials: React.FC<{ item: Announcement; compact?: boo
   return (
     <div className={cn('flex min-w-0 flex-wrap', compact ? 'gap-1.5' : 'gap-2')}>
       {item.attachment_path && (
-        <Button asChild variant="outline" size="sm" className={compact ? 'h-8 px-3 text-xs' : undefined} disabled={!attachment.data}>
+        <Button asChild variant="outline" size="sm" className={compact ? 'h-7 px-2 text-xs' : undefined} disabled={!attachment.data}>
           <a href={attachment.data ?? undefined} target="_blank" rel="noopener noreferrer">
-            <FileText className="mr-2 h-4 w-4" /> {attachment.isError ? 'Anexo indisponível' : 'Abrir PDF'}
+            <FileText className={compact ? 'mr-1.5 h-3.5 w-3.5' : 'mr-2 h-4 w-4'} /> {attachment.isError ? 'Anexo indisponível' : 'Abrir PDF'}
           </a>
         </Button>
       )}
       {item.link_url && (
-        <Button asChild variant="outline" size="sm" className={compact ? 'h-8 px-3 text-xs' : undefined}>
+        <Button asChild variant="outline" size="sm" className={compact ? 'h-7 px-2 text-xs' : undefined}>
           <a href={item.link_url} target="_blank" rel="noopener noreferrer">
-            <ExternalLink className="mr-2 h-4 w-4" /> Abrir link
+            <ExternalLink className={compact ? 'mr-1.5 h-3.5 w-3.5' : 'mr-2 h-4 w-4'} /> Abrir link
           </a>
         </Button>
       )}
@@ -85,36 +85,36 @@ export const AnnouncementMuralCard: React.FC<{
         path={item.image_path}
         title={item.title}
         onZoom={onZoom}
-        className="w-full min-w-0 max-h-[200px] sm:w-[30%] sm:shrink-0 sm:self-start"
-        imgClassName="max-h-[200px]"
+        className="w-full min-w-0 max-h-[150px] sm:w-[20%] sm:shrink-0 sm:self-center"
+        imgClassName="max-h-[150px]"
       />
-      <div className="flex min-w-0 flex-1 flex-col gap-2 p-3 sm:p-4">
+      <div className="flex min-w-0 flex-1 flex-col gap-1.5 p-3">
         <div className="flex flex-wrap items-center gap-1.5">
-          {item.pinned && <Badge className="gap-1"><Pin className="h-3 w-3" /> Destaque</Badge>}
-          <Badge variant="secondary">{CATEGORY_LABELS[item.category]}</Badge>
+          {item.pinned && <Badge className="h-5 gap-1 px-2 py-0 text-[11px] leading-4"><Pin className="h-2.5 w-2.5" /> Destaque</Badge>}
+          <Badge variant="secondary" className="h-5 px-2 py-0 text-[11px] leading-4">{CATEGORY_LABELS[item.category]}</Badge>
         </div>
-        <h3 className="break-words font-bold leading-tight text-[21px]">{item.title}</h3>
+        <h3 className="break-words text-lg font-bold leading-tight">{item.title}</h3>
         {item.description && (
           <div className="min-w-0">
             <p
               ref={descriptionRef}
               className={cn(
                 'whitespace-pre-line break-words text-sm leading-5',
-                !expanded && 'line-clamp-4',
+                !expanded && 'line-clamp-3',
               )}
             >
               {item.description}
             </p>
             {collapsible && (
-              <Button variant="link" size="sm" className="h-auto px-0 pt-1 text-xs" onClick={() => setExpanded((v) => !v)}>
+              <Button variant="link" size="sm" className="h-auto px-0 pt-0.5 text-xs" onClick={() => setExpanded((v) => !v)}>
                 {expanded ? 'Mostrar menos' : 'Ler mais'}
               </Button>
             )}
           </div>
         )}
-        <div className="mt-auto flex flex-wrap items-center justify-between border-t gap-2 pt-2">
-          <p className="inline-flex items-center gap-1.5 font-medium text-xs sm:text-sm">
-            <CalendarDays className="h-4 w-4 shrink-0 text-primary" />
+        <div className="mt-auto flex flex-wrap items-center justify-between gap-1.5 border-t pt-1.5">
+          <p className="inline-flex items-center gap-1 text-xs font-medium">
+            <CalendarDays className="h-3.5 w-3.5 shrink-0 text-primary" />
             Vigência: {formatDateDisplay(item.starts_on)} a {formatDateDisplay(item.ends_on)}
           </p>
           <AnnouncementMaterials item={item} compact />
