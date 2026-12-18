@@ -5203,6 +5203,10 @@ export type Database = {
         }
         Returns: Json
       }
+      get_commercial_transfer_view: {
+        Args: Record<PropertyKey, never>
+        Returns: Json
+      }
       get_completely_secure_tasks: {
         Args: Record<PropertyKey, never>
         Returns: {
@@ -5461,6 +5465,14 @@ export type Database = {
       get_history_transfer_sales: {
         Args: { p_transfer_id: string }
         Returns: Json
+      }
+      get_history_transfer_user_filiais: {
+        Args: Record<PropertyKey, never>
+        Returns: {
+          filial_id: string
+          filial_nome: string
+          user_id: string
+        }[]
       }
       get_history_transfer_users: {
         Args: Record<PropertyKey, never>
