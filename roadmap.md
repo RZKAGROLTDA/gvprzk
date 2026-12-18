@@ -39,3 +39,4 @@
 - [x] Tela: bloco "O que transferir" na janela de transferência (no preview; funciona como hoje enquanto a migração não for aplicada)
 - [ ] Migração dos escopos: aguardando aprovação do usuário
 - [ ] Habilitar a transferência: só com autorização final
+- [x] Proteções pedidas (18/12, 12h17): escopo por cargo exige período informado e confirmado pelo gestor (tela e servidor); períodos por cargo sem sobreposição na data da troca — SQL versão 2 (/mnt/documents/transferencia-historico-escopos-v2.sql)

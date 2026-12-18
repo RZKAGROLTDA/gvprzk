@@ -110,6 +110,20 @@ describe('escopo da transferência (cargo, período e filial)', () => {
     expect(transferBlockReason(preview(true, { atividades: 3 }), 'a', 'b', s)).toBe(scopeError(s));
   });
 
+  it('cargo sem datas nunca vira todo o histórico: bloqueia até informar o período', () => {
+    const s = { ...EMPTY_SCOPE, role: 'rac' };
+    expect(scopeError(s)).toMatch(/período de atuação/);
+    expect(transferBlockReason(preview(true, { atividades: 9 }), 'a', 'b', s, true)).toMatch(/período de atuação/);
+  });
+
+  it('escopo por cargo exige a confirmação do período pelo gestor', () => {
+    const s = { ...EMPTY_SCOPE, role: 'rac', to: '2026-12-08' };
+    const p = preview(true, { atividades: 3 });
+    expect(transferBlockReason(p, 'a', 'b', s)).toMatch(/Confirme o período/);
+    expect(transferBlockReason(p, 'a', 'b', s, true)).toBeNull();
+    expect(transferBlockReason(p, 'a', 'b', { ...EMPTY_SCOPE, to: '2026-12-08' })).toBeNull();
+  });
+
   it('escopo sem registros bloqueia com mensagem própria', () => {
     expect(transferBlockReason(preview(true, { atividades: 0 }), 'a', 'b', { ...EMPTY_SCOPE, to: '2020-01-01' })).toMatch(/escopo selecionado/);
   });

@@ -10,6 +10,7 @@ import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
+import { Checkbox } from '@/components/ui/checkbox';
 import { Alert, AlertDescription } from '@/components/ui/alert';
 import { ArrowRight, Info, Loader2 } from 'lucide-react';
 import { toast } from 'sonner';
@@ -71,7 +72,9 @@ export const HistoryTransferDialog: React.FC<Props> = ({ open, onOpenChange }) =
   const users = useTransferUsers(open);
   const [scope, setScope] = useState<TransferScope>(EMPTY_SCOPE);
   const [periodIdx, setPeriodIdx] = useState(ALL);
-  const resetScope = () => { setScope(EMPTY_SCOPE); setPeriodIdx(ALL); };
+  // Escopo por cargo: o gestor confirma o período; qualquer mudança de cargo ou data pede nova confirmação.
+  const [periodConfirmed, setPeriodConfirmed] = useState(false);
+  const resetScope = () => { setScope(EMPTY_SCOPE); setPeriodIdx(ALL); setPeriodConfirmed(false); };
   const preview = useTransferPreview(open ? originId : null, targetId, scope);
   const rolePeriods = useTransferRolePeriods(open ? originId : null);
   const periods = rolePeriods.data ?? [];
@@ -95,7 +98,7 @@ export const HistoryTransferDialog: React.FC<Props> = ({ open, onOpenChange }) =
   );
   const origin = (users.data ?? []).find((u) => u.user_id === originId);
   const target = (users.data ?? []).find((u) => u.user_id === targetId);
-  const block = transferBlockReason(preview.data, originId, targetId, scope);
+  const block = transferBlockReason(preview.data, originId, targetId, scope, periodConfirmed);
   const scopeFilialNome = originFiliais.find((f) => f.id === scope.filialId)?.nome ?? null;
   const scopeLabel = scopeText(scope.role, scope.from, scope.to, scopeFilialNome);
   const rows = previewRows(preview.data?.counts);
@@ -204,7 +207,7 @@ export const HistoryTransferDialog: React.FC<Props> = ({ open, onOpenChange }) =
                     <Label>Cargo de atuação</Label>
                     <Select
                       value={periodIdx}
-                      onValueChange={(v) => { setPeriodIdx(v); setScope((s) => applyRolePeriod(s, v === ALL ? null : periods[Number(v)] ?? null)); }}
+                      onValueChange={(v) => { setPeriodIdx(v); setPeriodConfirmed(false); setScope((s) => applyRolePeriod(s, v === ALL ? null : periods[Number(v)] ?? null)); }}
                     >
                       <SelectTrigger aria-label="Cargo de atuação"><SelectValue /></SelectTrigger>
                       <SelectContent className={LIST}>
@@ -230,7 +233,7 @@ export const HistoryTransferDialog: React.FC<Props> = ({ open, onOpenChange }) =
                       type="date"
                       value={scope.from ?? ''}
                       max={scope.to ?? undefined}
-                      onChange={(e) => setScope((s) => ({ ...s, from: e.target.value || null }))}
+                      onChange={(e) => { setPeriodConfirmed(false); setScope((s) => ({ ...s, from: e.target.value || null })); }}
                     />
                   </div>
                   <div className="space-y-1.5">
@@ -240,14 +243,30 @@ export const HistoryTransferDialog: React.FC<Props> = ({ open, onOpenChange }) =
                       type="date"
                       value={scope.to ?? ''}
                       min={scope.from ?? undefined}
-                      onChange={(e) => setScope((s) => ({ ...s, to: e.target.value || null }))}
+                      onChange={(e) => { setPeriodConfirmed(false); setScope((s) => ({ ...s, to: e.target.value || null })); }}
                     />
                   </div>
                 </div>
                 {scope.role && (
-                  <p className="text-xs text-muted-foreground">
-                    Período sugerido pelo registro de trocas de cargo. Confira e ajuste as datas se necessário.
-                  </p>
+                  <div className="space-y-2">
+                    <p className="text-xs text-muted-foreground">
+                      Período sugerido pelo registro de trocas de cargo. Confira e ajuste as datas se necessário. Sem datas, a
+                      transferência por cargo não é feita.
+                    </p>
+                    {(scope.from || scope.to) && (
+                      <div className="flex items-start gap-2">
+                        <Checkbox
+                          id="transfer-scope-confirm"
+                          className="mt-0.5"
+                          checked={periodConfirmed}
+                          onCheckedChange={(v) => setPeriodConfirmed(v === true)}
+                        />
+                        <Label htmlFor="transfer-scope-confirm" className="text-sm font-normal leading-5">
+                          Confirmo que {origin?.name || 'o vendedor'} atuou como {getRoleLabel(scope.role)} {periodText(scope.from, scope.to)}.
+                        </Label>
+                      </div>
+                    )}
+                  </div>
                 )}
                 {isScoped(scope) && (
                   <Button size="sm" variant="ghost" className="h-7 px-2" onClick={resetScope}>Limpar filtros</Button>

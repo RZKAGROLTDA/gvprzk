@@ -99,8 +99,12 @@ export interface RolePeriod {
 
 export const isScoped = (s: TransferScope): boolean => !!(s.from || s.to || s.filialId);
 
-export const scopeError = (s: TransferScope): string | null =>
-  s.from && s.to && s.from > s.to ? 'A data inicial do período não pode ser posterior à final.' : null;
+/** Escopo por cargo sem datas nunca vale como todo o histórico: o período é obrigatório. */
+export const scopeError = (s: TransferScope): string | null => {
+  if (s.from && s.to && s.from > s.to) return 'A data inicial do período não pode ser posterior à final.';
+  if (s.role && !s.from && !s.to) return 'Informe o período de atuação no cargo selecionado.';
+  return null;
+};
 
 /** Só os campos preenchidos são enviados; sem escopo a chamada é a mesma de sempre. */
 export const scopeParams = (s: TransferScope): Record<string, string> => {
@@ -128,12 +132,14 @@ export const transferBlockReason = (
   originId: string | null,
   targetId: string | null,
   scope: TransferScope = EMPTY_SCOPE,
+  periodConfirmed = false,
 ): string | null => {
   if (!originId) return 'Escolha o vendedor de origem.';
   if (!targetId) return 'Escolha o vendedor que vai receber.';
   if (originId === targetId) return 'Origem e destino não podem ser o mesmo vendedor.';
   const invalid = scopeError(scope);
   if (invalid) return invalid;
+  if (scope.role && !periodConfirmed) return 'Confirme o período de atuação no cargo selecionado.';
   if (!preview) return 'Aguarde o resumo da transferência.';
   if (!preview.enabled) return 'A transferência ainda não está habilitada.';
   if (!hasAnythingToTransfer(preview.counts)) {
