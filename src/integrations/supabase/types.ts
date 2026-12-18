@@ -663,6 +663,7 @@ export type Database = {
           counts: NonNullable<Json>
           created_at: string
           current_holder_id: string
+          held_since: string
           id: string
           origin_filial_id: string | null
           origin_filial_nome: string | null
@@ -670,6 +671,10 @@ export type Database = {
           origin_user_id: string
           period_start: string | null
           schedule_conflicts: NonNullable<Json>
+          scope_filial_id: string | null
+          scope_from: string | null
+          scope_role: string | null
+          scope_to: string | null
           target_filial_id: string | null
           target_filial_nome: string | null
           target_name: string
@@ -683,6 +688,7 @@ export type Database = {
           counts?: NonNullable<Json>
           created_at?: string
           current_holder_id: string
+          held_since?: string
           id?: string
           origin_filial_id?: string | null
           origin_filial_nome?: string | null
@@ -690,6 +696,10 @@ export type Database = {
           origin_user_id: string
           period_start?: string | null
           schedule_conflicts?: NonNullable<Json>
+          scope_filial_id?: string | null
+          scope_from?: string | null
+          scope_role?: string | null
+          scope_to?: string | null
           target_filial_id?: string | null
           target_filial_nome?: string | null
           target_name?: string
@@ -702,6 +712,7 @@ export type Database = {
           counts?: NonNullable<Json>
           created_at?: string
           current_holder_id?: string
+          held_since?: string
           id?: string
           origin_filial_id?: string | null
           origin_filial_nome?: string | null
@@ -709,6 +720,10 @@ export type Database = {
           origin_user_id?: string
           period_start?: string | null
           schedule_conflicts?: NonNullable<Json>
+          scope_filial_id?: string | null
+          scope_from?: string | null
+          scope_role?: string | null
+          scope_to?: string | null
           target_filial_id?: string | null
           target_filial_nome?: string | null
           target_name?: string
@@ -5171,7 +5186,14 @@ export type Database = {
         Returns: Json
       }
       execute_history_transfer: {
-        Args: { p_origin: string; p_target: string }
+        Args: {
+          p_filial_id?: string
+          p_from?: string
+          p_origin: string
+          p_role?: string
+          p_target: string
+          p_to?: string
+        }
         Returns: string
       }
       get_activity_metrics_v2: {
@@ -5459,7 +5481,18 @@ export type Database = {
         Returns: Json
       }
       get_history_transfer_preview: {
-        Args: { p_origin: string; p_target: string }
+        Args: {
+          p_filial_id?: string
+          p_from?: string
+          p_origin: string
+          p_role?: string
+          p_target: string
+          p_to?: string
+        }
+        Returns: Json
+      }
+      get_history_transfer_role_periods: {
+        Args: { p_origin: string }
         Returns: Json
       }
       get_history_transfer_sales: {
