@@ -146,6 +146,12 @@ describe('carteira RAC na transferência', () => {
   it('o resumo separa POPs e checklists', () => {
     expect(racSummary(rac)).toBe('5 oportunidades pendentes: 3 de POPs e 2 de checklists');
   });
+  it('permite transferir só com oportunidades RAC elegíveis, sem histórico novo', () => {
+    const p = { ...preview(true, {}), rac };
+    expect(transferBlockReason(p, 'a', 'b', EMPTY_SCOPE, false, true)).toBeNull();
+    expect(transferBlockReason(p, 'a', 'b', EMPTY_SCOPE, false, false)).toMatch(/Não há histórico/);
+    expect(transferBlockReason({ ...p, rac: { ...rac, total: 0, pops: 0, checklists: 0 } }, 'a', 'b', EMPTY_SCOPE, false, true)).toMatch(/Não há histórico/);
+  });
   it('bloqueia quando o destino não pode assumir a carteira RAC, e libera ao desmarcar', () => {
     const p = { ...preview(true, { atividades: 3 }), rac: { ...rac, bloqueadas: 2 } };
     expect(transferBlockReason(p, 'a', 'b', EMPTY_SCOPE, false, true)).toMatch(/não é RAC ativo da filial de 2/);

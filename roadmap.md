@@ -49,3 +49,4 @@
 - [x] SQL versão 1 (/mnt/documents/transferencia-historico-rac-recebido-v1.sql, 47 de 47 no banco de teste isolado)
 - [x] Telas no preview: opção "Incluir carteira de oportunidades RAC" e seleção de vendedor em Histórico recebido (só aparecem após a migração)
 - [ ] Migração aguardando aprovação do usuário; depois conferir no banco real sem repetir a transferência; não publicar sem autorização
+- [x] Ajustes pedidos (18/12, 13h46): transferência permitida só com oportunidades RAC elegíveis; resumo do Histórico Recebido (origens, contagens, valores) limitado às filiais do supervisor — SQL versão 2 (/mnt/documents/transferencia-historico-rac-recebido-v2.sql, 67 de 67 no banco de teste)

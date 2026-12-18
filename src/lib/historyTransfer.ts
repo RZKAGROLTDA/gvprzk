@@ -157,7 +157,9 @@ export const transferBlockReason = (
   if (scope.role && !periodConfirmed) return 'Confirme o período de atuação no cargo selecionado.';
   if (!preview) return 'Aguarde o resumo da transferência.';
   if (!preview.enabled) return 'A transferência ainda não está habilitada.';
-  if (!hasAnythingToTransfer(preview.counts)) {
+  // Com a carteira RAC marcada, oportunidades RAC elegíveis bastam para transferir (mesma regra do servidor).
+  const racOnly = includeRac && Number(preview.rac?.total ?? 0) > 0;
+  if (!hasAnythingToTransfer(preview.counts) && !racOnly) {
     return isScoped(scope)
       ? 'Não há histórico nem pendências deste vendedor no escopo selecionado.'
       : 'Não há histórico nem pendências novas deste vendedor.';
