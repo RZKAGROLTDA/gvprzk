@@ -92,3 +92,61 @@ export const previewRows = (c: TransferCounts | undefined): Array<{ label: strin
   { group: 'pendencias', label: 'Atividades pendentes', value: String(n(c, 'atividades_pendentes')) },
   { group: 'pendencias', label: 'Visitas programadas', value: String(n(c, 'programacoes')) },
 ];
+
+/** Venda de uma negociação transferida, como o gestor a vê para corrigir. */
+export interface TransferSaleItem {
+  id: string;
+  produto: string;
+  preco_unit: number;
+  qtd_ofertada: number;
+  qtd_vendida: number;
+}
+
+export interface TransferSale {
+  credit_id: string;
+  task_id: string;
+  opportunity_id: string | null;
+  client: string | null;
+  client_code: string | null;
+  seller_id: string;
+  seller_name: string | null;
+  sale_date: string;
+  source: 'baseline' | 'sale';
+  amount: number;
+  offered: number | null;
+  sold: number | null;
+  items: TransferSaleItem[];
+}
+
+const cents = (v: number) => Math.round(v * 100);
+
+/**
+ * Confere uma correção antes de enviar (o servidor repete a conferência):
+ * a venda corrigida nunca vira venda nova nem muda de vendedor; o total vendido
+ * da negociação fica entre zero e o ofertado; havendo itens, as quantidades
+ * vendidas precisam somar exatamente o novo total vendido.
+ */
+export const saleCorrectionCheck = (
+  sale: TransferSale,
+  newAmount: number,
+  quantities: Record<string, number>,
+): { ok: boolean; newSold: number; itemsTotal: number | null; reason: string | null } => {
+  const sold = Number(sale.sold ?? 0);
+  const offered = Number(sale.offered ?? 0);
+  const newSold = (cents(sold) + cents(newAmount) - cents(Number(sale.amount))) / 100;
+  const fail = (reason: string, itemsTotal: number | null = null) => ({ ok: false, newSold, itemsTotal, reason });
+  if (!sale.opportunity_id) return fail('Esta atividade não possui negociação cadastrada.');
+  if (!Number.isFinite(newAmount) || newAmount < 0) return fail('Informe o valor correto da venda.');
+  if (cents(newAmount) === cents(Number(sale.amount))) return fail('O valor informado é igual ao atual.');
+  if (newSold < 0 || cents(newSold) > cents(offered)) return fail('O total vendido precisa ficar entre zero e o valor ofertado.');
+  if (!sale.items.length) return { ok: true, newSold, itemsTotal: null, reason: null };
+  let total = 0;
+  for (const it of sale.items) {
+    const q = Number(quantities[it.id] ?? it.qtd_vendida);
+    if (!Number.isFinite(q) || q < 0 || q > Number(it.qtd_ofertada)) return fail(`Quantidade de "${it.produto}" fora do que foi ofertado.`);
+    total += cents(Number(it.preco_unit) * q);
+  }
+  const itemsTotal = total / 100;
+  if (total !== cents(newSold)) return fail('As quantidades vendidas precisam somar o novo total vendido.', itemsTotal);
+  return { ok: true, newSold, itemsTotal, reason: null };
+};

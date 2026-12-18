@@ -1,6 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { supabase } from '@/integrations/supabase/client';
-import type { TransferPreview, TransferRecord, TransferUser } from '@/lib/historyTransfer';
+import type { TransferPreview, TransferRecord, TransferSale, TransferUser } from '@/lib/historyTransfer';
 
 const STALE = 5 * 60 * 1000;
 
@@ -74,6 +74,36 @@ export const useResolveScheduleConflict = () => {
         p_new_date: (v.newDate ?? null) as unknown as string,
       });
       if (error) throw error;
+    },
+    onSuccess: invalidate,
+  });
+};
+
+export const useTransferSales = (transferId: string, enabled: boolean) =>
+  useQuery({
+    queryKey: ['history-transfer', 'sales', transferId],
+    enabled,
+    staleTime: 0,
+    refetchOnWindowFocus: false,
+    queryFn: async () => {
+      const { data, error } = await supabase.rpc('get_history_transfer_sales', { p_transfer_id: transferId });
+      if (error) throw error;
+      return ((data ?? []) as unknown as TransferSale[]).map((s) => ({ ...s, items: s.items ?? [] }));
+    },
+  });
+
+/** Correção indicada pelo gestor: nunca cria venda nova nem muda o vendedor. */
+export const useCorrectSale = () => {
+  const invalidate = useInvalidateAll();
+  return useMutation({
+    mutationFn: async (v: { creditId: string; newAmount: number; items: Record<string, number> | null }) => {
+      const { data, error } = await supabase.rpc('correct_history_sale', {
+        p_credit_id: v.creditId,
+        p_new_amount: v.newAmount,
+        p_items: (v.items ?? null) as never,
+      });
+      if (error) throw error;
+      return data as boolean;
     },
     onSuccess: invalidate,
   });

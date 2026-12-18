@@ -5458,6 +5458,10 @@ export type Database = {
         Args: { p_origin: string; p_target: string }
         Returns: Json
       }
+      get_history_transfer_sales: {
+        Args: { p_transfer_id: string }
+        Returns: Json
+      }
       get_history_transfer_users: {
         Args: Record<PropertyKey, never>
         Returns: {

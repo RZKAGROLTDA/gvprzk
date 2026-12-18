@@ -23,10 +23,11 @@
 - [ ] Transferência desabilitada até validação completa; não publicar
 
 ### Etapa 2 — andamento
-- [ ] Parte 1 do SQL (/mnt/documents/transferencia-historico-etapa2-parte1-v4.sql, 45 de 45 no banco de teste) aguardando aprovação: Funil, Indicadores, Desempenho por vendedor/filial, Análise Gerencial (vendedor e cliente), Meu Dia (resumo, detalhes, equipe, detalhe da pendência), referência após correção, lista de vendas para correção
-- [ ] Tela de correção de venda (depende da parte 1 aplicada: get_history_transfer_sales)
+- [x] Parte 1 do SQL (/mnt/documents/transferencia-historico-etapa2-parte1-v4.sql, 45 de 45 no banco de teste) aplicada em 18/12 sem erros; transferência segue desabilitada: Funil, Indicadores, Desempenho por vendedor/filial, Análise Gerencial (vendedor e cliente), Meu Dia (resumo, detalhes, equipe, detalhe da pendência), referência após correção, lista de vendas para correção
+- [x] Tela de correção de venda (em Transferências realizadas → Ver vendas das negociações → Corrigir); só exercitável com transferência habilitada
 - [ ] Parte 2: Relatórios (get_reports_dataset_v2 + tela), exportação e produtos da Análise Gerencial, Análise Gerencial calculada na tela (useInfiniteSalesData/metricsFromTasks), aba Retornos e Carteira do CRM, exclusão de usuário com histórico transferido
-- [ ] Validação pelas telas com perfis reais (precisa de login) e só então habilitar
+- [x] Telas conferidas no navegador com dados fictícios (transferência, correção, histórico recebido; 942 e 390 px)
+- [ ] Validação pelas telas com perfis reais (login não disponível para o agente neste projeto: depende do usuário) e só então habilitar
 - [x] Ajustes pedidos na parte 1 (18/12, 10h15; v2 com 39 de 39 no banco de teste): saldo em aberto por negociação para o novo responsável (inclusive parcial confirmada); créditos de todos os vendedores, inclusive o autor, na data da venda (meses diferentes, transferências sucessivas, retorno ao autor); pendências recebidas respeitando filtros do Meu Dia/equipe; filiais principal e adicionais do supervisor; filtros de vendedor, filial, cliente e período
 - [x] Ajustes pedidos na parte 1 (18/12, 10h24; v3 com 51 de 51 no banco de teste): Análise Gerencial com filiais principal e adicionais ativas do supervisor; retorno ao autor sem duplicar pendências (Meu Dia, Funil, equipe); negociação vendida por três vendedores = uma concluída no consolidado; testes com filtros de filial, divisional, vendedor, cliente e período
 - [ ] Decisão do usuário: a Análise Gerencial hoje lista ao supervisor só vendedores da filial principal; incluir as adicionais muda o relatório atual (fora da transferência)

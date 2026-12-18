@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { eligibleTargets, hasAnythingToTransfer, transferBlockReason, type TransferPreview, type TransferUser } from './historyTransfer';
+import { eligibleTargets, hasAnythingToTransfer, saleCorrectionCheck, transferBlockReason, type TransferPreview, type TransferSale, type TransferUser } from './historyTransfer';
 
 const u = (id: string, active = true, approved = true): TransferUser => ({
   user_id: id, name: id, filial_id: null, filial_nome: null, is_active: active, is_approved: approved, last_transfer_at: null, atividades: 0,
@@ -25,5 +25,34 @@ describe('transferência de histórico comercial', () => {
   });
   it('fica bloqueada enquanto a função está desabilitada', () => {
     expect(transferBlockReason(preview(false, { atividades: 3 }), 'a', 'b')).toMatch(/não está habilitada/);
+  });
+});
+
+describe('correção de uma venda específica', () => {
+  // Negociação de 100: A vendeu 40, B vendeu 30, C vendeu 30. Itens: Pneu 1 x 40 mil, Óleo 6 x 10 mil.
+  const vendaDeB: TransferSale = {
+    credit_id: 'b', task_id: 't', opportunity_id: 'o', client: 'Cliente Um', client_code: 'C1', seller_id: 'B', seller_name: 'Bruno',
+    sale_date: '2026-11-13', source: 'sale', amount: 30000, offered: 100000, sold: 100000,
+    items: [
+      { id: 'i1', produto: 'Pneu', preco_unit: 40000, qtd_ofertada: 1, qtd_vendida: 1 },
+      { id: 'i2', produto: 'Óleo', preco_unit: 10000, qtd_ofertada: 6, qtd_vendida: 6 },
+    ],
+  };
+  it('venda de B de 30 para 20: total vendido passa a 90 e os itens precisam somar 90', () => {
+    const r = saleCorrectionCheck(vendaDeB, 20000, { i2: 5 });
+    expect(r).toEqual({ ok: true, newSold: 90000, itemsTotal: 90000, reason: null });
+  });
+  it('recusa quando os itens não somam o novo total vendido', () => {
+    const r = saleCorrectionCheck(vendaDeB, 20000, { i2: 4 });
+    expect(r.ok).toBe(false);
+    expect(r.itemsTotal).toBe(80000);
+  });
+  it('recusa total vendido acima do ofertado e quantidade acima da ofertada', () => {
+    expect(saleCorrectionCheck(vendaDeB, 40000, {}).ok).toBe(false);
+    expect(saleCorrectionCheck({ ...vendaDeB, sold: 90000 }, 20000, { i2: 7 }).ok).toBe(false);
+  });
+  it('recusa valor igual ao atual e atividade sem negociação', () => {
+    expect(saleCorrectionCheck(vendaDeB, 30000, {}).ok).toBe(false);
+    expect(saleCorrectionCheck({ ...vendaDeB, opportunity_id: null }, 20000, { i2: 5 }).ok).toBe(false);
   });
 });

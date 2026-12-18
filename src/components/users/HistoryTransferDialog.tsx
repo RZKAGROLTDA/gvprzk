@@ -15,10 +15,12 @@ import { ArrowRight, Info, Loader2 } from 'lucide-react';
 import { toast } from 'sonner';
 import { formatDateDisplay } from '@/lib/utils';
 import {
-  eligibleTargets, previewRows, transferBlockReason, type TransferRecord, type TransferUser,
+  eligibleTargets, formatBRL, previewRows, saleCorrectionCheck, transferBlockReason,
+  type TransferRecord, type TransferSale, type TransferUser,
 } from '@/lib/historyTransfer';
 import {
-  useExecuteTransfer, useResolveScheduleConflict, useTransferHistory, useTransferPreview, useTransferUsers,
+  useCorrectSale, useExecuteTransfer, useResolveScheduleConflict, useTransferHistory, useTransferPreview,
+  useTransferSales, useTransferUsers,
 } from '@/hooks/useHistoryTransfer';
 
 interface Props {
@@ -235,6 +237,106 @@ const TransferCard: React.FC<{ t: TransferRecord }> = ({ t }) => {
           </Button>
         </div>
       ))}
+      <TransferSales transferId={t.id} />
     </div>
+  );
+};
+
+const SOURCE_LABEL: Record<string, string> = { baseline: 'Vendido antes da transferência', sale: 'Venda' };
+
+/** Vendas das negociações de uma transferência, com a correção de uma venda específica. */
+const TransferSales: React.FC<{ transferId: string }> = ({ transferId }) => {
+  const [open, setOpen] = useState(false);
+  const [editing, setEditing] = useState<TransferSale | null>(null);
+  const sales = useTransferSales(transferId, open);
+  return (
+    <div className="space-y-2">
+      <Button size="sm" variant="ghost" className="h-7 px-2" onClick={() => setOpen((v) => !v)}>
+        {open ? 'Ocultar vendas' : 'Ver vendas das negociações'}
+      </Button>
+      {open && sales.isLoading && <p className="text-muted-foreground">Carregando…</p>}
+      {open && sales.isError && <p className="text-destructive">{errorText(sales.error)}</p>}
+      {open && sales.data?.length === 0 && <p className="text-muted-foreground">Nenhuma venda registrada nestas negociações.</p>}
+      {open && (sales.data ?? []).map((s) => (
+        <div key={s.credit_id} className="flex flex-col gap-1 rounded bg-muted/50 p-2 sm:flex-row sm:items-center">
+          <span className="flex-1 break-words">
+            {s.client || s.client_code || 'Cliente'} · {s.seller_name || '—'} · {formatDateDisplay(s.sale_date)} ·{' '}
+            {SOURCE_LABEL[s.source] ?? s.source}
+          </span>
+          <span className="font-medium tabular-nums">{formatBRL(s.amount)}</span>
+          <Button size="sm" variant="outline" disabled={!s.opportunity_id} onClick={() => setEditing(s)}>Corrigir</Button>
+        </div>
+      ))}
+      {editing && <SaleCorrectionDialog key={editing.credit_id} sale={editing} onClose={() => setEditing(null)} />}
+    </div>
+  );
+};
+
+const SaleCorrectionDialog: React.FC<{ sale: TransferSale; onClose: () => void }> = ({ sale, onClose }) => {
+  const correct = useCorrectSale();
+  const [amount, setAmount] = useState(String(sale.amount));
+  const [qty, setQty] = useState<Record<string, string>>(
+    () => Object.fromEntries(sale.items.map((i) => [i.id, String(i.qtd_vendida)])),
+  );
+  const quantities = Object.fromEntries(Object.entries(qty).map(([k, v]) => [k, Number(v.replace(',', '.'))]));
+  const check = saleCorrectionCheck(sale, Number(amount.replace(',', '.')), quantities);
+
+  const save = () =>
+    correct.mutate(
+      { creditId: sale.credit_id, newAmount: Number(amount.replace(',', '.')), items: sale.items.length ? quantities : null },
+      {
+        onSuccess: () => { toast.success('Venda corrigida.'); onClose(); },
+        onError: (e) => toast.error(errorText(e)),
+      },
+    );
+
+  return (
+    <Dialog open onOpenChange={(o) => !o && onClose()}>
+      <DialogContent className="max-h-[90vh] w-[calc(100vw-1.5rem)] max-w-lg overflow-y-auto">
+        <DialogHeader>
+          <DialogTitle>Corrigir venda</DialogTitle>
+          <DialogDescription>
+            {sale.client || sale.client_code} · venda de {sale.seller_name || '—'} em {formatDateDisplay(sale.sale_date)}. A correção
+            fica ligada a esta venda, com o mesmo vendedor e a mesma data; não cria venda nova.
+          </DialogDescription>
+        </DialogHeader>
+        <div className="space-y-3 text-sm">
+          <p className="text-muted-foreground">
+            Negociação: ofertado {formatBRL(sale.offered)} · vendido {formatBRL(sale.sold)} · esta venda {formatBRL(sale.amount)}
+          </p>
+          <div className="space-y-1.5">
+            <Label htmlFor="sale-correct-amount">Valor correto desta venda (R$)</Label>
+            <Input id="sale-correct-amount" inputMode="decimal" value={amount} onChange={(e) => setAmount(e.target.value)} />
+          </div>
+          {sale.items.length > 0 && (
+            <div className="space-y-2">
+              <p className="font-medium">Quantidade vendida correta de cada item</p>
+              {sale.items.map((i) => (
+                <div key={i.id} className="flex items-center gap-2">
+                  <Label htmlFor={`sale-correct-${i.id}`} className="flex-1 break-words font-normal">
+                    {i.produto} · {formatBRL(i.preco_unit)} · ofertado {Number(i.qtd_ofertada)}
+                  </Label>
+                  <Input
+                    id={`sale-correct-${i.id}`}
+                    inputMode="decimal"
+                    className="h-8 w-24"
+                    value={qty[i.id] ?? ''}
+                    onChange={(e) => setQty((q) => ({ ...q, [i.id]: e.target.value }))}
+                  />
+                </div>
+              ))}
+            </div>
+          )}
+          <p className={check.ok ? 'text-muted-foreground' : 'text-destructive'}>
+            {check.reason ?? `Novo total vendido da negociação: ${formatBRL(check.newSold)} · saldo em aberto ${formatBRL(Math.max(Number(sale.offered ?? 0) - check.newSold, 0))}`}
+            {check.itemsTotal !== null && !check.ok ? ` Itens somam ${formatBRL(check.itemsTotal)}; o total seria ${formatBRL(check.newSold)}.` : ''}
+          </p>
+          <div className="flex justify-end gap-2">
+            <Button variant="outline" onClick={onClose} disabled={correct.isPending}>Cancelar</Button>
+            <Button onClick={save} disabled={!check.ok || correct.isPending}>{correct.isPending ? 'Salvando…' : 'Salvar correção'}</Button>
+          </div>
+        </div>
+      </DialogContent>
+    </Dialog>
   );
 };
