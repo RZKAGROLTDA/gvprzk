@@ -20,6 +20,10 @@ export type FollowupRow = {
   created_by: string;
   created_at: string;
   updated_at: string;
+  /** Retorno pendente recebido por transferência: nome do autor original. */
+  received_from?: string | null;
+  /** Nome do responsável comercial atual, quando o retorno foi recebido. */
+  owner_name?: string | null;
 };
 
 /** Identidade única do cliente: client_code ou client_name (lowercase). */

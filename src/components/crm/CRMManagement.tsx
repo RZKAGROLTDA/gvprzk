@@ -16,6 +16,8 @@ import {
 import { useFollowups, FollowupRow, getClientKey } from '@/hooks/useFollowups';
 import { useActiveFilialFilter } from '@/hooks/useActiveFilialFilter';
 import { useFilteredConsultants } from '@/hooks/useFilteredConsultants';
+import { useCommercialTransferView } from '@/hooks/useCommercialTransferView';
+import { withoutReceivedOnly } from '@/lib/commercialTransferView';
 import { supabase } from '@/integrations/supabase/client';
 import { cn } from '@/lib/utils';
 
@@ -56,10 +58,13 @@ export const CRMManagement: React.FC = () => {
     isGlobal,
     isScopeReady,
   } = useActiveFilialFilter();
-  const { data: all = [], isLoading } = useFollowups({
+  const { data: allRaw = [], isLoading } = useFollowups({
     filialId: scopedFilialId,
     enabled: isScopeReady,
   });
+  // Histórico recebido não entra na produtividade de quem o recebeu.
+  const { index: transferIndex } = useCommercialTransferView();
+  const all = useMemo(() => withoutReceivedOnly(allRaw, transferIndex), [allRaw, transferIndex]);
   const { consultants } = useFilteredConsultants(scopedFilialId);
 
   const { data: allFiliais = [] } = useQuery({

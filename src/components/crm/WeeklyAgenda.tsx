@@ -20,6 +20,8 @@ import { WeeklyAgendaDay } from '@/hooks/useWeeklyAgenda';
 import { clientRpcParams } from '@/components/ClientFilter';
 import { FollowupRow } from '@/hooks/useFollowups';
 import { useAuth } from '@/hooks/useAuth';
+import { useCommercialTransferView } from '@/hooks/useCommercialTransferView';
+import { withoutReceivedOnly } from '@/lib/commercialTransferView';
 import { cn } from '@/lib/utils';
 import { CRM_DIVISIONAIS, divisionalOfFilial } from '@/lib/crmDivisional';
 import { summarize, type SummaryActivity, type SummaryRow } from '@/lib/agendaFilialSummary';
@@ -173,7 +175,9 @@ export const WeeklyAgenda: React.FC = () => {
 
 
   // Detalhe do dia
-  const { data: dayItems = [], isLoading: loadingDay } = useQuery({
+  // Histórico recebido não entra nas atividades de quem o recebeu.
+  const { index: transferIndex } = useCommercialTransferView();
+  const { data: dayItemsRaw = [], isLoading: loadingDay } = useQuery({
     queryKey: ['agenda-day-details', user?.id, selectedDayISO, responsibleIds, filialIds, client],
     enabled: !!user?.id && !!selectedDayISO && isScopeReady && hasScope,
     staleTime: 5 * 60_000,
@@ -194,7 +198,8 @@ export const WeeklyAgenda: React.FC = () => {
 
   // Resumo por filial: mesmas atividades e filtros, paginadas por id sob RLS
   type RangeAct = SummaryActivity & { task_id: string | null; activity_date: string };
-  const { data: rangeActs = [], isLoading: loadingRange } = useQuery({
+  const dayItems = useMemo(() => withoutReceivedOnly(dayItemsRaw, transferIndex), [dayItemsRaw, transferIndex]);
+  const { data: rangeActsRaw = [], isLoading: loadingRange } = useQuery({
     queryKey: ['agenda-range-acts', user?.id, startStr, endStr, responsibleIds, filialIds, client ?? null],
     enabled: !selectedDayISO && !!user?.id && isScopeReady && hasScope,
     staleTime: 5 * 60_000,
@@ -221,6 +226,7 @@ export const WeeklyAgenda: React.FC = () => {
       return out;
     },
   });
+  const rangeActs = useMemo(() => withoutReceivedOnly(rangeActsRaw, transferIndex), [rangeActsRaw, transferIndex]);
   const summaryFiliais = selectedFiliais.map((f) => ({ key: f.id, label: f.nome }));
 
   // Com filtro de função, o dia a dia usa a mesma regra da função do servidor

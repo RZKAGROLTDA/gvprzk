@@ -10,6 +10,8 @@ import { useFiliais } from '@/hooks/useTasksOptimized';
 import { useFilteredConsultants } from '@/hooks/useFilteredConsultants';
 import { useActiveFilialFilter } from '@/hooks/useActiveFilialFilter';
 import { useReportsDatasetV2, ReportRowV2 } from '@/hooks/useReportsDatasetV2';
+import { useCommercialTransferView } from '@/hooks/useCommercialTransferView';
+import { isMoved } from '@/lib/commercialTransferView';
 import { format } from 'date-fns';
 import { ptBR } from 'date-fns/locale';
 
@@ -37,6 +39,7 @@ export const FunnelTasksOptimized: React.FC = () => {
     isScopeReady,
   } = useActiveFilialFilter();
   const [sortDirection, setSortDirection] = useState<'asc' | 'desc'>('desc');
+  const { index: transferIndex } = useCommercialTransferView();
 
   const { data, isLoading, error } = useReportsDatasetV2({
     period: selectedPeriod,
@@ -206,7 +209,15 @@ export const FunnelTasksOptimized: React.FC = () => {
                         <span className="ml-2 text-xs text-muted-foreground">[{r.client_code}]</span>
                       )}
                     </TableCell>
-                    <TableCell>{consultantNameById.get(r.responsible_user_id ?? '') ?? '—'}</TableCell>
+                    <TableCell>
+                      {consultantNameById.get(r.responsible_user_id ?? '') ?? '—'}
+                      {(() => {
+                        const t = r.task_id ? transferIndex.get(r.task_id) : undefined;
+                        return t && isMoved(t)
+                          ? <div className="text-[11px] text-muted-foreground">Responsável atual: {t.responsible_name ?? '—'}</div>
+                          : null;
+                      })()}
+                    </TableCell>
                     <TableCell>
                       <Badge variant={badgeVariant(r.activity_type)}>
                         {labelType(r.activity_type)}

@@ -23,6 +23,9 @@ import {
 } from 'lucide-react';
 import { useFollowups, FollowupRow, getClientKey } from '@/hooks/useFollowups';
 import { useFilteredConsultants } from '@/hooks/useFilteredConsultants';
+import { useCommercialTransferView } from '@/hooks/useCommercialTransferView';
+import { withPendingOwner } from '@/lib/commercialTransferView';
+import { ReceivedHistoryBadge } from '@/components/history/ReceivedHistoryBadge';
 import { useActiveFilialFilter } from '@/hooks/useActiveFilialFilter';
 import { supabase } from '@/integrations/supabase/client';
 import { cn } from '@/lib/utils';
@@ -32,6 +35,8 @@ type ClientAggregate = {
   client_name: string;
   client_code: string | null;
   responsible_user_id: string;
+  owner_name: string | null;
+  received_from: string | null;
   filial_id: string | null;
   lastContact: Date;
   lastActivityType: FollowupRow['activity_type'];
@@ -83,10 +88,13 @@ export const ClientPortfolio: React.FC = () => {
     isGlobal,
     isScopeReady,
   } = useActiveFilialFilter();
-  const { data = [], isLoading } = useFollowups({
+  const { data: rawData = [], isLoading } = useFollowups({
     filialId: activeScopeFilialId,
     enabled: isScopeReady,
   });
+  // Pendência de atividade transferida conta para o responsável comercial atual.
+  const { index: transferIndex } = useCommercialTransferView();
+  const data = useMemo(() => withPendingOwner(rawData, transferIndex), [rawData, transferIndex]);
   const { consultants } = useFilteredConsultants(activeScopeFilialId);
   const queryClient = useQueryClient();
   const [selectedTaskId, setSelectedTaskId] = useState<string | null>(null);
@@ -187,6 +195,8 @@ export const ClientPortfolio: React.FC = () => {
         ? Math.floor((startOfDay(nextReturn).getTime() - today) / 86400000)
         : null;
 
+      // Cliente com pendência recebida fica com o responsável comercial atual.
+      const owner = sorted.find((i) => !!i.received_from) ?? last;
       const latestWithTask = sorted.find((i) => !!i.task_id) ?? null;
       const latestWithReturnNotes = sorted.find((i) => !!i.return_notes) ?? null;
 
@@ -194,7 +204,9 @@ export const ClientPortfolio: React.FC = () => {
         key,
         client_name: last.client_name,
         client_code: last.client_code,
-        responsible_user_id: last.responsible_user_id,
+        responsible_user_id: owner.responsible_user_id,
+        owner_name: owner.owner_name ?? null,
+        received_from: owner.received_from ?? null,
         filial_id: last.filial_id,
         lastContact,
         lastActivityType: last.activity_type,
@@ -412,7 +424,10 @@ export const ClientPortfolio: React.FC = () => {
                           </div>
                         </TableCell>
                         <TableCell className="text-xs text-muted-foreground">{c.client_code ?? '—'}</TableCell>
-                        <TableCell className="text-sm">{consultantById.get(c.responsible_user_id) ?? '—'}</TableCell>
+                        <TableCell className="text-sm">
+                          {consultantById.get(c.responsible_user_id) ?? c.owner_name ?? '—'}
+                          {c.received_from && <ReceivedHistoryBadge author={c.received_from} className="mt-0.5 text-[10px]" />}
+                        </TableCell>
                         <TableCell className="text-sm">{c.filial_id ? (filialById.get(c.filial_id) ?? '—') : '—'}</TableCell>
                         <TableCell>
                           <div className="text-sm">{fmt(c.lastContact)}</div>
@@ -504,7 +519,7 @@ export const ClientPortfolio: React.FC = () => {
               </SheetHeader>
 
               <div className="mt-4 grid grid-cols-2 gap-2 text-xs">
-                <InfoBox icon={<UserIcon className="h-3 w-3" />} label="Vendedor" value={consultantById.get(detailClient.responsible_user_id) ?? '—'} />
+                <InfoBox icon={<UserIcon className="h-3 w-3" />} label="Vendedor" value={consultantById.get(detailClient.responsible_user_id) ?? detailClient.owner_name ?? '—'} />
                 <InfoBox icon={<Building2 className="h-3 w-3" />} label="Filial" value={detailClient.filial_id ? (filialById.get(detailClient.filial_id) ?? '—') : '—'} />
                 <InfoBox icon={<Clock className="h-3 w-3" />} label="Último contato" value={`${fmt(detailClient.lastContact)} (${detailClient.daysSinceContact}d)`} />
                 <InfoBox icon={<CalendarClock className="h-3 w-3" />} label="Próximo retorno" value={detailClient.nextReturn ? `${fmt(detailClient.nextReturn)}` : '—'} />

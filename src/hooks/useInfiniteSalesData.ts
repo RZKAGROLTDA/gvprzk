@@ -4,7 +4,10 @@ import { supabase } from '@/integrations/supabase/client';
 import { useAuth } from '@/hooks/useAuth';
 import { getSalesValueAsNumber } from '@/lib/securityUtils';
 import { parseLocalDate } from '@/lib/utils';
+import { formatDateToLocal } from '@/lib/utils';
 import { matchesBranch, matchesResponsible, selectedValues } from '@/lib/salesDashboardFilters';
+import { useCommercialTransferView } from '@/hooks/useCommercialTransferView';
+import { applyTransferView, type TransferSyntheticRow } from '@/lib/commercialTransferView';
 
 export interface SalesFilters {
   period?: string;
@@ -44,6 +47,44 @@ interface UnifiedSalesData {
   hasOpportunity: boolean;
   hasTaskData: boolean;
   prospectValue?: number;
+  /** Linha de atividade transferida: venda de um vendedor ou saldo recebido em aberto. */
+  transfer?: 'sale' | 'open';
+}
+
+/** Venda ou saldo em aberto de uma atividade transferida, no formato das demais linhas. */
+function transferRow(s: TransferSyntheticRow): UnifiedSalesData {
+  const t = s.task;
+  const status = s.kind === 'open' ? 'prospect' : s.closing ? 'ganho' : 'parcial';
+  const date = t.start_date || t.created_at || '';
+  return {
+    id: `transfer-${s.kind}-${t.task_id}-${s.opportunityId ?? 'sem-negociacao'}`,
+    taskId: t.task_id,
+    clientName: t.client ?? '',
+    filial: t.filial || 'Não informado',
+    filialAtendida: t.filial_atendida || null,
+    responsible: s.sellerName ?? '',
+    createdBy: s.sellerId,
+    taskType: s.kind === 'open' ? 'transfer_open' : 'transfer_sale',
+    status: 'completed',
+    salesStatus: status,
+    totalValue: s.amount,
+    taskSalesValue: s.amount,
+    taskPartialSalesValue: s.kind === 'sale' && !s.closing ? s.amount : 0,
+    closedValue: s.kind === 'sale' ? s.amount : 0,
+    partialValue: s.kind === 'sale' && !s.closing ? s.amount : 0,
+    isProspect: s.kind === 'open',
+    salesConfirmed: s.kind === 'sale',
+    startDate: parseLocalDate(date),
+    endDate: parseLocalDate(date),
+    createdAt: parseLocalDate(t.created_at),
+    updatedAt: parseLocalDate(t.created_at),
+    date,
+    salesType: status,
+    prospectValue: s.kind === 'open' ? s.amount : 0,
+    hasOpportunity: !!s.opportunityId,
+    hasTaskData: true,
+    transfer: s.kind,
+  };
 }
 
 const PAGE_SIZE = 200;
@@ -64,6 +105,7 @@ function normalizeTaskType(taskType: string): string {
  */
 export const useInfiniteSalesData = (filters?: SalesFilters) => {
   const { user } = useAuth();
+  const { view: transferView } = useCommercialTransferView();
 
   const {
     data,
@@ -263,8 +305,28 @@ export const useInfiniteSalesData = (filters?: SalesFilters) => {
 
   // Combinar todas as páginas
   const allData = useMemo(() => {
-    return data?.pages.flatMap(page => page.data) || [];
-  }, [data]);
+    const rows = data?.pages.flatMap(page => page.data) || [];
+    // Sem atividades transferidas a lista segue exatamente como veio.
+    if (!data || transferView.tasks.length === 0) return rows;
+    const filialSelection = selectedValues(filters?.filial);
+    const attendedSelection = selectedValues(filters?.filialAtendida);
+    const types = !filters?.activity || filters.activity === 'all' ? null
+      : filters.activity === 'field_visit' ? ['prospection'] : [filters.activity];
+    let periodStart: string | null = null;
+    if (filters?.period && filters.period !== 'all') {
+      const cutoff = new Date();
+      cutoff.setDate(cutoff.getDate() - parseInt(filters.period));
+      periodStart = formatDateToLocal(cutoff);
+    }
+    return applyTransferView(rows, transferView, {
+      sellerId: filters?.consultantId && filters.consultantId !== 'all' ? filters.consultantId : null,
+      responsibleIds: filters?.responsibleIds ?? null,
+      periodStart,
+      matchesTask: (t) => matchesBranch(t.filial, filialSelection)
+        && matchesBranch(t.filial_atendida, attendedSelection)
+        && (types === null || types.includes(normalizeTaskType(t.task_type ?? ''))),
+    }, transferRow);
+  }, [data, transferView, filters?.filial, filters?.filialAtendida, filters?.activity, filters?.period, filters?.consultantId, filters?.responsibleIds]);
 
   // Quando um filtro múltiplo/função é local, o total é o dos registros que
   // realmente passaram por ele — nunca o total geral devolvido pela RPC.

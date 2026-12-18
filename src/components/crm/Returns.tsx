@@ -20,6 +20,9 @@ import {
 } from 'lucide-react';
 import { useFollowupsProspectsOnly, FollowupRow } from '@/hooks/useFollowups';
 import { useFilteredConsultants } from '@/hooks/useFilteredConsultants';
+import { useCommercialTransferView } from '@/hooks/useCommercialTransferView';
+import { withPendingOwner } from '@/lib/commercialTransferView';
+import { ReceivedHistoryBadge } from '@/components/history/ReceivedHistoryBadge';
 import { useActiveFilialFilter } from '@/hooks/useActiveFilialFilter';
 import { supabase } from '@/integrations/supabase/client';
 import { cn } from '@/lib/utils';
@@ -64,10 +67,13 @@ export const Returns: React.FC = () => {
     isGlobal,
     isScopeReady,
   } = useActiveFilialFilter();
-  const { data = [], isLoading } = useFollowupsProspectsOnly({
+  const { data: rawData = [], isLoading } = useFollowupsProspectsOnly({
     filialId: scopedFilialId,
     enabled: isScopeReady,
   });
+  // Retorno pendente de atividade transferida aparece com o responsável comercial atual.
+  const { index: transferIndex } = useCommercialTransferView();
+  const data = useMemo(() => withPendingOwner(rawData, transferIndex), [rawData, transferIndex]);
   const { consultants } = useFilteredConsultants(scopedFilialId);
 
   const { data: allFiliais = [] } = useQuery({
@@ -531,8 +537,9 @@ const ReturnCard: React.FC<{
           <div className="mt-1.5 flex flex-wrap gap-x-4 gap-y-1 text-xs text-muted-foreground">
             <span className="inline-flex items-center gap-1">
               <UserIcon className="h-3 w-3" />
-              {consultantById.get(row.responsible_user_id) ?? 'Vendedor'}
+              {consultantById.get(row.responsible_user_id) ?? row.owner_name ?? 'Vendedor'}
             </span>
+            {row.received_from && <ReceivedHistoryBadge author={row.received_from} className="text-[10px]" />}
             {row.filial_id && (
               <span className="inline-flex items-center gap-1">
                 <Building2 className="h-3 w-3" />

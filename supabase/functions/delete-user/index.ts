@@ -104,6 +104,37 @@ serve(async (req) => {
       );
     }
 
+    // Histórico comercial nunca é apagado nem muda de autor: usuário com atividades,
+    // retornos, vendas ou transferências só pode ser inativado.
+    const uid = targetProfile.user_id;
+    const historyChecks: Array<[string, string]> = [
+      ['tasks', `created_by.eq.${uid}`],
+      ['task_followups', `responsible_user_id.eq.${uid},created_by.eq.${uid}`],
+      ['visit_schedules', `seller_id.eq.${uid}`],
+      ['commercial_sale_credits', `seller_id.eq.${uid}`],
+      ['task_commercial_responsibles', `responsible_user_id.eq.${uid},previous_user_id.eq.${uid}`],
+      ['commercial_history_transfers', `origin_user_id.eq.${uid},target_user_id.eq.${uid},current_holder_id.eq.${uid}`],
+    ];
+    for (const [table, filter] of historyChecks) {
+      const { data: found, error: checkError } = await supabaseAdmin.from(table).select('id').or(filter).limit(1);
+      if (checkError) {
+        console.error('Error checking commercial history:', table, checkError.message);
+        return new Response(
+          JSON.stringify({ error: 'Não foi possível verificar o histórico comercial. Nenhuma exclusão foi feita.' }),
+          { status: 500, headers: { ...corsHeaders, 'Content-Type': 'application/json' } }
+        );
+      }
+      if (found && found.length > 0) {
+        return new Response(
+          JSON.stringify({
+            error: 'Este usuário possui histórico comercial (atividades, retornos, vendas ou transferências) e não pode ser excluído. Inative o usuário para preservar o histórico, a autoria e os resultados.',
+            code: 'commercial_history',
+          }),
+          { status: 409, headers: { ...corsHeaders, 'Content-Type': 'application/json' } }
+        );
+      }
+    }
+
     // Log the deletion attempt for audit
     await supabaseAdmin.rpc('secure_log_security_event', {
       event_type_param: 'user_deletion',

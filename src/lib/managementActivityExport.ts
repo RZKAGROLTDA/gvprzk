@@ -1,5 +1,7 @@
 import { supabase } from '@/integrations/supabase/client';
 import { classifyChecklistTasks, jdLabel, type JdStatus } from '@/lib/jdChassis';
+import { fetchCommercialTransferView } from '@/hooks/useCommercialTransferView';
+import { indexTransferView, transferExportColumns, type TransferIndex } from '@/lib/commercialTransferView';
 
 export type ActivityExportKind = 'ligacao' | 'visita' | 'checklist';
 
@@ -68,7 +70,7 @@ export async function fetchAllActivities(
 
 const arr = (v: any): any[] => (Array.isArray(v) ? v : []);
 
-function activityRow(r: Row) {
+function baseActivityRow(r: Row) {
   return {
     'ID Atividade': r.task_id,
     'Tipo': TYPE_LABEL[r.task_type] ?? r.task_type,
@@ -111,8 +113,14 @@ export function buildActivitySheets(
   kind: ActivityExportKind,
   rows: Row[],
   jdClassified?: Map<string, JdStatus>,
+  transferIndex?: TransferIndex,
 ) {
   const sheets: Record<string, Row[]> = {};
+  // Com atividades transferidas no escopo, a aba principal identifica o responsável
+  // atual e separa o vendido pelo autor do vendido pelos demais (sem duplicar valores).
+  const activityRow = transferIndex && transferIndex.size > 0
+    ? (r: Row) => ({ ...baseActivityRow(r), ...transferExportColumns(r.task_id, transferIndex) })
+    : baseActivityRow;
   if (kind === 'ligacao') {
     sheets['Ligações'] = rows.map(activityRow);
   } else if (kind === 'checklist') {
@@ -180,7 +188,8 @@ export async function exportActivitiesExcel(
       : undefined;
   const XLSX = await import('xlsx');
   const wb = XLSX.utils.book_new();
-  for (const [name, data] of Object.entries(buildActivitySheets(p.kind, rows, jdClassified))) {
+  const transferIndex = indexTransferView(await fetchCommercialTransferView());
+  for (const [name, data] of Object.entries(buildActivitySheets(p.kind, rows, jdClassified, transferIndex))) {
     const ws = data.length ? XLSX.utils.json_to_sheet(data) : XLSX.utils.aoa_to_sheet([['Sem registros']]);
     XLSX.utils.book_append_sheet(wb, ws, name.slice(0, 31));
   }

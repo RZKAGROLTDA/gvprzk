@@ -25,6 +25,7 @@ import { useInfiniteSalesData } from '@/hooks/useInfiniteSalesData';
 import { ClientFilter, matchesClient, type SelectedClient } from '@/components/ClientFilter';
 import { CRM_DIVISIONAIS, divisionalOfFilial, type CrmDivisional } from '@/lib/crmDivisional';
 import { metricsFromTasks, recordsForStage, type ActivityKind, type FunnelStage } from '@/lib/salesFunnelView';
+import { transferTypeLabel } from '@/lib/commercialTransferView';
 import { MultiCheckFilter } from '@/components/crm/MultiCheckFilter';
 import { SELLER_FUNCTION_LABELS, SELLER_FUNCTION_ORDER, sellerFunctionOf, type SellerFunction } from '@/lib/crmSellerFunction';
 import { useActiveFilialFilter } from '@/hooks/useActiveFilialFilter';
@@ -992,7 +993,7 @@ export const SalesFunnel: React.FC = () => {
       client: task.client,
       seller: task.responsible || '-',
       filial: getFilialName(task.filial),
-      type: task.taskType === 'prospection' ? 'Visita' : task.taskType === 'ligacao' ? 'Ligação' : task.taskType === 'checklist' ? 'Checklist' : task.taskType,
+      type: task.taskType === 'prospection' ? 'Visita' : task.taskType === 'ligacao' ? 'Ligação' : task.taskType === 'checklist' ? 'Checklist' : transferTypeLabel(task.taskType),
       opportunityValue: opp?.valor_total_oportunidade ?? calculateTaskSalesValue(task),
       soldValue: sold,
       status,
@@ -1368,7 +1369,7 @@ export const SalesFunnel: React.FC = () => {
                         <Badge variant="outline">
                           {task.taskType === 'prospection' ? 'Visita' : 
                            task.taskType === 'ligacao' ? 'Ligação' : 
-                           task.taskType === 'checklist' ? 'Checklist' : task.taskType}
+                           task.taskType === 'checklist' ? 'Checklist' : transferTypeLabel(task.taskType)}
                         </Badge>
                       </TableCell>
                       <TableCell className="font-medium whitespace-nowrap text-right tabular-nums">

@@ -15,6 +15,7 @@ import { useUserRole } from '@/hooks/useUserRole';
 import { useAuth } from '@/hooks/useAuth';
 import { useProfile } from '@/hooks/useProfile';
 import { useFilteredConsultants } from '@/hooks/useFilteredConsultants';
+import { useActiveFilialFilter } from '@/hooks/useActiveFilialFilter';
 import { useSellerSummary, useClientDetails, useFiliais, useProductAnalysis, useManagementRpcDebug, buildManagementParams, type ManagementFilters, type SellerSummary, type ClientDetail, type ProductAnalysis } from '@/hooks/useManagementData';
 import { useQueryClient } from '@tanstack/react-query';
 import { format } from 'date-fns';
@@ -69,6 +70,8 @@ const Management: React.FC = () => {
   const { profile, loading: profileLoading } = useProfile();
   const { consultants } = useFilteredConsultants();
   const { data: filiais = [] } = useFiliais();
+  // Supervisor: trabalha na Filial Ativa, que pode ser a principal ou uma adicional autorizada.
+  const supervisorScope = useActiveFilialFilter();
 
   // Readiness flags — UI nunca trava esperando indefinidamente.
   const authReady = !!user?.id;
@@ -134,7 +137,7 @@ const Management: React.FC = () => {
 
     // Supervisor: lock to own filial UUID. Seller: lock to own user_id.
     const effectiveFilialId = isSupervisor && !isManager && !isAdmin
-      ? (profile?.filial_id || null)
+      ? (supervisorScope.filialId || profile?.filial_id || null)
       : (filialId === 'all' ? null : filialId);
 
     const effectiveSellerId = isSeller
@@ -150,7 +153,7 @@ const Management: React.FC = () => {
       taskTypes: taskTypes,
         enabled: managementContextReady,
     };
-  }, [periodValue, filialId, sellerRole, sellerId, taskTypeFilter, isSupervisor, isManager, isAdmin, isSeller, currentUserId, managementContextReady, profile?.filial_id]);
+  }, [periodValue, filialId, sellerRole, sellerId, taskTypeFilter, isSupervisor, isManager, isAdmin, isSeller, currentUserId, managementContextReady, profile?.filial_id, supervisorScope.filialId]);
 
   const runActivityExport = async (kind: ActivityExportKind) => {
     if (exporting) return;
@@ -568,9 +571,23 @@ const Management: React.FC = () => {
             {isSupervisor && !isManager && !isAdmin && (
               <div>
                 <label className="text-xs font-medium text-muted-foreground mb-1 block">Filial</label>
-                <div className="h-10 flex items-center px-3 rounded-md border bg-muted text-sm">
-                  {profile?.filial_nome || 'Sua filial'}
-                </div>
+                {supervisorScope.allowedFiliais.length > 1 ? (
+                  <Select
+                    value={supervisorScope.filialId ?? profile?.filial_id ?? ''}
+                    onValueChange={v => { supervisorScope.setFilial(v); setSellerPage(0); setClientPage(0); setProductPage(0); }}
+                  >
+                    <SelectTrigger><SelectValue /></SelectTrigger>
+                    <SelectContent>
+                      {supervisorScope.allowedFiliais.map(f => (
+                        <SelectItem key={f.id} value={f.id}>{f.nome}</SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>
+                ) : (
+                  <div className="h-10 flex items-center px-3 rounded-md border bg-muted text-sm">
+                    {profile?.filial_nome || 'Sua filial'}
+                  </div>
+                )}
               </div>
             )}
 
