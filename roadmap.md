@@ -38,5 +38,5 @@
 - [x] SQL versão 1 (/mnt/documents/transferencia-historico-escopos-v1.sql, 35 de 35 no banco de teste): cargo (período sugerido pelo registro de trocas), período e filial combináveis; resumo e transferência só do escopo; programações pela data de criação; sem tabelas novas
 - [x] Tela: bloco "O que transferir" na janela de transferência (no preview; funciona como hoje enquanto a migração não for aplicada)
 - [x] Migração dos escopos (versão 2) aplicada em 18/12 sem erros; transferência segue desabilitada
-- [ ] Habilitar a transferência: só com autorização final
+- [x] Transferência habilitada em 18/12/2026 pelo controle existente, após validação e autorização final; nenhuma transferência automática
 - [x] Proteções pedidas (18/12, 12h17): escopo por cargo exige período informado e confirmado pelo gestor (tela e servidor); períodos por cargo sem sobreposição na data da troca — SQL versão 2 (/mnt/documents/transferencia-historico-escopos-v2.sql)
