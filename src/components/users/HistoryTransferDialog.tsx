@@ -29,8 +29,15 @@ interface Props {
   onOpenChange: (open: boolean) => void;
 }
 
-const userLabel = (u: TransferUser) =>
-  `${u.name || 'Sem nome'}${u.filial_nome ? ` — ${u.filial_nome}` : ''}${u.is_active ? '' : ' (inativo)'}`;
+const userLabel = (u: TransferUser) => (
+  <span className="inline-flex flex-wrap items-center gap-1.5">
+    <span>{`${u.name || 'Sem nome'}${u.filial_nome ? ` — ${u.filial_nome}` : ''}`}</span>
+    {!u.is_active && <Badge variant="outline" className="h-5 px-1.5 text-[11px] font-normal">Inativo</Badge>}
+  </span>
+);
+
+// A lista nunca passa do espaço livre da tela: em telas baixas ela rola em vez de cortar as primeiras opções.
+const LIST = 'max-h-[min(24rem,var(--radix-select-content-available-height))]';
 
 const errorText = (e: unknown) => (e as { message?: string })?.message || 'Não foi possível concluir.';
 
@@ -116,7 +123,7 @@ export const HistoryTransferDialog: React.FC<Props> = ({ open, onOpenChange }) =
                   <Label>Filial de origem</Label>
                   <Select value={originFilial ?? ''} onValueChange={(v) => { setOriginFilial(v); setOriginId(null); }}>
                     <SelectTrigger aria-label="Filial de origem"><SelectValue placeholder={users.isLoading ? 'Carregando…' : 'Selecione a filial'} /></SelectTrigger>
-                    <SelectContent>
+                    <SelectContent className={LIST}>
                       {originFiliais.map((f) => <SelectItem key={f.id} value={f.id}>{f.nome}</SelectItem>)}
                     </SelectContent>
                   </Select>
@@ -125,7 +132,7 @@ export const HistoryTransferDialog: React.FC<Props> = ({ open, onOpenChange }) =
                   <Label>Vendedor de origem</Label>
                   <Select value={originId ?? ''} onValueChange={(v) => { setOriginId(v); if (v === targetId) setTargetId(null); }} disabled={!originFilial}>
                     <SelectTrigger aria-label="Vendedor de origem"><SelectValue placeholder={originFilial ? 'Selecione' : 'Escolha a filial primeiro'} /></SelectTrigger>
-                    <SelectContent>
+                    <SelectContent className={LIST}>
                       {origins.map((u) => <SelectItem key={u.user_id} value={u.user_id}>{userLabel(u)}</SelectItem>)}
                     </SelectContent>
                   </Select>
@@ -137,7 +144,7 @@ export const HistoryTransferDialog: React.FC<Props> = ({ open, onOpenChange }) =
                   <Label>Filial de destino</Label>
                   <Select value={targetFilial ?? ''} onValueChange={(v) => { setTargetFilial(v); setTargetId(null); }}>
                     <SelectTrigger aria-label="Filial de destino"><SelectValue placeholder={users.isLoading ? 'Carregando…' : 'Selecione a filial'} /></SelectTrigger>
-                    <SelectContent>
+                    <SelectContent className={LIST}>
                       {targetFiliais.map((f) => <SelectItem key={f.id} value={f.id}>{f.nome}</SelectItem>)}
                     </SelectContent>
                   </Select>
@@ -146,7 +153,7 @@ export const HistoryTransferDialog: React.FC<Props> = ({ open, onOpenChange }) =
                   <Label>Vendedor que vai receber</Label>
                   <Select value={targetId ?? ''} onValueChange={setTargetId} disabled={!targetFilial}>
                     <SelectTrigger aria-label="Vendedor que vai receber"><SelectValue placeholder={targetFilial ? 'Selecione' : 'Escolha a filial primeiro'} /></SelectTrigger>
-                    <SelectContent>
+                    <SelectContent className={LIST}>
                       {targets.map((u) => <SelectItem key={u.user_id} value={u.user_id}>{userLabel(u)}</SelectItem>)}
                     </SelectContent>
                   </Select>
