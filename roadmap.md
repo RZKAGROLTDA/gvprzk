@@ -40,3 +40,7 @@
 - [x] Migração dos escopos (versão 2) aplicada em 18/12 sem erros; transferência segue desabilitada
 - [x] Transferência habilitada em 18/12/2026 pelo controle existente, após validação e autorização final; nenhuma transferência automática
 - [x] Proteções pedidas (18/12, 12h17): escopo por cargo exige período informado e confirmado pelo gestor (tela e servidor); períodos por cargo sem sobreposição na data da troca — SQL versão 2 (/mnt/documents/transferencia-historico-escopos-v2.sql)
+
+## Meus Clientes e One Page do Cliente com IA (18/12, 13h18)
+- [x] Proposta objetiva apresentada (reaproveitamento, banco, custo da IA)
+- [ ] Aguardando aprovação do usuário para implementar; migração apresentada antes de aplicar; não publicar
