@@ -5189,6 +5189,7 @@ export type Database = {
         Args: {
           p_filial_id?: string
           p_from?: string
+          p_include_rac?: boolean
           p_origin: string
           p_role?: string
           p_target: string
@@ -6075,6 +6076,7 @@ export type Database = {
       }
       get_received_history: {
         Args: {
+          p_holder?: string
           p_limit: number
           p_offset: number
           p_origin: string
@@ -6086,8 +6088,17 @@ export type Database = {
         Args: { p_task_id: string }
         Returns: Json
       }
-      get_received_history_sources: {
+      get_received_history_holders: {
         Args: Record<PropertyKey, never>
+        Returns: {
+          filial_nome: string
+          holder_id: string
+          holder_name: string
+          origens: number
+        }[]
+      }
+      get_received_history_sources: {
+        Args: { p_holder?: string }
         Returns: {
           counts: Json
           origin_filial_nome: string
