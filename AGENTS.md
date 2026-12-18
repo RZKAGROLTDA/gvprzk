@@ -44,3 +44,4 @@
 - Meu Dia scopes team and detail RPCs by selected and authorized branches; sharing reuses that selection.
 - Task edit/view/PDF read all negotiations via get_task_opportunity_snapshot; edit uses the first, view/PDF sum all.
 - Boot protection only in index.html: one SW update-then-reload per tab, else Recarregar; never clears storage.
+- Transferência de Histórico Comercial: o autor fica em tasks.created_by; o responsável atual e as vendas por vendedor ficam em task_commercial_responsibles/commercial_sale_credits (sem acesso direto do app, só RPCs); cálculos de vendas e pendências usam os helpers private.cht_* para que, sem transferência, o resultado seja idêntico; telas usam src/lib/historyTransfer.ts e src/hooks/useHistoryTransfer.ts.

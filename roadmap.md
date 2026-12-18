@@ -4,11 +4,11 @@
 - [x] Validar 4 cenários em banco de teste isolado (v3: 15 falhas; v4: 50 de 50)
 - [x] Revisão da v4 pedida pelo usuário (v5: 55 de 55 no banco de teste): correção administrativa indica o crédito corrigido (sem atribuição automática quando há vários); retirar reatribuição; fotos de supervisor em filial adicional; testes funcionais objetivos
 - [x] Ajustes finais pedidos na v5 (v6, 44/44 testes isolados): alteração administrativa nunca gera venda nova (inclusive sem venda anterior); correção de venda mantém créditos, itens, saldo e situação coerentes
-- [ ] Etapa 1 — SQL v6 (/mnt/documents/transferencia-historico-etapa1-v6.sql) aprovado pelo usuário; transferência nasce desabilitada
+- [x] Etapa 1 — SQL v6 (/mnt/documents/transferencia-historico-etapa1-v6.sql) aplicado em 18/12 sem erros; transferência desabilitada
 - [ ] Etapa 2 — SQL dos cálculos (Meu Dia, Funil, CRM, relatórios) aprovado; só então habilitar. Incluir: Funil mostrar vendido pela negociação; exclusão de usuário com histórico transferido
 - [ ] Aplicar migration e testes rollback-only (sem registros reais)
-- [ ] Gestão de Usuários: "Transferir Histórico Comercial" (origem, destino, prévia, confirmação, histórico)
-- [ ] CRM: aba "Histórico recebido" (somente consulta, autor original)
+- [x] Gestão de Usuários: "Transferir Histórico Comercial" (origem, destino, prévia, confirmação, histórico, conflitos de programação) — no preview, confirmação bloqueada enquanto desabilitada
+- [x] CRM: aba "Histórico recebido" (só aparece para quem recebeu; consulta, autor original, fotos, "Tratar esta pendência")
 - [ ] Preview para validação; não publicar sem autorização
 
 ## Etapa 2 — pontos pedidos pelo usuário (18/12)
@@ -21,3 +21,10 @@
 - [ ] Identificação visual do histórico recebido
 - [ ] Validação pelos formulários existentes e pelos perfis de acesso
 - [ ] Transferência desabilitada até validação completa; não publicar
+
+### Etapa 2 — andamento
+- [ ] Parte 1 do SQL (/mnt/documents/transferencia-historico-etapa2-parte1.sql, 26 de 26 no banco de teste) aguardando aprovação: Funil, Indicadores, Desempenho por vendedor/filial, Análise Gerencial (vendedor e cliente), Meu Dia (resumo, detalhes, equipe, detalhe da pendência), referência após correção, lista de vendas para correção
+- [ ] Tela de correção de venda (depende da parte 1 aplicada: get_history_transfer_sales)
+- [ ] Parte 2: Relatórios (get_reports_dataset_v2 + tela), exportação e produtos da Análise Gerencial, Análise Gerencial calculada na tela (useInfiniteSalesData/metricsFromTasks), aba Retornos e Carteira do CRM, exclusão de usuário com histórico transferido
+- [ ] Validação pelas telas com perfis reais (precisa de login) e só então habilitar
+- Limite conhecido da parte 1: na Análise Gerencial o vendedor que recebeu só aparece se tiver ao menos uma atividade própria no período

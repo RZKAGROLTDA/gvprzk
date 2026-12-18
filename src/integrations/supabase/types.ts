@@ -658,6 +658,139 @@ export type Database = {
         }
         Relationships: []
       }
+      commercial_history_transfers: {
+        Row: {
+          counts: NonNullable<Json>
+          created_at: string
+          current_holder_id: string
+          id: string
+          origin_filial_id: string | null
+          origin_filial_nome: string | null
+          origin_name: string
+          origin_user_id: string
+          period_start: string | null
+          schedule_conflicts: NonNullable<Json>
+          target_filial_id: string | null
+          target_filial_nome: string | null
+          target_name: string
+          target_user_id: string
+          transferred_by: string
+          transferred_by_name: string
+          updated_at: string
+        }
+        ComputedFields: never
+        Insert: {
+          counts?: NonNullable<Json>
+          created_at?: string
+          current_holder_id: string
+          id?: string
+          origin_filial_id?: string | null
+          origin_filial_nome?: string | null
+          origin_name?: string
+          origin_user_id: string
+          period_start?: string | null
+          schedule_conflicts?: NonNullable<Json>
+          target_filial_id?: string | null
+          target_filial_nome?: string | null
+          target_name?: string
+          target_user_id: string
+          transferred_by: string
+          transferred_by_name?: string
+          updated_at?: string
+        }
+        Update: {
+          counts?: NonNullable<Json>
+          created_at?: string
+          current_holder_id?: string
+          id?: string
+          origin_filial_id?: string | null
+          origin_filial_nome?: string | null
+          origin_name?: string
+          origin_user_id?: string
+          period_start?: string | null
+          schedule_conflicts?: NonNullable<Json>
+          target_filial_id?: string | null
+          target_filial_nome?: string | null
+          target_name?: string
+          target_user_id?: string
+          transferred_by?: string
+          transferred_by_name?: string
+          updated_at?: string
+        }
+        Relationships: []
+      }
+      commercial_sale_credits: {
+        Row: {
+          amount: number
+          corrects_credit_id: string | null
+          created_at: string
+          id: string
+          opportunity_id: string | null
+          recorded_by: string | null
+          sale_date: string
+          seller_id: string
+          source: string
+          task_id: string
+          transfer_id: string | null
+        }
+        ComputedFields: never
+        Insert: {
+          amount: number
+          corrects_credit_id?: string | null
+          created_at?: string
+          id?: string
+          opportunity_id?: string | null
+          recorded_by?: string | null
+          sale_date: string
+          seller_id: string
+          source: string
+          task_id: string
+          transfer_id?: string | null
+        }
+        Update: {
+          amount?: number
+          corrects_credit_id?: string | null
+          created_at?: string
+          id?: string
+          opportunity_id?: string | null
+          recorded_by?: string | null
+          sale_date?: string
+          seller_id?: string
+          source?: string
+          task_id?: string
+          transfer_id?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "commercial_sale_credits_corrects_credit_id_fkey"
+            columns: ["corrects_credit_id"]
+            isOneToOne: false
+            referencedRelation: "commercial_sale_credits"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "commercial_sale_credits_opportunity_id_fkey"
+            columns: ["opportunity_id"]
+            isOneToOne: false
+            referencedRelation: "opportunities"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "commercial_sale_credits_task_id_fkey"
+            columns: ["task_id"]
+            isOneToOne: false
+            referencedRelation: "tasks"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "commercial_sale_credits_transfer_id_fkey"
+            columns: ["transfer_id"]
+            isOneToOne: false
+            referencedRelation: "commercial_history_transfers"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       equipment_import_log: {
         Row: {
           batch_id: string
@@ -3005,6 +3138,55 @@ export type Database = {
           },
         ]
       }
+      task_commercial_responsibles: {
+        Row: {
+          ended_at: string | null
+          id: string
+          previous_user_id: string
+          responsible_user_id: string
+          sold_baseline: NonNullable<Json>
+          started_at: string
+          task_id: string
+          transfer_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          ended_at?: string | null
+          id?: string
+          previous_user_id: string
+          responsible_user_id: string
+          sold_baseline?: NonNullable<Json>
+          started_at?: string
+          task_id: string
+          transfer_id: string
+        }
+        Update: {
+          ended_at?: string | null
+          id?: string
+          previous_user_id?: string
+          responsible_user_id?: string
+          sold_baseline?: NonNullable<Json>
+          started_at?: string
+          task_id?: string
+          transfer_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "task_commercial_responsibles_task_id_fkey"
+            columns: ["task_id"]
+            isOneToOne: false
+            referencedRelation: "tasks"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "task_commercial_responsibles_transfer_id_fkey"
+            columns: ["transfer_id"]
+            isOneToOne: false
+            referencedRelation: "commercial_history_transfers"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       task_creation_log: {
         Row: {
           client: string | null
@@ -4581,6 +4763,10 @@ export type Database = {
               next_return_date: string
             }[]
           }
+      correct_history_sale: {
+        Args: { p_credit_id: string; p_items: Json; p_new_amount: number }
+        Returns: boolean
+      }
       create_client_equipment: {
         Args: {
           p_client_code?: string
@@ -4984,6 +5170,10 @@ export type Database = {
         Args: { p_batch_id: string; p_filial_id?: string; p_notes?: string }
         Returns: Json
       }
+      execute_history_transfer: {
+        Args: { p_origin: string; p_target: string }
+        Returns: string
+      }
       get_activity_metrics_v2: {
         Args: {
           p_client_code?: string
@@ -5263,6 +5453,43 @@ export type Database = {
           p_start_date?: string
         }
         Returns: Json
+      }
+      get_history_transfer_preview: {
+        Args: { p_origin: string; p_target: string }
+        Returns: Json
+      }
+      get_history_transfer_users: {
+        Args: Record<PropertyKey, never>
+        Returns: {
+          atividades: number
+          filial_id: string
+          filial_nome: string
+          is_active: boolean
+          is_approved: boolean
+          last_transfer_at: string
+          name: string
+          user_id: string
+        }[]
+      }
+      get_history_transfers: {
+        Args: Record<PropertyKey, never>
+        Returns: {
+          counts: Json
+          created_at: string
+          current_holder_id: string
+          current_holder_name: string
+          id: string
+          open_conflicts: number
+          origin_filial_nome: string
+          origin_name: string
+          origin_user_id: string
+          period_start: string
+          schedule_conflicts: Json
+          target_filial_nome: string
+          target_name: string
+          target_user_id: string
+          transferred_by_name: string
+        }[]
       }
       get_incomplete_duplicate_task_ids: {
         Args: Record<PropertyKey, never>
@@ -5795,6 +6022,31 @@ export type Database = {
           divisional: string
           filial_id: string
           filial_nome: string
+        }[]
+      }
+      get_received_history: {
+        Args: {
+          p_limit: number
+          p_offset: number
+          p_origin: string
+          p_search: string
+        }
+        Returns: Json
+      }
+      get_received_history_detail: {
+        Args: { p_task_id: string }
+        Returns: Json
+      }
+      get_received_history_sources: {
+        Args: Record<PropertyKey, never>
+        Returns: {
+          counts: Json
+          origin_filial_nome: string
+          origin_name: string
+          origin_user_id: string
+          period_start: string
+          transfer_id: string
+          transferred_at: string
         }[]
       }
       get_report_unique_clients: {
@@ -7083,6 +7335,14 @@ export type Database = {
           isOneToOne: true
           isSetofReturn: false
         }
+      }
+      resolve_history_transfer_schedule: {
+        Args: {
+          p_new_date: string
+          p_schedule_id: string
+          p_transfer_id: string
+        }
+        Returns: boolean
       }
       resolve_primary_user_id: { Args: { p_user_id: string }; Returns: string }
       save_training_assignment: {

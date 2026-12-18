@@ -15,6 +15,7 @@ import { OfflineIndicator } from '@/components/OfflineIndicator';
 import { useSecureUserDirectory } from '@/hooks/useSecureTaskData';
 import { useUserRole } from '@/hooks/useUserRole';
 import { AdditionalFiliaisDialog } from '@/components/users/AdditionalFiliaisDialog';
+import { HistoryTransferDialog } from '@/components/users/HistoryTransferDialog';
 
 
 
@@ -57,6 +58,7 @@ export const Users: React.FC = () => {
   }, [searchInput]);
   // SECURITY FIX: Use user_roles table as single source of truth for authorization
   const { isManager } = useUserRole();
+  const [transferOpen, setTransferOpen] = useState(false);
   
   // Use secure user directory with data masking
   const { data: secureUserData, isLoading: isLoadingUsers, error: userError } = useSecureUserDirectory();
@@ -340,10 +342,18 @@ export const Users: React.FC = () => {
           <UsersIcon className="h-5 w-5 sm:h-6 sm:w-6" />
           <h1 className="text-xl sm:text-2xl font-bold">Gerenciar Usuários</h1>
         </div>
-        <div className="w-full sm:w-80">
-          <OfflineIndicator />
+        <div className="flex w-full flex-col gap-2 sm:w-auto sm:flex-row sm:items-center">
+          {isManager && (
+            <Button variant="outline" onClick={() => setTransferOpen(true)}>
+              Transferir Histórico Comercial
+            </Button>
+          )}
+          <div className="w-full sm:w-80">
+            <OfflineIndicator />
+          </div>
         </div>
       </div>
+      {isManager && <HistoryTransferDialog open={transferOpen} onOpenChange={setTransferOpen} />}
 
       {!isAdmin && (
         <Card className="border-amber-200 bg-amber-50">

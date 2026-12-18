@@ -1,0 +1,240 @@
+import React, { useMemo, useState } from 'react';
+import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@/components/ui/dialog';
+import {
+  AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription,
+  AlertDialogFooter, AlertDialogHeader, AlertDialogTitle,
+} from '@/components/ui/alert-dialog';
+import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
+import { Button } from '@/components/ui/button';
+import { Badge } from '@/components/ui/badge';
+import { Input } from '@/components/ui/input';
+import { Label } from '@/components/ui/label';
+import { Alert, AlertDescription } from '@/components/ui/alert';
+import { ArrowRight, Info, Loader2 } from 'lucide-react';
+import { toast } from 'sonner';
+import { formatDateDisplay } from '@/lib/utils';
+import {
+  eligibleTargets, previewRows, transferBlockReason, type TransferRecord, type TransferUser,
+} from '@/lib/historyTransfer';
+import {
+  useExecuteTransfer, useResolveScheduleConflict, useTransferHistory, useTransferPreview, useTransferUsers,
+} from '@/hooks/useHistoryTransfer';
+
+interface Props {
+  open: boolean;
+  onOpenChange: (open: boolean) => void;
+}
+
+const userLabel = (u: TransferUser) =>
+  `${u.name || 'Sem nome'}${u.filial_nome ? ` — ${u.filial_nome}` : ''}${u.is_active ? '' : ' (inativo)'}`;
+
+const errorText = (e: unknown) => (e as { message?: string })?.message || 'Não foi possível concluir.';
+
+export const HistoryTransferDialog: React.FC<Props> = ({ open, onOpenChange }) => {
+  const [originId, setOriginId] = useState<string | null>(null);
+  const [targetId, setTargetId] = useState<string | null>(null);
+  const [confirming, setConfirming] = useState(false);
+
+  const users = useTransferUsers(open);
+  const preview = useTransferPreview(open ? originId : null, targetId);
+  const history = useTransferHistory(open);
+  const execute = useExecuteTransfer();
+
+  const origins = useMemo(() => (users.data ?? []).filter((u) => Number(u.atividades) > 0 || u.last_transfer_at), [users.data]);
+  const targets = useMemo(() => eligibleTargets(users.data ?? [], originId), [users.data, originId]);
+  const origin = (users.data ?? []).find((u) => u.user_id === originId);
+  const target = (users.data ?? []).find((u) => u.user_id === targetId);
+  const block = transferBlockReason(preview.data, originId, targetId);
+  const rows = previewRows(preview.data?.counts);
+  const conflicts = preview.data?.schedule_conflicts ?? [];
+
+  const run = () =>
+    execute.mutate(
+      { originId: originId as string, targetId: targetId as string },
+      {
+        onSuccess: () => {
+          toast.success('Histórico comercial transferido.');
+          setConfirming(false);
+          setOriginId(null);
+          setTargetId(null);
+        },
+        onError: (e) => {
+          setConfirming(false);
+          toast.error(errorText(e));
+        },
+      },
+    );
+
+  return (
+    <Dialog open={open} onOpenChange={onOpenChange}>
+      <DialogContent className="max-h-[90vh] w-[calc(100vw-1.5rem)] max-w-3xl overflow-y-auto">
+        <DialogHeader>
+          <DialogTitle>Transferir Histórico Comercial</DialogTitle>
+          <DialogDescription>
+            O novo vendedor consulta o histórico e assume somente as pendências. Autoria, datas, vendas e indicadores do
+            vendedor original não mudam.
+          </DialogDescription>
+        </DialogHeader>
+
+        <Tabs defaultValue="nova">
+          <TabsList>
+            <TabsTrigger value="nova">Nova transferência</TabsTrigger>
+            <TabsTrigger value="feitas">Transferências realizadas</TabsTrigger>
+          </TabsList>
+
+          <TabsContent value="nova" className="space-y-4">
+            {preview.data && !preview.data.enabled && (
+              <Alert>
+                <Info className="h-4 w-4" />
+                <AlertDescription>
+                  A transferência ainda não está habilitada. Você pode conferir o resumo, mas a confirmação fica bloqueada.
+                </AlertDescription>
+              </Alert>
+            )}
+            <div className="grid gap-3 sm:grid-cols-[1fr_auto_1fr] sm:items-end">
+              <div className="space-y-1.5">
+                <Label>Vendedor de origem</Label>
+                <Select value={originId ?? ''} onValueChange={(v) => { setOriginId(v); if (v === targetId) setTargetId(null); }}>
+                  <SelectTrigger aria-label="Vendedor de origem"><SelectValue placeholder={users.isLoading ? 'Carregando…' : 'Selecione'} /></SelectTrigger>
+                  <SelectContent>
+                    {origins.map((u) => <SelectItem key={u.user_id} value={u.user_id}>{userLabel(u)}</SelectItem>)}
+                  </SelectContent>
+                </Select>
+              </div>
+              <ArrowRight className="mx-auto hidden h-5 w-5 text-muted-foreground sm:block" />
+              <div className="space-y-1.5">
+                <Label>Vendedor que vai receber</Label>
+                <Select value={targetId ?? ''} onValueChange={setTargetId} disabled={!originId}>
+                  <SelectTrigger aria-label="Vendedor que vai receber"><SelectValue placeholder="Selecione" /></SelectTrigger>
+                  <SelectContent>
+                    {targets.map((u) => <SelectItem key={u.user_id} value={u.user_id}>{userLabel(u)}</SelectItem>)}
+                  </SelectContent>
+                </Select>
+              </div>
+            </div>
+
+            {users.isError && <p className="text-sm text-destructive">{errorText(users.error)}</p>}
+            {preview.isError && <p className="text-sm text-destructive">{errorText(preview.error)}</p>}
+            {originId && preview.isLoading && (
+              <p className="flex items-center gap-2 text-sm text-muted-foreground"><Loader2 className="h-4 w-4 animate-spin" /> Calculando o resumo…</p>
+            )}
+
+            {preview.data && (
+              <div className="space-y-3 rounded-md border p-3">
+                {preview.data.period_start && (
+                  <p className="text-sm text-muted-foreground">
+                    Este vendedor já teve o histórico transferido para {preview.data.last_transfer_to || 'outro vendedor'} em{' '}
+                    {formatDateDisplay(preview.data.period_start)}. Só o que surgiu depois entra agora.
+                  </p>
+                )}
+                <div className="grid gap-4 sm:grid-cols-2">
+                  {(['historico', 'pendencias'] as const).map((g) => (
+                    <div key={g}>
+                      <h4 className="mb-1 text-sm font-semibold">
+                        {g === 'historico' ? 'Histórico (somente consulta)' : 'Pendências (mudam de responsável)'}
+                      </h4>
+                      <dl className="space-y-1 text-sm">
+                        {rows.filter((r) => r.group === g).map((r) => (
+                          <div key={r.label} className="flex justify-between gap-3">
+                            <dt className="text-muted-foreground">{r.label}</dt>
+                            <dd className="font-medium tabular-nums">{r.value}</dd>
+                          </div>
+                        ))}
+                      </dl>
+                    </div>
+                  ))}
+                </div>
+                {conflicts.length > 0 && (
+                  <Alert>
+                    <Info className="h-4 w-4" />
+                    <AlertDescription>
+                      {conflicts.length} visita(s) programada(s) coincidem com cliente e data já programados para quem vai receber.
+                      Elas não são encerradas: ficam registradas para você decidir em “Transferências realizadas”.
+                    </AlertDescription>
+                  </Alert>
+                )}
+              </div>
+            )}
+
+            <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
+              <p className="text-sm text-muted-foreground">{block ?? 'Confira o resumo antes de confirmar.'}</p>
+              <Button disabled={!!block || execute.isPending} onClick={() => setConfirming(true)}>Transferir histórico</Button>
+            </div>
+          </TabsContent>
+
+          <TabsContent value="feitas" className="space-y-3">
+            {history.isLoading && <p className="text-sm text-muted-foreground">Carregando…</p>}
+            {history.isError && <p className="text-sm text-destructive">{errorText(history.error)}</p>}
+            {history.data?.length === 0 && <p className="text-sm text-muted-foreground">Nenhuma transferência realizada.</p>}
+            {(history.data ?? []).map((t) => <TransferCard key={t.id} t={t} />)}
+          </TabsContent>
+        </Tabs>
+      </DialogContent>
+
+      <AlertDialog open={confirming} onOpenChange={setConfirming}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>Confirmar transferência</AlertDialogTitle>
+            <AlertDialogDescription>
+              O histórico de {origin?.name} passa a ser consultado por {target?.name}, que assume as pendências listadas.
+              As atividades continuam em nome de {origin?.name}.
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel disabled={execute.isPending}>Cancelar</AlertDialogCancel>
+            <AlertDialogAction disabled={execute.isPending} onClick={(e) => { e.preventDefault(); run(); }}>
+              {execute.isPending ? 'Transferindo…' : 'Confirmar'}
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
+    </Dialog>
+  );
+};
+
+const TransferCard: React.FC<{ t: TransferRecord }> = ({ t }) => {
+  const resolve = useResolveScheduleConflict();
+  const [dates, setDates] = useState<Record<string, string>>({});
+  const c = t.counts ?? {};
+  return (
+    <div className="space-y-2 rounded-md border p-3 text-sm">
+      <div className="flex flex-wrap items-center gap-2">
+        <span className="font-medium">{t.origin_name}</span>
+        <ArrowRight className="h-4 w-4 text-muted-foreground" />
+        <span className="font-medium">{t.target_name}</span>
+        {t.current_holder_id !== t.target_user_id && <Badge variant="outline">Hoje com {t.current_holder_name || '—'}</Badge>}
+        {t.open_conflicts > 0 && <Badge variant="secondary">{t.open_conflicts} programação(ões) a decidir</Badge>}
+      </div>
+      <p className="text-muted-foreground">
+        {formatDateDisplay(t.created_at)} · por {t.transferred_by_name || '—'} · {Number(c.atividades ?? 0)} atividades ·{' '}
+        {Number(c.pendencias_transferidas ?? 0)} pendências · {Number(c.programacoes_transferidas ?? 0)} programações
+      </p>
+      {t.open_conflicts > 0 && (t.schedule_conflicts ?? []).map((s) => (
+        <div key={s.schedule_id} className="flex flex-col gap-2 rounded bg-muted/50 p-2 sm:flex-row sm:items-center">
+          <span className="flex-1">{s.client_name || s.client_code} — {formatDateDisplay(s.planned_date)}</span>
+          <Input
+            type="date"
+            aria-label={`Nova data para ${s.client_name || s.client_code}`}
+            className="h-8 sm:w-40"
+            value={dates[s.schedule_id] ?? ''}
+            onChange={(e) => setDates((d) => ({ ...d, [s.schedule_id]: e.target.value }))}
+          />
+          <Button
+            size="sm"
+            variant="outline"
+            disabled={!dates[s.schedule_id] || resolve.isPending}
+            onClick={() =>
+              resolve.mutate(
+                { transferId: t.id, scheduleId: s.schedule_id, newDate: dates[s.schedule_id] },
+                { onSuccess: () => toast.success('Programação passada ao novo vendedor.'), onError: (e) => toast.error(errorText(e)) },
+              )
+            }
+          >
+            Passar nesta data
+          </Button>
+        </div>
+      ))}
+    </div>
+  );
+};

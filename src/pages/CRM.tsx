@@ -10,6 +10,9 @@ import { CRMManagement } from '@/components/crm/CRMManagement';
 import { VisitSchedulePanel } from '@/components/crm/VisitSchedulePanel';
 import { TrainingsPanel } from '@/components/crm/TrainingsPanel';
 import { useUserRole } from '@/hooks/useUserRole';
+import { ReceivedHistory } from '@/components/crm/ReceivedHistory';
+import { useReceivedSources } from '@/hooks/useHistoryTransfer';
+import { History } from 'lucide-react';
 
 const CRM: React.FC = () => {
   const { isManager, isSupervisor } = useUserRole();
@@ -17,9 +20,11 @@ const CRM: React.FC = () => {
   const [searchParams, setSearchParams] = useSearchParams();
 
   // Deep-link de abas: /crm?tab=programacao | retornos | treinamentos | ...
+  // A aba só existe para quem recebeu histórico de outro vendedor.
+  const hasReceived = (useReceivedSources().data?.length ?? 0) > 0;
   const VALID_TABS = React.useMemo(
-    () => ['agenda', 'programacao', 'carteira', 'retornos', 'treinamentos', ...(canManage ? ['gerencial'] : [])],
-    [canManage],
+    () => ['agenda', 'programacao', 'carteira', 'retornos', 'treinamentos', ...(hasReceived ? ['historico'] : []), ...(canManage ? ['gerencial'] : [])],
+    [canManage, hasReceived],
   );
   const requestedTab = searchParams.get('tab');
   const activeTab = requestedTab && VALID_TABS.includes(requestedTab) ? requestedTab : 'agenda';
@@ -55,6 +60,11 @@ const CRM: React.FC = () => {
               <TabsTrigger value="treinamentos" className="gap-2">
                 <GraduationCap className="h-4 w-4" /> Treinamentos
               </TabsTrigger>
+              {hasReceived && (
+                <TabsTrigger value="historico" className="gap-2">
+                  <History className="h-4 w-4" /> Histórico recebido
+                </TabsTrigger>
+              )}
               {canManage && (
                 <TabsTrigger value="gerencial" className="gap-2">
                   <BarChart3 className="h-4 w-4" /> Gerencial
@@ -76,6 +86,11 @@ const CRM: React.FC = () => {
             <TabsContent value="treinamentos" className="mt-4">
               <TrainingsPanel />
             </TabsContent>
+            {hasReceived && (
+              <TabsContent value="historico" className="mt-4">
+                <ReceivedHistory />
+              </TabsContent>
+            )}
             {canManage && (
               <TabsContent value="gerencial" className="mt-4">
                 <CRMManagement />
