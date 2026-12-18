@@ -203,7 +203,7 @@ export function applyTransferView<T extends SalesRowLike>(
 }
 
 /** Colunas extras da exportação de atividades para as atividades transferidas. */
-export function transferExportColumns(taskId: string, index: TransferIndex): Record<string, string | number> {
+export function transferExportColumns(taskId: string, index: TransferIndex, viewerId?: string | null): Record<string, string | number> {
   const t = index.get(taskId);
   if (!t) return { 'Responsável atual': '', 'Vendido pelo autor': '', 'Vendido por outros responsáveis': '' };
   let own = 0;
@@ -213,8 +213,9 @@ export function transferExportColumns(taskId: string, index: TransferIndex): Rec
   }
   return {
     'Responsável atual': t.responsible_name ?? '',
-    'Vendido pelo autor': own,
-    'Vendido por outros responsáveis': others,
+    'Vendido pelo autor': t.scope === 'all' || t.author_id === viewerId ? own : '',
+    // Sem visão completa o servidor devolve só as vendas de quem exporta.
+    'Vendido por outros responsáveis': t.scope === 'all' ? others : '',
   };
 }
 

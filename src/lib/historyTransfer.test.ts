@@ -56,3 +56,32 @@ describe('correção de uma venda específica', () => {
     expect(saleCorrectionCheck({ ...vendaDeB, opportunity_id: null }, 20000, { i2: 5 }).ok).toBe(false);
   });
 });
+
+describe('filial de origem e de destino', () => {
+  const u = (id: string, filial: string, active = true, approved = true, atividades = 1) => ({
+    user_id: id, name: id, filial_id: filial, filial_nome: filial.toUpperCase(), is_active: active, is_approved: approved, last_transfer_at: null, atividades,
+  });
+  const users = [u('ana', 'f1'), u('bruno', 'f1'), u('inativo', 'f1', false), u('carla', 'f2'), u('novo', 'f2', true, true, 0), u('pendente', 'f2', true, false)];
+  const links = [{ user_id: 'carla', filial_id: 'f1', filial_nome: 'F1' }, { user_id: 'ana', filial_id: 'f3', filial_nome: 'F3' }];
+
+  it('lista só os vendedores da filial, pelos vínculos principal e adicional ativo', async () => {
+    const { usersOfFilial } = await import('./historyTransfer');
+    expect(usersOfFilial(users, links, 'f1').map((x) => x.user_id)).toEqual(['ana', 'bruno', 'inativo', 'carla']);
+    expect(usersOfFilial(users, links, 'f3').map((x) => x.user_id)).toEqual(['ana']);
+    expect(usersOfFilial(users, links, null)).toEqual([]);
+  });
+
+  it('origem aceita inativo com histórico; destino só ativo e aprovado, nunca a própria origem', async () => {
+    const { originCandidates, usersOfFilial, eligibleTargets } = await import('./historyTransfer');
+    expect(usersOfFilial(originCandidates(users), links, 'f1').map((x) => x.user_id)).toContain('inativo');
+    expect(originCandidates(users).map((x) => x.user_id)).not.toContain('novo');
+    const destino = usersOfFilial(eligibleTargets(users, 'ana'), links, 'f1').map((x) => x.user_id);
+    expect(destino).toEqual(['bruno', 'carla']);
+    expect(usersOfFilial(eligibleTargets(users, 'ana'), links, 'f2').map((x) => x.user_id)).toEqual(['carla', 'novo']);
+  });
+
+  it('filiais oferecidas vêm dos vínculos dos vendedores possíveis', async () => {
+    const { transferFiliais } = await import('./historyTransfer');
+    expect(transferFiliais(users, links).map((f) => f.id)).toEqual(['f1', 'f2', 'f3']);
+  });
+});

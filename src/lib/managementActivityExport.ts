@@ -114,12 +114,13 @@ export function buildActivitySheets(
   rows: Row[],
   jdClassified?: Map<string, JdStatus>,
   transferIndex?: TransferIndex,
+  viewerId?: string | null,
 ) {
   const sheets: Record<string, Row[]> = {};
   // Com atividades transferidas no escopo, a aba principal identifica o responsável
   // atual e separa o vendido pelo autor do vendido pelos demais (sem duplicar valores).
   const activityRow = transferIndex && transferIndex.size > 0
-    ? (r: Row) => ({ ...baseActivityRow(r), ...transferExportColumns(r.task_id, transferIndex) })
+    ? (r: Row) => ({ ...baseActivityRow(r), ...transferExportColumns(r.task_id, transferIndex, viewerId) })
     : baseActivityRow;
   if (kind === 'ligacao') {
     sheets['Ligações'] = rows.map(activityRow);
@@ -188,8 +189,9 @@ export async function exportActivitiesExcel(
       : undefined;
   const XLSX = await import('xlsx');
   const wb = XLSX.utils.book_new();
-  const transferIndex = indexTransferView(await fetchCommercialTransferView());
-  for (const [name, data] of Object.entries(buildActivitySheets(p.kind, rows, jdClassified, transferIndex))) {
+  const transferView = await fetchCommercialTransferView();
+  const transferIndex = indexTransferView(transferView);
+  for (const [name, data] of Object.entries(buildActivitySheets(p.kind, rows, jdClassified, transferIndex, transferView.viewer_id))) {
     const ws = data.length ? XLSX.utils.json_to_sheet(data) : XLSX.utils.aoa_to_sheet([['Sem registros']]);
     XLSX.utils.book_append_sheet(wb, ws, name.slice(0, 31));
   }

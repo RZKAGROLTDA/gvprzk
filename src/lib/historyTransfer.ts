@@ -53,6 +53,33 @@ export interface TransferRecord {
 export const eligibleTargets = (users: TransferUser[], originId: string | null): TransferUser[] =>
   users.filter((u) => u.is_active && u.is_approved && u.user_id !== originId);
 
+/** Vínculo adicional ativo de um usuário com uma filial. */
+export interface TransferUserFilial {
+  user_id: string;
+  filial_id: string;
+  filial_nome: string | null;
+}
+
+/** Origem: qualquer vendedor (ativo ou inativo) que tenha histórico. */
+export const originCandidates = (users: TransferUser[]): TransferUser[] =>
+  users.filter((u) => Number(u.atividades) > 0 || !!u.last_transfer_at);
+
+/** Filiais em que os vendedores informados têm vínculo principal ou adicional ativo. */
+export const transferFiliais = (users: TransferUser[], links: TransferUserFilial[]): Array<{ id: string; nome: string }> => {
+  const ids = new Set(users.map((u) => u.user_id));
+  const map = new Map<string, string>();
+  users.forEach((u) => { if (u.filial_id) map.set(u.filial_id, u.filial_nome ?? 'Filial'); });
+  links.forEach((l) => { if (ids.has(l.user_id) && !map.has(l.filial_id)) map.set(l.filial_id, l.filial_nome ?? 'Filial'); });
+  return [...map.entries()].map(([id, nome]) => ({ id, nome })).sort((a, b) => a.nome.localeCompare(b.nome, 'pt-BR'));
+};
+
+/** Vendedores vinculados à filial (principal ou adicional ativa). Sem filial escolhida, nenhum. */
+export const usersOfFilial = (users: TransferUser[], links: TransferUserFilial[], filialId: string | null): TransferUser[] => {
+  if (!filialId) return [];
+  const linked = new Set(links.filter((l) => l.filial_id === filialId).map((l) => l.user_id));
+  return users.filter((u) => u.filial_id === filialId || linked.has(u.user_id));
+};
+
 const n = (c: TransferCounts | undefined, k: string) => Number(c?.[k] ?? 0);
 
 /** Há algo novo deste vendedor para transferir? (mesma regra do servidor) */

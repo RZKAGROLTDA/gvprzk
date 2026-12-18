@@ -15,12 +15,13 @@ import { ArrowRight, Info, Loader2 } from 'lucide-react';
 import { toast } from 'sonner';
 import { formatDateDisplay } from '@/lib/utils';
 import {
-  eligibleTargets, formatBRL, previewRows, saleCorrectionCheck, transferBlockReason,
+  eligibleTargets, formatBRL, originCandidates, previewRows, saleCorrectionCheck, transferBlockReason,
+  transferFiliais, usersOfFilial,
   type TransferRecord, type TransferSale, type TransferUser,
 } from '@/lib/historyTransfer';
 import {
   useCorrectSale, useExecuteTransfer, useResolveScheduleConflict, useTransferHistory, useTransferPreview,
-  useTransferSales, useTransferUsers,
+  useTransferSales, useTransferUserFiliais, useTransferUsers,
 } from '@/hooks/useHistoryTransfer';
 
 interface Props {
@@ -43,8 +44,21 @@ export const HistoryTransferDialog: React.FC<Props> = ({ open, onOpenChange }) =
   const history = useTransferHistory(open);
   const execute = useExecuteTransfer();
 
-  const origins = useMemo(() => (users.data ?? []).filter((u) => Number(u.atividades) > 0 || u.last_transfer_at), [users.data]);
-  const targets = useMemo(() => eligibleTargets(users.data ?? [], originId), [users.data, originId]);
+  const [originFilial, setOriginFilial] = useState<string | null>(null);
+  const [targetFilial, setTargetFilial] = useState<string | null>(null);
+  const links = useTransferUserFiliais(open);
+  const linkRows = links.data ?? [];
+
+  // Origem: ativos e inativos com histórico. Destino: somente ativos e aprovados.
+  const allOrigins = useMemo(() => originCandidates(users.data ?? []), [users.data]);
+  const allTargets = useMemo(() => eligibleTargets(users.data ?? [], null), [users.data]);
+  const originFiliais = useMemo(() => transferFiliais(allOrigins, linkRows), [allOrigins, linkRows]);
+  const targetFiliais = useMemo(() => transferFiliais(allTargets, linkRows), [allTargets, linkRows]);
+  const origins = useMemo(() => usersOfFilial(allOrigins, linkRows, originFilial), [allOrigins, linkRows, originFilial]);
+  const targets = useMemo(
+    () => usersOfFilial(eligibleTargets(users.data ?? [], originId), linkRows, targetFilial),
+    [users.data, linkRows, originId, targetFilial],
+  );
   const origin = (users.data ?? []).find((u) => u.user_id === originId);
   const target = (users.data ?? []).find((u) => u.user_id === targetId);
   const block = transferBlockReason(preview.data, originId, targetId);
@@ -60,6 +74,8 @@ export const HistoryTransferDialog: React.FC<Props> = ({ open, onOpenChange }) =
           setConfirming(false);
           setOriginId(null);
           setTargetId(null);
+          setOriginFilial(null);
+          setTargetFilial(null);
         },
         onError: (e) => {
           setConfirming(false);
@@ -95,24 +111,46 @@ export const HistoryTransferDialog: React.FC<Props> = ({ open, onOpenChange }) =
               </Alert>
             )}
             <div className="grid gap-3 sm:grid-cols-[1fr_auto_1fr] sm:items-end">
-              <div className="space-y-1.5">
-                <Label>Vendedor de origem</Label>
-                <Select value={originId ?? ''} onValueChange={(v) => { setOriginId(v); if (v === targetId) setTargetId(null); }}>
-                  <SelectTrigger aria-label="Vendedor de origem"><SelectValue placeholder={users.isLoading ? 'Carregando…' : 'Selecione'} /></SelectTrigger>
-                  <SelectContent>
-                    {origins.map((u) => <SelectItem key={u.user_id} value={u.user_id}>{userLabel(u)}</SelectItem>)}
-                  </SelectContent>
-                </Select>
+              <div className="space-y-3">
+                <div className="space-y-1.5">
+                  <Label>Filial de origem</Label>
+                  <Select value={originFilial ?? ''} onValueChange={(v) => { setOriginFilial(v); setOriginId(null); }}>
+                    <SelectTrigger aria-label="Filial de origem"><SelectValue placeholder={users.isLoading ? 'Carregando…' : 'Selecione a filial'} /></SelectTrigger>
+                    <SelectContent>
+                      {originFiliais.map((f) => <SelectItem key={f.id} value={f.id}>{f.nome}</SelectItem>)}
+                    </SelectContent>
+                  </Select>
+                </div>
+                <div className="space-y-1.5">
+                  <Label>Vendedor de origem</Label>
+                  <Select value={originId ?? ''} onValueChange={(v) => { setOriginId(v); if (v === targetId) setTargetId(null); }} disabled={!originFilial}>
+                    <SelectTrigger aria-label="Vendedor de origem"><SelectValue placeholder={originFilial ? 'Selecione' : 'Escolha a filial primeiro'} /></SelectTrigger>
+                    <SelectContent>
+                      {origins.map((u) => <SelectItem key={u.user_id} value={u.user_id}>{userLabel(u)}</SelectItem>)}
+                    </SelectContent>
+                  </Select>
+                </div>
               </div>
-              <ArrowRight className="mx-auto hidden h-5 w-5 text-muted-foreground sm:block" />
-              <div className="space-y-1.5">
-                <Label>Vendedor que vai receber</Label>
-                <Select value={targetId ?? ''} onValueChange={setTargetId} disabled={!originId}>
-                  <SelectTrigger aria-label="Vendedor que vai receber"><SelectValue placeholder="Selecione" /></SelectTrigger>
-                  <SelectContent>
-                    {targets.map((u) => <SelectItem key={u.user_id} value={u.user_id}>{userLabel(u)}</SelectItem>)}
-                  </SelectContent>
-                </Select>
+              <ArrowRight className="mx-auto hidden h-5 w-5 text-muted-foreground sm:mb-2.5 sm:block" />
+              <div className="space-y-3">
+                <div className="space-y-1.5">
+                  <Label>Filial de destino</Label>
+                  <Select value={targetFilial ?? ''} onValueChange={(v) => { setTargetFilial(v); setTargetId(null); }}>
+                    <SelectTrigger aria-label="Filial de destino"><SelectValue placeholder={users.isLoading ? 'Carregando…' : 'Selecione a filial'} /></SelectTrigger>
+                    <SelectContent>
+                      {targetFiliais.map((f) => <SelectItem key={f.id} value={f.id}>{f.nome}</SelectItem>)}
+                    </SelectContent>
+                  </Select>
+                </div>
+                <div className="space-y-1.5">
+                  <Label>Vendedor que vai receber</Label>
+                  <Select value={targetId ?? ''} onValueChange={setTargetId} disabled={!targetFilial}>
+                    <SelectTrigger aria-label="Vendedor que vai receber"><SelectValue placeholder={targetFilial ? 'Selecione' : 'Escolha a filial primeiro'} /></SelectTrigger>
+                    <SelectContent>
+                      {targets.map((u) => <SelectItem key={u.user_id} value={u.user_id}>{userLabel(u)}</SelectItem>)}
+                    </SelectContent>
+                  </Select>
+                </div>
               </div>
             </div>
 

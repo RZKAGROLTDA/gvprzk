@@ -1,6 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { supabase } from '@/integrations/supabase/client';
-import type { TransferPreview, TransferRecord, TransferSale, TransferUser } from '@/lib/historyTransfer';
+import type { TransferPreview, TransferRecord, TransferSale, TransferUser, TransferUserFilial } from '@/lib/historyTransfer';
 
 const STALE = 5 * 60 * 1000;
 
@@ -14,6 +14,21 @@ export const useTransferUsers = (enabled: boolean) =>
       const { data, error } = await supabase.rpc('get_history_transfer_users');
       if (error) throw error;
       return (data ?? []) as unknown as TransferUser[];
+    },
+  });
+
+/** Vínculos adicionais ativos de filial; se a consulta falhar, vale só a filial principal. */
+export const useTransferUserFiliais = (enabled: boolean) =>
+  useQuery({
+    queryKey: ['history-transfer', 'user-filiais'],
+    enabled,
+    staleTime: STALE,
+    refetchOnWindowFocus: false,
+    retry: false,
+    queryFn: async () => {
+      const { data, error } = await (supabase.rpc as any)('get_history_transfer_user_filiais');
+      if (error) return [] as TransferUserFilial[];
+      return (data ?? []) as TransferUserFilial[];
     },
   });
 
