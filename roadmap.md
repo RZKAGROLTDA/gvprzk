@@ -10,3 +10,14 @@
 - [ ] Gestão de Usuários: "Transferir Histórico Comercial" (origem, destino, prévia, confirmação, histórico)
 - [ ] CRM: aba "Histórico recebido" (somente consulta, autor original)
 - [ ] Preview para validação; não publicar sem autorização
+
+## Etapa 2 — pontos pedidos pelo usuário (18/12)
+- [ ] Vendas por vendedor e data, sem duplicidade (CRM, Funil, Meu Dia, Programação, relatórios)
+- [ ] Pendências só do responsável comercial atual
+- [ ] Indicadores históricos de produtividade preservados
+- [ ] Coerência de valores e situações em atividades com várias negociações
+- [ ] Quantidades de referência atualizadas após correção administrativa
+- [ ] Tela de transferência na Gestão de Usuários e tela de correção de venda
+- [ ] Identificação visual do histórico recebido
+- [ ] Validação pelos formulários existentes e pelos perfis de acesso
+- [ ] Transferência desabilitada até validação completa; não publicar
