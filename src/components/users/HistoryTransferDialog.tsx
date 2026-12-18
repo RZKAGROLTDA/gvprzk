@@ -14,14 +14,15 @@ import { Alert, AlertDescription } from '@/components/ui/alert';
 import { ArrowRight, Info, Loader2 } from 'lucide-react';
 import { toast } from 'sonner';
 import { formatDateDisplay } from '@/lib/utils';
+import { getRoleLabel } from '@/lib/roles';
 import {
-  eligibleTargets, formatBRL, originCandidates, previewRows, saleCorrectionCheck, transferBlockReason,
-  transferFiliais, usersOfFilial,
-  type TransferRecord, type TransferSale, type TransferUser,
+  EMPTY_SCOPE, applyRolePeriod, eligibleTargets, formatBRL, isScoped, originCandidates, previewRows, saleCorrectionCheck,
+  transferBlockReason, transferFiliais, usersOfFilial,
+  type RolePeriod, type TransferRecord, type TransferSale, type TransferScope, type TransferUser,
 } from '@/lib/historyTransfer';
 import {
   useCorrectSale, useExecuteTransfer, useResolveScheduleConflict, useTransferHistory, useTransferPreview,
-  useTransferSales, useTransferUserFiliais, useTransferUsers,
+  useTransferRolePeriods, useTransferSales, useTransferUserFiliais, useTransferUsers,
 } from '@/hooks/useHistoryTransfer';
 
 interface Props {
@@ -39,6 +40,27 @@ const userLabel = (u: TransferUser) => (
 // A lista nunca passa do espaço livre da tela: em telas baixas ela rola em vez de cortar as primeiras opções.
 const LIST = 'max-h-[min(24rem,var(--radix-select-content-available-height))]';
 
+const ALL = 'all';
+
+const periodText = (from: string | null | undefined, to: string | null | undefined): string | null => {
+  if (from && to) return `de ${formatDateDisplay(from)} a ${formatDateDisplay(to)}`;
+  if (from) return `a partir de ${formatDateDisplay(from)}`;
+  if (to) return `até ${formatDateDisplay(to)}`;
+  return null;
+};
+
+const rolePeriodLabel = (p: RolePeriod) => [getRoleLabel(p.role), periodText(p.from, p.to)].filter(Boolean).join(' — ');
+
+/** Texto do escopo: cargo, período e filial das atividades. */
+const scopeText = (role?: string | null, from?: string | null, to?: string | null, filial?: string | null): string | null => {
+  const parts = [
+    role ? `cargo ${getRoleLabel(role)}` : null,
+    periodText(from, to),
+    filial ? `filial ${filial}` : null,
+  ].filter(Boolean);
+  return parts.length ? parts.join(' · ') : null;
+};
+
 const errorText = (e: unknown) => (e as { message?: string })?.message || 'Não foi possível concluir.';
 
 export const HistoryTransferDialog: React.FC<Props> = ({ open, onOpenChange }) => {
@@ -47,7 +69,12 @@ export const HistoryTransferDialog: React.FC<Props> = ({ open, onOpenChange }) =
   const [confirming, setConfirming] = useState(false);
 
   const users = useTransferUsers(open);
-  const preview = useTransferPreview(open ? originId : null, targetId);
+  const [scope, setScope] = useState<TransferScope>(EMPTY_SCOPE);
+  const [periodIdx, setPeriodIdx] = useState(ALL);
+  const resetScope = () => { setScope(EMPTY_SCOPE); setPeriodIdx(ALL); };
+  const preview = useTransferPreview(open ? originId : null, targetId, scope);
+  const rolePeriods = useTransferRolePeriods(open ? originId : null);
+  const periods = rolePeriods.data ?? [];
   const history = useTransferHistory(open);
   const execute = useExecuteTransfer();
 
@@ -68,13 +95,15 @@ export const HistoryTransferDialog: React.FC<Props> = ({ open, onOpenChange }) =
   );
   const origin = (users.data ?? []).find((u) => u.user_id === originId);
   const target = (users.data ?? []).find((u) => u.user_id === targetId);
-  const block = transferBlockReason(preview.data, originId, targetId);
+  const block = transferBlockReason(preview.data, originId, targetId, scope);
+  const scopeFilialNome = originFiliais.find((f) => f.id === scope.filialId)?.nome ?? null;
+  const scopeLabel = scopeText(scope.role, scope.from, scope.to, scopeFilialNome);
   const rows = previewRows(preview.data?.counts);
   const conflicts = preview.data?.schedule_conflicts ?? [];
 
   const run = () =>
     execute.mutate(
-      { originId: originId as string, targetId: targetId as string },
+      { originId: originId as string, targetId: targetId as string, scope },
       {
         onSuccess: () => {
           toast.success('Histórico comercial transferido.');
@@ -83,6 +112,7 @@ export const HistoryTransferDialog: React.FC<Props> = ({ open, onOpenChange }) =
           setTargetId(null);
           setOriginFilial(null);
           setTargetFilial(null);
+          resetScope();
         },
         onError: (e) => {
           setConfirming(false);
@@ -121,7 +151,7 @@ export const HistoryTransferDialog: React.FC<Props> = ({ open, onOpenChange }) =
               <div className="space-y-3">
                 <div className="space-y-1.5">
                   <Label>Filial de origem</Label>
-                  <Select value={originFilial ?? ''} onValueChange={(v) => { setOriginFilial(v); setOriginId(null); }}>
+                  <Select value={originFilial ?? ''} onValueChange={(v) => { setOriginFilial(v); setOriginId(null); resetScope(); }}>
                     <SelectTrigger aria-label="Filial de origem"><SelectValue placeholder={users.isLoading ? 'Carregando…' : 'Selecione a filial'} /></SelectTrigger>
                     <SelectContent className={LIST}>
                       {originFiliais.map((f) => <SelectItem key={f.id} value={f.id}>{f.nome}</SelectItem>)}
@@ -130,7 +160,7 @@ export const HistoryTransferDialog: React.FC<Props> = ({ open, onOpenChange }) =
                 </div>
                 <div className="space-y-1.5">
                   <Label>Vendedor de origem</Label>
-                  <Select value={originId ?? ''} onValueChange={(v) => { setOriginId(v); if (v === targetId) setTargetId(null); }} disabled={!originFilial}>
+                  <Select value={originId ?? ''} onValueChange={(v) => { setOriginId(v); resetScope(); if (v === targetId) setTargetId(null); }} disabled={!originFilial}>
                     <SelectTrigger aria-label="Vendedor de origem"><SelectValue placeholder={originFilial ? 'Selecione' : 'Escolha a filial primeiro'} /></SelectTrigger>
                     <SelectContent className={LIST}>
                       {origins.map((u) => <SelectItem key={u.user_id} value={u.user_id}>{userLabel(u)}</SelectItem>)}
@@ -161,6 +191,70 @@ export const HistoryTransferDialog: React.FC<Props> = ({ open, onOpenChange }) =
               </div>
             </div>
 
+            {originId && (
+              <div className="space-y-2 rounded-md border p-3">
+                <div>
+                  <h4 className="text-sm font-semibold">O que transferir</h4>
+                  <p className="text-xs text-muted-foreground">
+                    Sem filtros, vai todo o histórico. Os filtros podem ser combinados; o que ficar de fora continua com o vendedor de origem.
+                  </p>
+                </div>
+                <div className="grid gap-3 sm:grid-cols-2">
+                  <div className="space-y-1.5">
+                    <Label>Cargo de atuação</Label>
+                    <Select
+                      value={periodIdx}
+                      onValueChange={(v) => { setPeriodIdx(v); setScope((s) => applyRolePeriod(s, v === ALL ? null : periods[Number(v)] ?? null)); }}
+                    >
+                      <SelectTrigger aria-label="Cargo de atuação"><SelectValue /></SelectTrigger>
+                      <SelectContent className={LIST}>
+                        <SelectItem value={ALL}>Todos os cargos</SelectItem>
+                        {periods.map((p, i) => <SelectItem key={`${p.role}-${i}`} value={String(i)}>{rolePeriodLabel(p)}</SelectItem>)}
+                      </SelectContent>
+                    </Select>
+                  </div>
+                  <div className="space-y-1.5">
+                    <Label>Filial das atividades</Label>
+                    <Select value={scope.filialId ?? ALL} onValueChange={(v) => setScope((s) => ({ ...s, filialId: v === ALL ? null : v }))}>
+                      <SelectTrigger aria-label="Filial das atividades"><SelectValue /></SelectTrigger>
+                      <SelectContent className={LIST}>
+                        <SelectItem value={ALL}>Todas as filiais</SelectItem>
+                        {originFiliais.map((f) => <SelectItem key={f.id} value={f.id}>{f.nome}</SelectItem>)}
+                      </SelectContent>
+                    </Select>
+                  </div>
+                  <div className="space-y-1.5">
+                    <Label htmlFor="transfer-scope-from">Atividades de</Label>
+                    <Input
+                      id="transfer-scope-from"
+                      type="date"
+                      value={scope.from ?? ''}
+                      max={scope.to ?? undefined}
+                      onChange={(e) => setScope((s) => ({ ...s, from: e.target.value || null }))}
+                    />
+                  </div>
+                  <div className="space-y-1.5">
+                    <Label htmlFor="transfer-scope-to">até</Label>
+                    <Input
+                      id="transfer-scope-to"
+                      type="date"
+                      value={scope.to ?? ''}
+                      min={scope.from ?? undefined}
+                      onChange={(e) => setScope((s) => ({ ...s, to: e.target.value || null }))}
+                    />
+                  </div>
+                </div>
+                {scope.role && (
+                  <p className="text-xs text-muted-foreground">
+                    Período sugerido pelo registro de trocas de cargo. Confira e ajuste as datas se necessário.
+                  </p>
+                )}
+                {isScoped(scope) && (
+                  <Button size="sm" variant="ghost" className="h-7 px-2" onClick={resetScope}>Limpar filtros</Button>
+                )}
+              </div>
+            )}
+
             {users.isError && <p className="text-sm text-destructive">{errorText(users.error)}</p>}
             {preview.isError && <p className="text-sm text-destructive">{errorText(preview.error)}</p>}
             {originId && preview.isLoading && (
@@ -169,6 +263,9 @@ export const HistoryTransferDialog: React.FC<Props> = ({ open, onOpenChange }) =
 
             {preview.data && (
               <div className="space-y-3 rounded-md border p-3">
+                <p className="text-sm font-medium">
+                  {scopeLabel ? `Resumo somente do escopo: ${scopeLabel}` : 'Resumo de todo o histórico'}
+                </p>
                 {preview.data.period_start && (
                   <p className="text-sm text-muted-foreground">
                     Este vendedor já teve o histórico transferido para {preview.data.last_transfer_to || 'outro vendedor'} em{' '}
@@ -224,8 +321,9 @@ export const HistoryTransferDialog: React.FC<Props> = ({ open, onOpenChange }) =
           <AlertDialogHeader>
             <AlertDialogTitle>Confirmar transferência</AlertDialogTitle>
             <AlertDialogDescription>
-              O histórico de {origin?.name} passa a ser consultado por {target?.name}, que assume as pendências listadas.
-              As atividades continuam em nome de {origin?.name}.
+              O histórico de {origin?.name}{scopeLabel ? ` (${scopeLabel})` : ''} passa a ser consultado por {target?.name}, que
+              assume as pendências listadas. As atividades continuam em nome de {origin?.name}
+              {scopeLabel ? ', e o que está fora do escopo não muda.' : '.'}
             </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>
@@ -244,6 +342,8 @@ const TransferCard: React.FC<{ t: TransferRecord }> = ({ t }) => {
   const resolve = useResolveScheduleConflict();
   const [dates, setDates] = useState<Record<string, string>>({});
   const c = t.counts ?? {};
+  const e = (c as Record<string, unknown>).escopo as { de?: string | null; ate?: string | null; filial?: string | null; cargo?: string | null } | undefined;
+  const scopeLabel = e ? scopeText(e.cargo, e.de, e.ate, e.filial) : null;
   return (
     <div className="space-y-2 rounded-md border p-3 text-sm">
       <div className="flex flex-wrap items-center gap-2">
@@ -257,6 +357,7 @@ const TransferCard: React.FC<{ t: TransferRecord }> = ({ t }) => {
         {formatDateDisplay(t.created_at)} · por {t.transferred_by_name || '—'} · {Number(c.atividades ?? 0)} atividades ·{' '}
         {Number(c.pendencias_transferidas ?? 0)} pendências · {Number(c.programacoes_transferidas ?? 0)} programações
       </p>
+      {scopeLabel && <p className="text-muted-foreground">Escopo: {scopeLabel}</p>}
       {t.open_conflicts > 0 && (t.schedule_conflicts ?? []).map((s) => (
         <div key={s.schedule_id} className="flex flex-col gap-2 rounded bg-muted/50 p-2 sm:flex-row sm:items-center">
           <span className="flex-1">{s.client_name || s.client_code} — {formatDateDisplay(s.planned_date)}</span>

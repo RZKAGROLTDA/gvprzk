@@ -33,3 +33,9 @@
 - [x] Ajustes pedidos na parte 1 (18/12, 10h24; v3 com 51 de 51 no banco de teste): Análise Gerencial com filiais principal e adicionais ativas do supervisor; retorno ao autor sem duplicar pendências (Meu Dia, Funil, equipe); negociação vendida por três vendedores = uma concluída no consolidado; testes com filtros de filial, divisional, vendedor, cliente e período
 - [x] Ajustes pedidos na parte 1 (18/12, 10h39; v4 com 45 de 45 no banco de teste): contabilizar por negociação (opportunity_id), concluída no período em que fechou; Funil sem contar a mesma negociação como pendência original e recebida após retorno ao autor; 5 testes isolados (3 negociações, 3 vendedores em meses diferentes, A → B → A, supervisor, consistência de filtros)
 - [x] Ajustes pedidos na parte 2 (18/12, 11h14; v2 com 35 de 35): Filial de origem/destino na tela de transferência (vínculos principal e adicionais ativos; limpar vendedor ao trocar filial); créditos individuais da consulta do responsável respeitando o scope no servidor; confirmar retorno de parcial ao autor; reapresentar migração
+
+### Escopos da transferência (18/12, 11h44)
+- [x] SQL versão 1 (/mnt/documents/transferencia-historico-escopos-v1.sql, 35 de 35 no banco de teste): cargo (período sugerido pelo registro de trocas), período e filial combináveis; resumo e transferência só do escopo; programações pela data de criação; sem tabelas novas
+- [x] Tela: bloco "O que transferir" na janela de transferência (no preview; funciona como hoje enquanto a migração não for aplicada)
+- [ ] Migração dos escopos: aguardando aprovação do usuário
+- [ ] Habilitar a transferência: só com autorização final

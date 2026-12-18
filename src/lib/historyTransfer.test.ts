@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { eligibleTargets, hasAnythingToTransfer, saleCorrectionCheck, transferBlockReason, type TransferPreview, type TransferSale, type TransferUser } from './historyTransfer';
+import { EMPTY_SCOPE, applyRolePeriod, isScoped, scopeError, scopeParams, eligibleTargets, hasAnythingToTransfer, saleCorrectionCheck, transferBlockReason, type TransferPreview, type TransferSale, type TransferUser } from './historyTransfer';
 
 const u = (id: string, active = true, approved = true): TransferUser => ({
   user_id: id, name: id, filial_id: null, filial_nome: null, is_active: active, is_approved: approved, last_transfer_at: null, atividades: 0,
@@ -83,5 +83,34 @@ describe('filial de origem e de destino', () => {
   it('filiais oferecidas vêm dos vínculos dos vendedores possíveis', async () => {
     const { transferFiliais } = await import('./historyTransfer');
     expect(transferFiliais(users, links).map((f) => f.id)).toEqual(['f1', 'f2', 'f3']);
+  });
+});
+
+describe('escopo da transferência (cargo, período e filial)', () => {
+  it('sem filtros é todo o histórico e nenhum campo extra é enviado', () => {
+    expect(isScoped(EMPTY_SCOPE)).toBe(false);
+    expect(scopeParams(EMPTY_SCOPE)).toEqual({});
+  });
+
+  it('cargo, período e filial combinam; só os preenchidos são enviados', () => {
+    const s = { from: null, to: '2026-12-09', filialId: 'f1', role: 'rac' };
+    expect(isScoped(s)).toBe(true);
+    expect(scopeParams(s)).toEqual({ p_to: '2026-12-09', p_filial_id: 'f1', p_role: 'rac' });
+  });
+
+  it('escolher o cargo sugere o período e mantém a filial; as datas seguem ajustáveis', () => {
+    const s = applyRolePeriod({ ...EMPTY_SCOPE, filialId: 'f1' }, { role: 'rac', from: null, to: '2026-12-09' });
+    expect(s).toEqual({ from: null, to: '2026-12-09', filialId: 'f1', role: 'rac' });
+    expect(applyRolePeriod(s, null)).toEqual({ from: null, to: null, filialId: 'f1', role: null });
+  });
+
+  it('data inicial depois da final bloqueia a confirmação', () => {
+    const s = { ...EMPTY_SCOPE, from: '2026-12-10', to: '2026-12-01' };
+    expect(scopeError(s)).not.toBeNull();
+    expect(transferBlockReason(preview(true, { atividades: 3 }), 'a', 'b', s)).toBe(scopeError(s));
+  });
+
+  it('escopo sem registros bloqueia com mensagem própria', () => {
+    expect(transferBlockReason(preview(true, { atividades: 0 }), 'a', 'b', { ...EMPTY_SCOPE, to: '2020-01-01' })).toMatch(/escopo selecionado/);
   });
 });

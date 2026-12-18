@@ -1,6 +1,9 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { supabase } from '@/integrations/supabase/client';
-import type { TransferPreview, TransferRecord, TransferSale, TransferUser, TransferUserFilial } from '@/lib/historyTransfer';
+import { EMPTY_SCOPE, scopeError, scopeParams } from '@/lib/historyTransfer';
+import type {
+  RolePeriod, TransferPreview, TransferRecord, TransferSale, TransferScope, TransferUser, TransferUserFilial,
+} from '@/lib/historyTransfer';
 
 const STALE = 5 * 60 * 1000;
 
@@ -32,16 +35,32 @@ export const useTransferUserFiliais = (enabled: boolean) =>
     },
   });
 
-export const useTransferPreview = (originId: string | null, targetId: string | null) =>
+/** Períodos por cargo do vendedor de origem; se a consulta falhar, as datas ficam só manuais. */
+export const useTransferRolePeriods = (originId: string | null) =>
   useQuery({
-    queryKey: ['history-transfer', 'preview', originId, targetId],
+    queryKey: ['history-transfer', 'role-periods', originId],
     enabled: !!originId,
+    staleTime: STALE,
+    refetchOnWindowFocus: false,
+    retry: false,
+    queryFn: async () => {
+      const { data, error } = await (supabase.rpc as any)('get_history_transfer_role_periods', { p_origin: originId });
+      if (error) return [] as RolePeriod[];
+      return (data ?? []) as RolePeriod[];
+    },
+  });
+
+export const useTransferPreview = (originId: string | null, targetId: string | null, scope: TransferScope = EMPTY_SCOPE) =>
+  useQuery({
+    queryKey: ['history-transfer', 'preview', originId, targetId, scope.from, scope.to, scope.filialId, scope.role],
+    enabled: !!originId && !scopeError(scope),
     staleTime: 0,
     refetchOnWindowFocus: false,
     queryFn: async () => {
-      const { data, error } = await supabase.rpc('get_history_transfer_preview', {
+      const { data, error } = await (supabase.rpc as any)('get_history_transfer_preview', {
         p_origin: originId as string,
-        p_target: (targetId ?? null) as unknown as string,
+        p_target: targetId ?? null,
+        ...scopeParams(scope),
       });
       if (error) throw error;
       return data as unknown as TransferPreview;
@@ -70,8 +89,12 @@ const useInvalidateAll = () => {
 export const useExecuteTransfer = () => {
   const invalidate = useInvalidateAll();
   return useMutation({
-    mutationFn: async (v: { originId: string; targetId: string }) => {
-      const { data, error } = await supabase.rpc('execute_history_transfer', { p_origin: v.originId, p_target: v.targetId });
+    mutationFn: async (v: { originId: string; targetId: string; scope?: TransferScope }) => {
+      const { data, error } = await (supabase.rpc as any)('execute_history_transfer', {
+        p_origin: v.originId,
+        p_target: v.targetId,
+        ...scopeParams(v.scope ?? EMPTY_SCOPE),
+      });
       if (error) throw error;
       return data as string;
     },

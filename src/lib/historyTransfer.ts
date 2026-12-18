@@ -80,6 +80,42 @@ export const usersOfFilial = (users: TransferUser[], links: TransferUserFilial[]
   return users.filter((u) => u.filial_id === filialId || linked.has(u.user_id));
 };
 
+/** Escopo da transferência: período e filial das atividades; o cargo só rotula o período escolhido. */
+export interface TransferScope {
+  from: string | null;
+  to: string | null;
+  filialId: string | null;
+  role: string | null;
+}
+
+export const EMPTY_SCOPE: TransferScope = { from: null, to: null, filialId: null, role: null };
+
+/** Período em que o vendedor atuou em um cargo, sugerido pelo registro de trocas de cargo. */
+export interface RolePeriod {
+  role: string;
+  from: string | null;
+  to: string | null;
+}
+
+export const isScoped = (s: TransferScope): boolean => !!(s.from || s.to || s.filialId);
+
+export const scopeError = (s: TransferScope): string | null =>
+  s.from && s.to && s.from > s.to ? 'A data inicial do período não pode ser posterior à final.' : null;
+
+/** Só os campos preenchidos são enviados; sem escopo a chamada é a mesma de sempre. */
+export const scopeParams = (s: TransferScope): Record<string, string> => {
+  const out: Record<string, string> = {};
+  if (s.from) out.p_from = s.from;
+  if (s.to) out.p_to = s.to;
+  if (s.filialId) out.p_filial_id = s.filialId;
+  if (s.role) out.p_role = s.role;
+  return out;
+};
+
+/** Escolher um cargo preenche o período sugerido; as datas continuam ajustáveis. */
+export const applyRolePeriod = (s: TransferScope, period: RolePeriod | null): TransferScope =>
+  period ? { ...s, role: period.role, from: period.from, to: period.to } : { ...s, role: null, from: null, to: null };
+
 const n = (c: TransferCounts | undefined, k: string) => Number(c?.[k] ?? 0);
 
 /** Há algo novo deste vendedor para transferir? (mesma regra do servidor) */
@@ -91,13 +127,20 @@ export const transferBlockReason = (
   preview: TransferPreview | undefined,
   originId: string | null,
   targetId: string | null,
+  scope: TransferScope = EMPTY_SCOPE,
 ): string | null => {
   if (!originId) return 'Escolha o vendedor de origem.';
   if (!targetId) return 'Escolha o vendedor que vai receber.';
   if (originId === targetId) return 'Origem e destino não podem ser o mesmo vendedor.';
+  const invalid = scopeError(scope);
+  if (invalid) return invalid;
   if (!preview) return 'Aguarde o resumo da transferência.';
   if (!preview.enabled) return 'A transferência ainda não está habilitada.';
-  if (!hasAnythingToTransfer(preview.counts)) return 'Não há histórico nem pendências novas deste vendedor.';
+  if (!hasAnythingToTransfer(preview.counts)) {
+    return isScoped(scope)
+      ? 'Não há histórico nem pendências deste vendedor no escopo selecionado.'
+      : 'Não há histórico nem pendências novas deste vendedor.';
+  }
   return null;
 };
 
