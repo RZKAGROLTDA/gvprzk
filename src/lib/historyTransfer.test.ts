@@ -128,3 +128,28 @@ describe('escopo da transferência (cargo, período e filial)', () => {
     expect(transferBlockReason(preview(true, { atividades: 0 }), 'a', 'b', { ...EMPTY_SCOPE, to: '2020-01-01' })).toMatch(/escopo selecionado/);
   });
 });
+
+import { racIncludedByDefault, racSummary } from './historyTransfer';
+
+describe('carteira RAC na transferência', () => {
+  const rac = { total: 5, pops: 3, checklists: 2, bloqueadas: 0 };
+  it('vem marcada quando o escopo envolve a atuação como RAC', () => {
+    expect(racIncludedByDefault({ ...EMPTY_SCOPE, role: 'rac', from: '2026-01-01' }, rac)).toBe(true);
+    expect(racIncludedByDefault({ ...EMPTY_SCOPE, role: 'cpa', from: '2026-01-01' }, rac)).toBe(true);
+    expect(racIncludedByDefault(EMPTY_SCOPE, rac)).toBe(true);
+  });
+  it('não vem marcada para outro cargo nem quando não há oportunidades pendentes', () => {
+    expect(racIncludedByDefault({ ...EMPTY_SCOPE, role: 'sales_consultant', from: '2026-01-01' }, rac)).toBe(false);
+    expect(racIncludedByDefault({ ...EMPTY_SCOPE, role: 'rac', from: '2026-01-01' }, { ...rac, total: 0 })).toBe(false);
+    expect(racIncludedByDefault(EMPTY_SCOPE, null)).toBe(false);
+  });
+  it('o resumo separa POPs e checklists', () => {
+    expect(racSummary(rac)).toBe('5 oportunidades pendentes: 3 de POPs e 2 de checklists');
+  });
+  it('bloqueia quando o destino não pode assumir a carteira RAC, e libera ao desmarcar', () => {
+    const p = { ...preview(true, { atividades: 3 }), rac: { ...rac, bloqueadas: 2 } };
+    expect(transferBlockReason(p, 'a', 'b', EMPTY_SCOPE, false, true)).toMatch(/não é RAC ativo da filial de 2/);
+    expect(transferBlockReason(p, 'a', 'b', EMPTY_SCOPE, false, false)).toBeNull();
+    expect(transferBlockReason({ ...p, rac }, 'a', 'b', EMPTY_SCOPE, false, true)).toBeNull();
+  });
+});

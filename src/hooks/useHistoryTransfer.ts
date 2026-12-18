@@ -89,11 +89,13 @@ const useInvalidateAll = () => {
 export const useExecuteTransfer = () => {
   const invalidate = useInvalidateAll();
   return useMutation({
-    mutationFn: async (v: { originId: string; targetId: string; scope?: TransferScope }) => {
+    mutationFn: async (v: { originId: string; targetId: string; scope?: TransferScope; includeRac?: boolean }) => {
       const { data, error } = await (supabase.rpc as any)('execute_history_transfer', {
         p_origin: v.originId,
         p_target: v.targetId,
         ...scopeParams(v.scope ?? EMPTY_SCOPE),
+        // Só é enviado quando marcado: sem a opção, a chamada é a mesma de sempre.
+        ...(v.includeRac ? { p_include_rac: true } : {}),
       });
       if (error) throw error;
       return data as string;
@@ -176,13 +178,36 @@ export interface ReceivedItem {
   is_my_responsibility: boolean;
 }
 
-export const useReceivedSources = () =>
+export interface ReceivedHolder {
+  holder_id: string;
+  holder_name: string;
+  filial_nome: string | null;
+  origens: number;
+}
+
+/** Vendedores com histórico recebido que o gestor pode consultar; se a consulta falhar, a lista fica vazia. */
+export const useReceivedHolders = (enabled: boolean) =>
   useQuery({
-    queryKey: ['history-received', 'sources'],
+    queryKey: ['history-received', 'holders'],
+    enabled,
+    staleTime: STALE,
+    refetchOnWindowFocus: false,
+    retry: false,
+    queryFn: async () => {
+      const { data, error } = await (supabase.rpc as any)('get_received_history_holders');
+      if (error) return [] as ReceivedHolder[];
+      return (data ?? []) as ReceivedHolder[];
+    },
+  });
+
+/** Sem vendedor informado, é o histórico recebido pelo próprio usuário (chamada de sempre). */
+export const useReceivedSources = (holder: string | null = null) =>
+  useQuery({
+    queryKey: ['history-received', 'sources', holder],
     staleTime: STALE,
     refetchOnWindowFocus: false,
     queryFn: async () => {
-      const { data, error } = await supabase.rpc('get_received_history_sources');
+      const { data, error } = await (supabase.rpc as any)('get_received_history_sources', holder ? { p_holder: holder } : {});
       if (error) throw error;
       return (data ?? []) as unknown as ReceivedSource[];
     },
@@ -190,18 +215,19 @@ export const useReceivedSources = () =>
 
 export const RECEIVED_PAGE = 50;
 
-export const useReceivedHistory = (origin: string | null, search: string, page: number, enabled: boolean) =>
+export const useReceivedHistory = (origin: string | null, search: string, page: number, enabled: boolean, holder: string | null = null) =>
   useQuery({
-    queryKey: ['history-received', 'list', origin, search, page],
+    queryKey: ['history-received', 'list', origin, search, page, holder],
     enabled,
     staleTime: STALE,
     refetchOnWindowFocus: false,
     queryFn: async () => {
-      const { data, error } = await supabase.rpc('get_received_history', {
-        p_origin: (origin ?? null) as unknown as string,
-        p_search: (search || null) as unknown as string,
+      const { data, error } = await (supabase.rpc as any)('get_received_history', {
+        p_origin: origin ?? null,
+        p_search: search || null,
         p_limit: RECEIVED_PAGE,
         p_offset: page * RECEIVED_PAGE,
+        ...(holder ? { p_holder: holder } : {}),
       });
       if (error) throw error;
       return data as unknown as { total: number; items: ReceivedItem[] };

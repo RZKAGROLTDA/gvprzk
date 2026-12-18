@@ -22,8 +22,12 @@ export interface ScheduleConflict {
   planned_date: string;
 }
 
+/** Oportunidades RAC pendentes da origem no escopo (bloqueadas = o destino não é RAC ativo da filial). */
+export interface TransferRacCounts { total: number; pops: number; checklists: number; bloqueadas: number }
+
 export interface TransferPreview {
   enabled: boolean;
+  rac?: TransferRacCounts | null;
   origin: { user_id: string; name: string | null; filial_nome: string | null; is_active: boolean };
   period_start: string | null;
   last_transfer_to: string | null;
@@ -122,6 +126,16 @@ export const applyRolePeriod = (s: TransferScope, period: RolePeriod | null): Tr
 
 const n = (c: TransferCounts | undefined, k: string) => Number(c?.[k] ?? 0);
 
+const RAC_ROLES = ['rac', 'cpa', 'csa'];
+/** A carteira RAC vem marcada quando há oportunidades pendentes e o escopo envolve a atuação como RAC. */
+export const racIncludedByDefault = (scope: TransferScope, rac: TransferRacCounts | null | undefined): boolean =>
+  Number(rac?.total ?? 0) > 0 && (!scope.role || RAC_ROLES.includes(scope.role.toLowerCase()));
+
+export const racSummary = (rac: TransferRacCounts | null | undefined): string => {
+  const total = Number(rac?.total ?? 0);
+  return `${total} ${total === 1 ? 'oportunidade pendente' : 'oportunidades pendentes'}: ${Number(rac?.pops ?? 0)} de POPs e ${Number(rac?.checklists ?? 0)} de checklists`;
+};
+
 /** Há algo novo deste vendedor para transferir? (mesma regra do servidor) */
 export const hasAnythingToTransfer = (c: TransferCounts | undefined): boolean =>
   n(c, 'atividades') > 0 || n(c, 'pendencias_total') > 0 || n(c, 'programacoes') > 0 || n(c, 'historicos_em_posse') > 0;
@@ -133,6 +147,7 @@ export const transferBlockReason = (
   targetId: string | null,
   scope: TransferScope = EMPTY_SCOPE,
   periodConfirmed = false,
+  includeRac = false,
 ): string | null => {
   if (!originId) return 'Escolha o vendedor de origem.';
   if (!targetId) return 'Escolha o vendedor que vai receber.';
@@ -146,6 +161,11 @@ export const transferBlockReason = (
     return isScoped(scope)
       ? 'Não há histórico nem pendências deste vendedor no escopo selecionado.'
       : 'Não há histórico nem pendências novas deste vendedor.';
+  }
+  // A carteira RAC segue a regra de Oportunidades RAC: o destino precisa ser RAC ativo da filial.
+  const blocked = Number(preview.rac?.bloqueadas ?? 0);
+  if (includeRac && blocked > 0) {
+    return `Quem vai receber não é RAC ativo da filial de ${blocked} oportunidade(s) RAC. Desmarque a carteira RAC ou ajuste o cadastro.`;
   }
   return null;
 };

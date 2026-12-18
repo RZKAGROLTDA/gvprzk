@@ -44,3 +44,8 @@
 ## Meus Clientes e One Page do Cliente com IA (18/12, 13h18)
 - [x] Proposta objetiva apresentada (reaproveitamento, banco, custo da IA)
 - [ ] Aguardando aprovação do usuário para implementar; migração apresentada antes de aplicar; não publicar
+
+### Carteira RAC na transferência e Histórico Recebido para o gestor (18/12, 13h34)
+- [x] SQL versão 1 (/mnt/documents/transferencia-historico-rac-recebido-v1.sql, 47 de 47 no banco de teste isolado)
+- [x] Telas no preview: opção "Incluir carteira de oportunidades RAC" e seleção de vendedor em Histórico recebido (só aparecem após a migração)
+- [ ] Migração aguardando aprovação do usuário; depois conferir no banco real sem repetir a transferência; não publicar sem autorização

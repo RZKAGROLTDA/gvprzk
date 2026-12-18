@@ -11,7 +11,7 @@ import { VisitSchedulePanel } from '@/components/crm/VisitSchedulePanel';
 import { TrainingsPanel } from '@/components/crm/TrainingsPanel';
 import { useUserRole } from '@/hooks/useUserRole';
 import { ReceivedHistory } from '@/components/crm/ReceivedHistory';
-import { useReceivedSources } from '@/hooks/useHistoryTransfer';
+import { useReceivedHolders, useReceivedSources } from '@/hooks/useHistoryTransfer';
 import { History } from 'lucide-react';
 
 const CRM: React.FC = () => {
@@ -20,8 +20,9 @@ const CRM: React.FC = () => {
   const [searchParams, setSearchParams] = useSearchParams();
 
   // Deep-link de abas: /crm?tab=programacao | retornos | treinamentos | ...
-  // A aba só existe para quem recebeu histórico de outro vendedor.
-  const hasReceived = (useReceivedSources().data?.length ?? 0) > 0;
+  // A aba existe para quem recebeu histórico de outro vendedor e para o gestor que pode consultar esses vendedores.
+  const ownReceived = (useReceivedSources().data?.length ?? 0) > 0;
+  const hasReceived = ownReceived || (useReceivedHolders(canManage).data?.length ?? 0) > 0;
   const VALID_TABS = React.useMemo(
     () => ['agenda', 'programacao', 'carteira', 'retornos', 'treinamentos', ...(hasReceived ? ['historico'] : []), ...(canManage ? ['gerencial'] : [])],
     [canManage, hasReceived],

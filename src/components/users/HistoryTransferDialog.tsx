@@ -18,7 +18,7 @@ import { formatDateDisplay } from '@/lib/utils';
 import { getRoleLabel } from '@/lib/roles';
 import {
   EMPTY_SCOPE, applyRolePeriod, eligibleTargets, formatBRL, isScoped, originCandidates, previewRows, saleCorrectionCheck,
-  transferBlockReason, transferFiliais, usersOfFilial,
+  racIncludedByDefault, racSummary, transferBlockReason, transferFiliais, usersOfFilial,
   type RolePeriod, type TransferRecord, type TransferSale, type TransferScope, type TransferUser,
 } from '@/lib/historyTransfer';
 import {
@@ -74,7 +74,9 @@ export const HistoryTransferDialog: React.FC<Props> = ({ open, onOpenChange }) =
   const [periodIdx, setPeriodIdx] = useState(ALL);
   // Escopo por cargo: o gestor confirma o período; qualquer mudança de cargo ou data pede nova confirmação.
   const [periodConfirmed, setPeriodConfirmed] = useState(false);
-  const resetScope = () => { setScope(EMPTY_SCOPE); setPeriodIdx(ALL); setPeriodConfirmed(false); };
+  // Carteira RAC: null = segue o padrão (marcada quando o escopo envolve a atuação como RAC).
+  const [racChoice, setRacChoice] = useState<boolean | null>(null);
+  const resetScope = () => { setScope(EMPTY_SCOPE); setPeriodIdx(ALL); setPeriodConfirmed(false); setRacChoice(null); };
   const preview = useTransferPreview(open ? originId : null, targetId, scope);
   const rolePeriods = useTransferRolePeriods(open ? originId : null);
   const periods = rolePeriods.data ?? [];
@@ -98,7 +100,10 @@ export const HistoryTransferDialog: React.FC<Props> = ({ open, onOpenChange }) =
   );
   const origin = (users.data ?? []).find((u) => u.user_id === originId);
   const target = (users.data ?? []).find((u) => u.user_id === targetId);
-  const block = transferBlockReason(preview.data, originId, targetId, scope, periodConfirmed);
+  const rac = preview.data?.rac ?? null;
+  const racTotal = Number(rac?.total ?? 0);
+  const includeRac = racTotal > 0 && (racChoice ?? racIncludedByDefault(scope, rac));
+  const block = transferBlockReason(preview.data, originId, targetId, scope, periodConfirmed, includeRac);
   const scopeFilialNome = originFiliais.find((f) => f.id === scope.filialId)?.nome ?? null;
   const scopeLabel = scopeText(scope.role, scope.from, scope.to, scopeFilialNome);
   const rows = previewRows(preview.data?.counts);
@@ -106,7 +111,7 @@ export const HistoryTransferDialog: React.FC<Props> = ({ open, onOpenChange }) =
 
   const run = () =>
     execute.mutate(
-      { originId: originId as string, targetId: targetId as string, scope },
+      { originId: originId as string, targetId: targetId as string, scope, includeRac },
       {
         onSuccess: () => {
           toast.success('Histórico comercial transferido.');
@@ -308,6 +313,30 @@ export const HistoryTransferDialog: React.FC<Props> = ({ open, onOpenChange }) =
                     </div>
                   ))}
                 </div>
+                {racTotal > 0 && (
+                  <div className="space-y-1 rounded-md border p-3">
+                    <div className="flex items-start gap-2">
+                      <Checkbox
+                        id="transfer-include-rac"
+                        className="mt-0.5"
+                        checked={includeRac}
+                        onCheckedChange={(v) => setRacChoice(v === true)}
+                      />
+                      <Label htmlFor="transfer-include-rac" className="text-sm font-medium leading-5">
+                        Incluir carteira de oportunidades RAC
+                      </Label>
+                    </div>
+                    <p className="pl-6 text-sm text-muted-foreground">
+                      {racSummary(rac)}. Passam para quem vai receber na mesma operação; máquinas, tratativas e resultados
+                      anteriores não mudam.
+                    </p>
+                    {includeRac && Number(rac?.bloqueadas ?? 0) > 0 && (
+                      <p className="pl-6 text-sm text-destructive">
+                        Quem vai receber não é RAC ativo da filial de {Number(rac?.bloqueadas)} dessas oportunidades.
+                      </p>
+                    )}
+                  </div>
+                )}
                 {conflicts.length > 0 && (
                   <Alert>
                     <Info className="h-4 w-4" />
@@ -343,6 +372,7 @@ export const HistoryTransferDialog: React.FC<Props> = ({ open, onOpenChange }) =
               O histórico de {origin?.name}{scopeLabel ? ` (${scopeLabel})` : ''} passa a ser consultado por {target?.name}, que
               assume as pendências listadas. As atividades continuam em nome de {origin?.name}
               {scopeLabel ? ', e o que está fora do escopo não muda.' : '.'}
+              {includeRac ? ` Também passa a carteira RAC: ${racSummary(rac)}.` : ''}
             </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>
@@ -375,6 +405,8 @@ const TransferCard: React.FC<{ t: TransferRecord }> = ({ t }) => {
       <p className="text-muted-foreground">
         {formatDateDisplay(t.created_at)} · por {t.transferred_by_name || '—'} · {Number(c.atividades ?? 0)} atividades ·{' '}
         {Number(c.pendencias_transferidas ?? 0)} pendências · {Number(c.programacoes_transferidas ?? 0)} programações
+        {Number(c.rac_transferidas ?? 0) > 0 &&
+          ` · ${Number(c.rac_transferidas)} oportunidades RAC (${Number(c.rac_pops ?? 0)} de POPs, ${Number(c.rac_checklists ?? 0)} de checklists)`}
       </p>
       {scopeLabel && <p className="text-muted-foreground">Escopo: {scopeLabel}</p>}
       {t.open_conflicts > 0 && (t.schedule_conflicts ?? []).map((s) => (
