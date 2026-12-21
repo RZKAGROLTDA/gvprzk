@@ -348,6 +348,61 @@ export type Database = {
         }
         Relationships: []
       }
+      client_ai_summaries: {
+        Row: {
+          attempt: number
+          client_key: string
+          created_at: string
+          error_message: string | null
+          fingerprint: string
+          gateway_ids: Json | null
+          id: string
+          model: string
+          result: Json | null
+          safe_to_retry: boolean
+          scope: NonNullable<Json>
+          started_at: string
+          state: string
+          updated_at: string
+          user_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          attempt?: number
+          client_key: string
+          created_at?: string
+          error_message?: string | null
+          fingerprint: string
+          gateway_ids?: Json | null
+          id?: string
+          model?: string
+          result?: Json | null
+          safe_to_retry?: boolean
+          scope: NonNullable<Json>
+          started_at?: string
+          state?: string
+          updated_at?: string
+          user_id: string
+        }
+        Update: {
+          attempt?: number
+          client_key?: string
+          created_at?: string
+          error_message?: string | null
+          fingerprint?: string
+          gateway_ids?: Json | null
+          id?: string
+          model?: string
+          result?: Json | null
+          safe_to_retry?: boolean
+          scope?: NonNullable<Json>
+          started_at?: string
+          state?: string
+          updated_at?: string
+          user_id?: string
+        }
+        Relationships: []
+      }
       client_equipment: {
         Row: {
           client_code: string | null
@@ -4597,6 +4652,18 @@ export type Database = {
       }
     }
     Functions: {
+      begin_my_client_summary: {
+        Args: {
+          p_end: string
+          p_filial_ids: string[]
+          p_key: string
+          p_retry: boolean
+          p_seller: string
+          p_start: string
+          p_user: string
+        }
+        Returns: Json
+      }
       calculate_task_partial_sales_value: {
         Args: { task_id: string }
         Returns: number
@@ -5197,6 +5264,18 @@ export type Database = {
         }
         Returns: string
       }
+      finish_my_client_summary: {
+        Args: {
+          p_attempt: number
+          p_error: string
+          p_gateway_ids: Json
+          p_id: string
+          p_outcome: string
+          p_result: Json
+          p_user: string
+        }
+        Returns: undefined
+      }
       get_activity_metrics_v2: {
         Args: {
           p_client_code?: string
@@ -5695,6 +5774,16 @@ export type Database = {
         Returns: Json
       }
       get_my_client_detail: {
+        Args: {
+          p_end?: string
+          p_filial_ids?: string[]
+          p_key: string
+          p_seller?: string
+          p_start?: string
+        }
+        Returns: Json
+      }
+      get_my_client_summary: {
         Args: {
           p_end?: string
           p_filial_ids?: string[]
