@@ -50,10 +50,12 @@
 - [x] SQL versão 2 (/mnt/documents/meus-clientes-etapa1-v2.sql; 56 anteriores + 53 dos ajustes no banco de teste) aprovado conceitualmente, não aplicado
 - [ ] Três pontos pedidos (21/12, 16h22) para o SQL final: todas as execuções de POP (sem limitar à última por máquina); supervisor sempre restrito às filiais autorizadas, inclusive em atividades próprias e recebidas; vendido no período pelas datas comerciais (regras existentes de vendas e créditos), separado do acumulado das negociações originadas no período — testar só esses pontos
 - [x] SQL versão 3 (/mnt/documents/meus-clientes-etapa1-v3.sql; 25 de 25 nos três pontos) aprovado em 21/12, 16h56
-- [ ] Aplicar o SQL versão 3 e conferir no banco real
-- [ ] Etapa 1: aba Meus Clientes no Meu Dia + detalhe em três abas, sem IA
-- [ ] Etapa 2: botão "Gerar Resumo com IA" (uma geração, resultado guardado) — 1 tabela nova
-- [ ] Etapa 3: três PDFs (One Page, Histórico, Relatório completo)
+- [x] SQL versão 3 aplicado em 21/12 sem erros; funções públicas confirmadas no banco real (somente leitura)
+- [x] Etapa 1 no preview: aba Meus Clientes, filtros, detalhe em três abas, cálculos compartilhados; 4 testes do código e tela com dados fictícios (943 e 390 px)
+- [ ] Conferência com login real e abertura da atividade original, fotos e documentos — depende da validação do usuário (sessão de teste não disponível neste Supabase externo)
+- [ ] Etapa 2: código da IA preparado, botão desativado até aprovação do SQL novo (/mnt/documents/meus-clientes-ia-v1.sql); cache por usuário e conteúdo autorizado, 7 testes isolados; modelo disponível confirmado, sem geração real
+- [x] Etapa 3 no preview: três PDFs (One Page, Histórico, Relatório completo), identidade GVPS/RZK; downloads e conteúdo conferidos com dados fictícios
+- [ ] Incluir e conferir resultado real da IA nos PDFs após aprovação do SQL da etapa 2; nada publicado
 
 ### Carteira RAC na transferência e Histórico Recebido para o gestor (18/12, 13h34)
 - [x] SQL versão 1 (/mnt/documents/transferencia-historico-rac-recebido-v1.sql, 47 de 47 no banco de teste isolado)

@@ -5694,6 +5694,32 @@ export type Database = {
         Args: Record<PropertyKey, never>
         Returns: Json
       }
+      get_my_client_detail: {
+        Args: {
+          p_end?: string
+          p_filial_ids?: string[]
+          p_key: string
+          p_seller?: string
+          p_start?: string
+        }
+        Returns: Json
+      }
+      get_my_clients: {
+        Args: {
+          p_end?: string
+          p_filial_ids?: string[]
+          p_limit?: number
+          p_offset?: number
+          p_search?: string
+          p_seller?: string
+          p_start?: string
+        }
+        Returns: Json
+      }
+      get_my_clients_sellers: {
+        Args: { p_filial_ids?: string[] }
+        Returns: Json
+      }
       get_my_day_activity_detail: {
         Args: {
           p_block: string

@@ -1,5 +1,6 @@
 import React from 'react';
-import { useNavigate } from 'react-router-dom';
+import { useNavigate, useSearchParams } from 'react-router-dom';
+import { MyClients } from '@/components/myclients/MyClients';
 import { Card, CardHeader } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Skeleton } from '@/components/ui/skeleton';
@@ -46,7 +47,9 @@ const MyDay: React.FC = () => {
 
   const roles = (rawRoles ?? []) as string[];
   const showTeam = canSeeTeam(roles);
-  const [tab, setTab] = React.useState<'me' | 'team'>('me');
+  const [params, setParams] = useSearchParams();
+  const tab = params.get('dia_aba') || 'me';
+  const setTab = (value: string) => setParams(prev => { const next = new URLSearchParams(prev); next.set('dia_aba', value); return next; }, {replace:true});
   const [member, setMember] = React.useState<MyDayTeamRow | null>(null);
   const [trainingOpen, setTrainingOpen] = React.useState(false);
   const [sort, setSort] = React.useState<MyDayTeamSort>('pendencias');
@@ -236,27 +239,29 @@ const MyDay: React.FC = () => {
         </Button>
       </div>
 
-      <CommercialPeriodFilter period={period} onChange={setPeriod} range={range} onRangeChange={setRange} today={data?.user?.today} window={tab === 'team' ? team.data?.commercial_window : data?.commercial_window} />
-      {showTeam && !rolesLoading && filialOptions.length > 0 && (
+      {tab !== 'clients' && <CommercialPeriodFilter period={period} onChange={setPeriod} range={range} onRangeChange={setRange} today={data?.user?.today} window={tab === 'team' ? team.data?.commercial_window : data?.commercial_window} />}
+      {tab !== 'clients' && showTeam && !rolesLoading && filialOptions.length > 0 && (
         <TeamFilters filiais={filialOptions} filters={viewFilters} onChange={setViewFilters} rows={team.data?.rows ?? []} />
       )}
 
-      {showTeam && !rolesLoading ? (
-        <Tabs value={tab} onValueChange={(v) => setTab(v as 'me' | 'team')} className="space-y-4">
+      {!rolesLoading ? (
+        <Tabs value={tab} onValueChange={setTab} className="space-y-4">
           <TabsList className="w-full sm:w-auto">
             <TabsTrigger value="me" className="flex-1 sm:flex-none">
               Minha visão
             </TabsTrigger>
-            <TabsTrigger value="team" className="flex-1 sm:flex-none">
+            {showTeam && <TabsTrigger value="team" className="flex-1 sm:flex-none">
               Minha equipe
-            </TabsTrigger>
+            </TabsTrigger>}
+            <TabsTrigger value="clients" className="flex-1 sm:flex-none">Meus Clientes</TabsTrigger>
           </TabsList>
 
           <TabsContent value="me" className="space-y-4">
             {personalView}
           </TabsContent>
 
-          <TabsContent value="team" className="space-y-4">
+          <TabsContent value="clients"><MyClients filiais={filialOptions} enabled={tab === 'clients' && isScopeReady}/></TabsContent>
+          {showTeam && <TabsContent value="team" className="space-y-4">
             {team.data && <div className="flex justify-end"><MyDayShareTeam rows={filteredTeamRows} allRows={team.data.rows ?? []} commercialRows={team.data.commercial_rows} window={team.data.commercial_window} period={period} filters={viewFilters} filiais={filialOptions} selectedFilialIds={selectedFilialIds} /></div>}
             <TeamOverview
               data={team.data}
@@ -269,7 +274,7 @@ const MyDay: React.FC = () => {
               onSortChange={setSort}
               commercialRows={team.data?.commercial_rows}
             />
-          </TabsContent>
+          </TabsContent>}
         </Tabs>
       ) : (
         personalView
