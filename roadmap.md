@@ -49,7 +49,9 @@
 - [ ] Ajustes pedidos antes de aplicar (21/12, 16h03): filtros de período, divisional, filial e vendedor em lista, detalhe, indicadores e negociações; filiais adicionais; todo POP executado, mesmo sem oportunidade RAC e para cliente só com POP; identificação oficial do cliente; histórico recebido conforme o vendedor escolhido pelo gestor; abrir atividade original com checklist, fotos e documentos; pendências atuais separadas dos resultados do período — reapresentar SQL (versão 2), testar só os ajustes
 - [x] SQL versão 2 (/mnt/documents/meus-clientes-etapa1-v2.sql; 56 anteriores + 53 dos ajustes no banco de teste) aprovado conceitualmente, não aplicado
 - [ ] Três pontos pedidos (21/12, 16h22) para o SQL final: todas as execuções de POP (sem limitar à última por máquina); supervisor sempre restrito às filiais autorizadas, inclusive em atividades próprias e recebidas; vendido no período pelas datas comerciais (regras existentes de vendas e créditos), separado do acumulado das negociações originadas no período — testar só esses pontos
-- [ ] Etapa 1 (após aprovação): aba Meus Clientes no Meu Dia + detalhe em três abas, sem IA — 2 consultas somente leitura
+- [x] SQL versão 3 (/mnt/documents/meus-clientes-etapa1-v3.sql; 25 de 25 nos três pontos) aprovado em 21/12, 16h56
+- [ ] Aplicar o SQL versão 3 e conferir no banco real
+- [ ] Etapa 1: aba Meus Clientes no Meu Dia + detalhe em três abas, sem IA
 - [ ] Etapa 2: botão "Gerar Resumo com IA" (uma geração, resultado guardado) — 1 tabela nova
 - [ ] Etapa 3: três PDFs (One Page, Histórico, Relatório completo)
 
