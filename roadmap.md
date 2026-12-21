@@ -70,3 +70,5 @@
 - [x] Modelo econômico proposto: openai/gpt-5.4-mini disponível no workspace (conferido pelo servidor), 0,003 crédito/1k entrada e 0,018/1k saída; histórico completo sem corte silencioso
 - [ ] Aprovação do SQL versão 2 e da configuração da credencial privada do Supabase externo (service role não configurada); só depois atualizar processamento e ativar IA
 - [ ] Escolha do usuário para resultado desconhecido após 15 minutos: aguardar confirmação (em uso) ou nova chamada com aviso de possível cobrança; não abortar nem repetir automaticamente
+
+- Meus Clientes IA: credencial privada já disponível no servidor (sem formulário); processamento e painel alinhados ao SQL v2 (modelo gpt-5.4-mini, gravação só pelo servidor, nova tentativa manual). Aguarda aprovação do SQL v2 para aplicar, ativar o botão e testar; sem publicar.
