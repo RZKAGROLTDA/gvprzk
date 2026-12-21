@@ -73,3 +73,4 @@
 
 - Meus Clientes IA: credencial privada já disponível no servidor (sem formulário); processamento e painel alinhados ao SQL v2 (modelo gpt-5.4-mini, gravação só pelo servidor, nova tentativa manual). Aguarda aprovação do SQL v2 para aplicar, ativar o botão e testar; sem publicar.
 - Meus Clientes IA: geração em segundo plano com status na tela (leitura do estado guardado a cada 8 s enquanto aberta, sem nova chamada à IA).
+- Meus Clientes IA: corrigir em mc_ai_finish a reconstrução das filiais (NULL x lista vazia) — feito no arquivo SQL v2, aguarda aprovação.
