@@ -45,6 +45,8 @@
 - [x] Proposta objetiva apresentada (reaproveitamento, banco, custo da IA)
 - [x] Proposta atualizada em 21/12 com o pedido completo (RAC e POPs do cliente no resumo e na linha do tempo; filtros por assunto, tipo e período no histórico); nenhum arquivo ou banco alterado
 - [ ] Aguardando aprovação do usuário para implementar; migração apresentada antes de aplicar; não publicar
+- [x] Três etapas aprovadas em 21/12; SQL da etapa 1 versão 1 (56 de 56 no banco de teste) não aplicado
+- [ ] Ajustes pedidos antes de aplicar (21/12, 16h03): filtros de período, divisional, filial e vendedor em lista, detalhe, indicadores e negociações; filiais adicionais; todo POP executado, mesmo sem oportunidade RAC e para cliente só com POP; identificação oficial do cliente; histórico recebido conforme o vendedor escolhido pelo gestor; abrir atividade original com checklist, fotos e documentos; pendências atuais separadas dos resultados do período — reapresentar SQL (versão 2), testar só os ajustes
 - [ ] Etapa 1 (após aprovação): aba Meus Clientes no Meu Dia + detalhe em três abas, sem IA — 2 consultas somente leitura
 - [ ] Etapa 2: botão "Gerar Resumo com IA" (uma geração, resultado guardado) — 1 tabela nova
 - [ ] Etapa 3: três PDFs (One Page, Histórico, Relatório completo)
