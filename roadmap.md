@@ -75,3 +75,8 @@
 - Meus Clientes IA: geração em segundo plano com status na tela (leitura do estado guardado a cada 8 s enquanto aberta, sem nova chamada à IA).
 - Meus Clientes IA: corrigir em mc_ai_finish a reconstrução das filiais (NULL x lista vazia) — feito no arquivo SQL v2, aguarda aprovação.
 - Meus Clientes IA: SQL v2 com correção de filiais APLICADO; botão ativado no preview; falta conferir no ar e aprovação final para publicar.
+
+### Meus Clientes sem IA e novo layout (21/12, 18h33)
+- [x] IA desligada: painel e botão removidos; processamento no servidor responde "desativado" sem chamar IA (conferido, 410); tabela e funções de resumo preservadas, sem SQL
+- [x] Novo Resumo Executivo (cabeçalho compacto, 4 cards, 4 financeiros, barra de distribuição, assuntos em barras clicáveis, pontos de atenção, linha do tempo), Histórico com filtro por assunto, Produtos e Negociações em tabela; 7 testes das regras novas; tela e 3 PDFs conferidos com dados fictícios (1280 e 390 px)
+- [ ] Validação do usuário no preview com clientes reais e ajuste da lista de palavras-chave; publicação só com aprovação final

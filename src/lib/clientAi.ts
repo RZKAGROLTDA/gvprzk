@@ -1,1 +1,0 @@
-export interface ClientAiResult {executive:string;facts:{text:string;source_ids:string[]}[];themes:string[];interpretations:string[];needs:{text:string;source_ids:string[]}[];objections:{text:string;source_ids:string[]}[];recommendations:string[];interactions:{id:string;summary:string;themes:string[]}[]}
