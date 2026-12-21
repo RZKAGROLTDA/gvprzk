@@ -72,3 +72,4 @@
 - [ ] Escolha do usuário para resultado desconhecido após 15 minutos: aguardar confirmação (em uso) ou nova chamada com aviso de possível cobrança; não abortar nem repetir automaticamente
 
 - Meus Clientes IA: credencial privada já disponível no servidor (sem formulário); processamento e painel alinhados ao SQL v2 (modelo gpt-5.4-mini, gravação só pelo servidor, nova tentativa manual). Aguarda aprovação do SQL v2 para aplicar, ativar o botão e testar; sem publicar.
+- Meus Clientes IA: geração em segundo plano com status na tela (leitura do estado guardado a cada 8 s enquanto aberta, sem nova chamada à IA).

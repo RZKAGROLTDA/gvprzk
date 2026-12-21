@@ -23,10 +23,8 @@ Deno.serve(async req=>{
   if(error||!cache)return json({error:'Não foi possível consultar o resumo neste escopo.'},400);
   if(!cache.new)return json({state:cache.state,result:cache.result,error:cache.error,retry_allowed:cache.retry_allowed,needs_review:cache.needs_review});
   const finish=(outcome:string,result:unknown,message:string|null,ids:unknown)=>admin.rpc('finish_my_client_summary',{p_user:uid,p_id:cache.id,p_attempt:cache.attempt,p_result:result,p_outcome:outcome,p_error:message,p_gateway_ids:ids??null});
-  const encoder=new TextEncoder();
-  const stream=new ReadableStream({async start(controller){
-   const send=(value:unknown)=>{try{controller.enqueue(encoder.encode(JSON.stringify(value)+'\n'));}catch{/* reader left; the work still finishes */}};
-   send({state:'running'});
+  // The generation runs in the background; the screen follows its saved state without calling the AI again.
+  const work=(async()=>{
    let ended=false;
    try{
     const inference=await streamResponse({model:'openai/gpt-5.4-mini',reasoning:{effort:'low'},input:[{role:'system',content:SYSTEM},{role:'user',content:JSON.stringify(cache.detail)}],text:{format:{type:'json_schema',name:'client_summary',strict:true,schema:clientAiJsonSchema}}});
@@ -37,16 +35,16 @@ Deno.serve(async req=>{
     const ids=new Set<string>([...cache.detail.interactions,...cache.detail.pops].map((i:{id:string})=>i.id));
     if(result.interactions.length!==ids.size||new Set(result.interactions.map(i=>i.id)).size!==ids.size||result.interactions.some(i=>!ids.has(i.id))||[...result.facts,...result.needs,...result.objections].some(f=>f.source_ids.some(id=>!ids.has(id))))throw new Error('Fontes incompletas');
     const saved=await finish('complete',result,null,null);
-    if(saved.error){send({state:'failed',error:'O resumo foi gerado, mas não pôde ser guardado. Consulte o cliente novamente.'});return;}
-    send({state:'complete',result});
+    if(saved.error)console.error('my-client-ai: summary not saved',saved.error.code);
    }catch(e){
     // Confirmed end (rejected, failed or finished with invalid content) allows one manual retry; anything else stays unknown.
     const outcome=e instanceof GatewayError?e.outcome:ended?'failed':'unknown';
     const message=e instanceof GatewayError&&e.httpStatus===402?'Créditos de IA insuficientes.':outcome==='unknown'?'Não foi possível confirmar se a geração terminou. Nenhuma nova chamada será feita automaticamente.':'A geração falhou. Você pode tentar novamente.';
     await finish(outcome,null,message,e instanceof GatewayError?e.ids??null:null);
-    send({state:outcome==='unknown'?'unknown':'failed',error:message,retry_allowed:outcome!=='unknown',needs_review:outcome==='unknown'});
-   }finally{try{controller.close();}catch{/* already closed */}}
-  }});
-  return new Response(stream,{headers:{...corsHeaders,'Content-Type':'application/x-ndjson'}});
+   }
+  })();
+  // deno-lint-ignore no-explicit-any
+  (globalThis as any).EdgeRuntime?.waitUntil(work);
+  return json({state:'running',retry_allowed:false,needs_review:false});
  }catch{return json({error:'Não foi possível processar o resumo.'},500);}
 });
