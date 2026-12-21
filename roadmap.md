@@ -43,7 +43,11 @@
 
 ## Meus Clientes e One Page do Cliente com IA (18/12, 13h18)
 - [x] Proposta objetiva apresentada (reaproveitamento, banco, custo da IA)
+- [x] Proposta atualizada em 21/12 com o pedido completo (RAC e POPs do cliente no resumo e na linha do tempo; filtros por assunto, tipo e período no histórico); nenhum arquivo ou banco alterado
 - [ ] Aguardando aprovação do usuário para implementar; migração apresentada antes de aplicar; não publicar
+- [ ] Etapa 1 (após aprovação): aba Meus Clientes no Meu Dia + detalhe em três abas, sem IA — 2 consultas somente leitura
+- [ ] Etapa 2: botão "Gerar Resumo com IA" (uma geração, resultado guardado) — 1 tabela nova
+- [ ] Etapa 3: três PDFs (One Page, Histórico, Relatório completo)
 
 ### Carteira RAC na transferência e Histórico Recebido para o gestor (18/12, 13h34)
 - [x] SQL versão 1 (/mnt/documents/transferencia-historico-rac-recebido-v1.sql, 47 de 47 no banco de teste isolado)
