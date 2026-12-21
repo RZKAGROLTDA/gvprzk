@@ -63,3 +63,10 @@
 - [x] Migração (versão 2) aplicada em 18/12 sem erros e conferida no banco real, sem repetir a transferência
 - [ ] Validação pelas telas com perfis reais (depende do usuário) e publicação só com autorização
 - [x] Ajustes pedidos (18/12, 13h46): transferência permitida só com oportunidades RAC elegíveis; resumo do Histórico Recebido (origens, contagens, valores) limitado às filiais do supervisor — SQL versão 2 (/mnt/documents/transferencia-historico-rac-recebido-v2.sql, 67 de 67 no banco de teste)
+
+### Ajustes da IA antes de aplicar (21/12, 17h23)
+- [x] SQL revisado da IA (/mnt/documents/meus-clientes-ia-v2.sql): reserva/finalização só por service_role, acesso/conteúdo revalidados antes de gravar; tentativa manual após falha confirmada, resultado desconhecido bloqueado; 12 testes somente dos ajustes, sem repetir os anteriores
+- [x] Contrato da IA com fatos, interpretações e recomendações separados; fontes obrigatórias; 3 testes novos de validação
+- [x] Modelo econômico proposto: openai/gpt-5.4-mini disponível no workspace (conferido pelo servidor), 0,003 crédito/1k entrada e 0,018/1k saída; histórico completo sem corte silencioso
+- [ ] Aprovação do SQL versão 2 e da configuração da credencial privada do Supabase externo (service role não configurada); só depois atualizar processamento e ativar IA
+- [ ] Escolha do usuário para resultado desconhecido após 15 minutos: aguardar confirmação (em uso) ou nova chamada com aviso de possível cobrança; não abortar nem repetir automaticamente

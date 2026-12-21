@@ -16,7 +16,7 @@ export async function myClientPdf(d:ClientDetail,kind:ClientPdfKind,period:strin
  for(const p of d.pending.tasks)line(`${p.responsible_name||'Responsável'} — ${p.has_negotiation?'Saldo '+money(p.balance):''} ${p.has_return?'Retorno '+formatDateDisplay(p.next_return_date):''} ${p.next_action||''}`);
  if(kind==='onepage'){section('Principais registros (3 interações mais recentes)');for(const t of clientTimeline(d).filter(i=>i.text).slice(0,3))line(`${formatDateDisplay(t.date)} — ${t.text}`);}
  }
- if(ai&&kind!=='history'){section('Resumo com IA — fatos registrados');line(ai.executive);for(const f of ai.facts)line(f.text);section('Interpretações e sugestões da IA');for(const f of ai.recommendations)line(f);}
+ if(ai&&kind!=='history'){section('Resumo com IA — fatos registrados');line(ai.executive);for(const f of ai.facts)line(f.text);section('Interpretações da IA (não são fatos registrados)');for(const f of ai.interpretations)line(f);section('Recomendações da IA');for(const f of ai.recommendations)line(f);}
  if(kind!=='onepage'){
  section('Histórico de Interações');for(const t of clientTimeline(d)){line(`${formatDateDisplay(t.date)} · ${CLIENT_TYPE[t.type]||t.type} · ${t.author||'Autor não informado'}${t.received?' · Histórico recebido':''}`,true);if(ai?.interactions.find(i=>i.id===t.id))line('Síntese da IA: '+ai.interactions.find(i=>i.id===t.id)!.summary);if(t.text)line(t.text);if(t.products)line('Produtos: '+t.products);line('Resultado: '+t.result);if(t.next)line('Próximos passos registrados: '+t.next);}
  }
